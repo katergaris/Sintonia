@@ -25,6 +25,22 @@ const { chromium } = require('playwright'); const path = require('path');
   v('anche dal foglio della puntata', await righe() === 1);
   await pg.waitForTimeout(600); await pg.reload(); await pg.waitForTimeout(700);
   v('dopo il riavvio resta eliminata', await pg.evaluate(id => !puntata(id).file && scaricate().length === 1, id));
+  // app chiusa durante i download: al ritorno uno è finito, uno è ancora in corso, uno è di un podcast tolto
+  const due = await pg.evaluate(() => { const l = Object.values(S.ep).flat().filter(e => !e.file); return [l[0].id, l[1].id]; });
+  await pg.addInitScript(d => { window._dlStato = { finiti: [{ id: d[0], file: '/finto/a.mp3', bytes: 5e6 }, { id: 'esparito', file: '/finto/b.mp3', bytes: 1 }], inCorso: [d[1]] }; }, due);
+  await pg.reload(); await pg.waitForTimeout(900);
+  v('finita ad app chiusa: risulta scaricata', await pg.evaluate(d => puntata(d[0]).file === '/finto/a.mp3' && puntata(d[0]).fileBytes === 5e6, due));
+  await pg.evaluate(() => vaiScheda('download')); await pg.waitForTimeout(200);
+  v('ancora in corso: mostrata In attesa', await pg.evaluate(d => /In attesa/.test(document.querySelector('[data-dlt="' + d[1] + '"]').textContent), due));
+  await pg.evaluate(d => dlEvento({ id: d[1], letti: 5e6, totale: 1e7 }), due);
+  v('riparte: percentuale', await pg.evaluate(d => /50%/.test(document.querySelector('[data-dlt="' + d[1] + '"]').textContent), due));
+  await pg.evaluate(d => dlEvento({ id: d[1], attesa: true }), due);
+  v('rete caduta: di nuovo In attesa, non annullata', await pg.evaluate(d => /In attesa/.test(document.querySelector('[data-dlt="' + d[1] + '"]').textContent) && !!S.dl[d[1]], due));
+  await pg.waitForTimeout(2200);
+  v('registrate alla parte nativa (anche quella del podcast tolto)', await pg.evaluate(d => _registrati.includes(d[0]) && _registrati.includes('esparito'), due));
+  v('automatico con Solo Wi-Fi: lo chiede anche alla parte nativa; a mano no', await pg.evaluate(() => {
+    const l = Object.values(S.ep).flat().filter(e => !e.file && !S.dl[e.id]), o = Scarichi.scarica, w = []; Scarichi.scarica = (...a) => { w.push(!!a[4]); };
+    S.imp.soloWifi = true; scarica(l[0], true); scarica(l[1]); Scarichi.scarica = o; return w.join() === 'true,false'; }));
   console.log('ERRORI:', err.length ? err.join('\n') : 'nessuno');
   await b.close(); process.exit(ok && !err.length ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

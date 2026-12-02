@@ -84,7 +84,9 @@ var Scarichi = (function () {
     try { Promise.resolve(Plug.addListener('download', emetti)).catch(function () {}); } catch (e) { erroreNativo = String(e && e.message || e); }
     return {
       on: function (f) { asc.push(f); },
-      scarica: function (id, url, tipo) { return Plug.scarica({ id: id, url: url, tipo: tipo || '' }); },
+      scarica: function (id, url, tipo, titolo, wifi) { return Plug.scarica({ id: id, url: url, tipo: tipo || '', titolo: titolo || '', wifi: !!wifi }); },
+      stato: function () { return Plug.statoDownload(); },
+      registrato: function (id) { return Plug.downloadRegistrato({ id: id }); },
       annulla: function (id) { return Plug.annullaDownload({ id: id }); },
       elimina: function (file) { return Plug.elimina({ file: file }); },
       spazio: function () { return Plug.spazio(); },
@@ -106,6 +108,8 @@ var Scarichi = (function () {
       }, 300);
       return Promise.resolve();
     },
+    stato: function () { return Promise.resolve(window._dlStato || {}); },
+    registrato: function (id) { (window._registrati = window._registrati || []).push(id); return Promise.resolve(); },
     annulla: function (id) { clearInterval(attivi[id]); delete attivi[id]; emetti({ id: id, annullato: true }); return Promise.resolve(); },
     elimina: function () { return Promise.resolve({ ok: true }); },
     spazio: function () { return Promise.resolve({ usati: 0, liberi: 20e9 }); },

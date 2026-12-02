@@ -60,10 +60,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -84,10 +82,7 @@ public class PlayerPlugin extends Plugin {
     private Runnable battito;
     private Runnable timer;
 
-    private final ExecutorService pool = Executors.newFixedThreadPool(2);
     private final ExecutorService poolCopertine = Executors.newFixedThreadPool(3);
-    private final Map<String, Future<?>> scarichi = new ConcurrentHashMap<>();
-    private final Map<String, Boolean> annullati = new ConcurrentHashMap<>();
 
     // ---------- tasto indietro di Android: lo gestisce l'interfaccia ----------
 
@@ -165,6 +160,7 @@ public class PlayerPlugin extends Plugin {
     @Override
     public void load() {
         avvisoInAttesa = avvisoDa(getActivity().getIntent());
+        ScaricaWorker.ascolto = o -> notifyListeners("download", o);
         getActivity().runOnUiThread(() -> getActivity().getOnBackPressedDispatcher().addCallback(getActivity(),
                 new OnBackPressedCallback(true) {
                     @Override public void handleOnBackPressed() { notifyListeners("indietro", new JSObject()); }
@@ -420,119 +416,61 @@ public class PlayerPlugin extends Plugin {
 
     // ---------- download ----------
 
-    private File cartella() {
-        File d = getContext().getExternalFilesDir(Environment.DIRECTORY_PODCASTS);
-        if (d == null) d = new File(getContext().getFilesDir(), "puntate");
-        if (!d.exists()) d.mkdirs();
-        return d;
-    }
-
-    private static String estensione(String url, String tipo) {
-        if (tipo != null) {
-            if (tipo.contains("mpeg")) return ".mp3";
-            if (tipo.contains("mp4") || tipo.contains("m4a") || tipo.contains("aac")) return ".m4a";
-            if (tipo.contains("ogg") || tipo.contains("opus")) return ".ogg";
-        }
-        String u = url.split("\\?")[0].toLowerCase();
-        for (String e : new String[]{".mp3", ".m4a", ".m4b", ".aac", ".ogg", ".opus", ".mp4"}) if (u.endsWith(e)) return e;
-        return ".mp3";
-    }
+    private File cartella() { return ScaricaWorker.cartella(getContext()); }
 
     @PluginMethod
     public void scarica(PluginCall call) {
         String id = call.getString("id");
         String url = call.getString("url");
         if (id == null || url == null) { call.reject("id o url mancante"); return; }
-        if (scarichi.containsKey(id)) { call.resolve(); return; }
-        String tipo = call.getString("tipo");
-        annullati.remove(id);
-        scarichi.put(id, pool.submit(() -> esegui(id, url, tipo)));
+        ScaricaWorker.avvia(getContext(), id, url, call.getString("tipo", ""), call.getString("titolo", ""), call.getBoolean("wifi", false));
         call.resolve();
-    }
-
-    private void esegui(String id, String indirizzo, String tipo) {
-        File fine = new File(cartella(), id + estensione(indirizzo, tipo));
-        File parziale = new File(fine.getPath() + ".part");
-        HttpURLConnection con = null;
-        try {
-            long gia = parziale.exists() ? parziale.length() : 0;
-            String u = indirizzo;
-            int salti = 0;
-            while (true) {
-                con = (HttpURLConnection) new URL(u).openConnection();
-                con.setInstanceFollowRedirects(false);
-                con.setConnectTimeout(15000);
-                con.setReadTimeout(30000);
-                con.setRequestProperty("User-Agent", "Sintonia/0.1 (Android)");
-                if (gia > 0) con.setRequestProperty("Range", "bytes=" + gia + "-");
-                int code = con.getResponseCode();
-                if (code >= 300 && code < 400 && salti < 8) {
-                    String dove = con.getHeaderField("Location");
-                    con.disconnect();
-                    u = new URL(new URL(u), dove).toString();
-                    salti++;
-                    continue;
-                }
-                if (code == 200) gia = 0; // il server non riprende: si ricomincia
-                else if (code != 206) throw new Exception("HTTP " + code);
-                break;
-            }
-            long resto = con.getContentLengthLong();
-            long totale = resto > 0 ? gia + resto : -1;
-            try (InputStream in = con.getInputStream();
-                 RandomAccessFile out = new RandomAccessFile(parziale, "rw")) {
-                out.setLength(gia);
-                out.seek(gia);
-                byte[] buf = new byte[64 * 1024];
-                long letti = gia;
-                long ultimo = 0;
-                int n;
-                while ((n = in.read(buf)) != -1) {
-                    if (annullati.containsKey(id)) throw new InterruptedException("annullato");
-                    out.write(buf, 0, n);
-                    letti += n;
-                    long ora = System.currentTimeMillis();
-                    if (ora - ultimo > 500) {
-                        ultimo = ora;
-                        JSObject o = new JSObject();
-                        o.put("id", id);
-                        o.put("letti", letti);
-                        o.put("totale", totale);
-                        notifyListeners("download", o);
-                    }
-                }
-            }
-            if (fine.exists()) fine.delete();
-            if (!parziale.renameTo(fine)) throw new Exception("rinomina fallita");
-            JSObject o = new JSObject();
-            o.put("id", id);
-            o.put("fatto", true);
-            o.put("file", fine.getAbsolutePath());
-            o.put("bytes", fine.length());
-            notifyListeners("download", o);
-        } catch (InterruptedException e) {
-            parziale.delete();
-            JSObject o = new JSObject();
-            o.put("id", id);
-            o.put("annullato", true);
-            notifyListeners("download", o);
-        } catch (Exception e) {
-            JSObject o = new JSObject();
-            o.put("id", id);
-            o.put("errore", e.getMessage() == null ? e.toString() : e.getMessage());
-            notifyListeners("download", o);
-        } finally {
-            if (con != null) con.disconnect();
-            scarichi.remove(id);
-            annullati.remove(id);
-        }
     }
 
     @PluginMethod
     public void annullaDownload(PluginCall call) {
         String id = call.getString("id");
-        if (id != null && scarichi.containsKey(id)) annullati.put(id, true);
+        if (id != null) ScaricaWorker.annulla(getContext(), id);
         call.resolve();
+    }
+
+    /** Download finiti mentre l'interfaccia era chiusa e download ancora in corso. */
+    @PluginMethod
+    public void statoDownload(PluginCall call) {
+        poolCopertine.submit(() -> {
+            JSObject r = new JSObject();
+            JSArray finiti = new JSArray(), inCorso = new JSArray();
+            try {
+                org.json.JSONObject f = ScaricaWorker.finite(getContext());
+                for (java.util.Iterator<String> it = f.keys(); it.hasNext(); ) {
+                    String id = it.next();
+                    if (!new File(f.getJSONObject(id).getString("file")).exists()) { ScaricaWorker.registrata(getContext(), id); continue; }
+                    JSObject o = new JSObject();
+                    o.put("id", id);
+                    o.put("file", f.getJSONObject(id).getString("file"));
+                    o.put("bytes", f.getJSONObject(id).getLong("bytes"));
+                    finiti.put(o);
+                }
+                for (androidx.work.WorkInfo w : WorkManager.getInstance(getContext()).getWorkInfosByTag(ScaricaWorker.ETICHETTA).get()) {
+                    if (w.getState().isFinished()) continue;
+                    for (String e : w.getTags()) if (e.startsWith("id:")) inCorso.put(e.substring(3));
+                }
+            } catch (Exception ignored) { }
+            r.put("finiti", finiti);
+            r.put("inCorso", inCorso);
+            call.resolve(r);
+        });
+    }
+
+    /** L'interfaccia ha salvato la puntata scaricata. */
+    @PluginMethod
+    public void downloadRegistrato(PluginCall call) {
+        try {
+            ScaricaWorker.registrata(getContext(), call.getString("id", ""));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
     }
 
     @PluginMethod

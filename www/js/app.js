@@ -535,7 +535,7 @@ function pagDownload() {
   if (inCorso.length) {
     h += '<h3 class="sez"><span>In corso · ' + inCorso.length + '</span><button data-a="annullaTutti">Annulla tutti</button></h3>' + inCorso.map(function (e) {
       var p = S.podcast[e.pid] || {};
-      return '<div class="riga" data-a="ep" data-id="' + e.id + '"><div class="c">' + cop(p) + '</div><div class="t"><b>' + esc(e.titolo) + '</b><span data-dlt="' + e.id + '">' + percDl(e) + '%</span><div class="prog"><i data-dlb="' + e.id + '" style="width:' + percDl(e) + '%"></i></div></div><button class="ib bordo" data-a="dl" data-id="' + e.id + '">' + I('x', 16) + '</button></div>';
+      return '<div class="riga" data-a="ep" data-id="' + e.id + '"><div class="c">' + cop(p) + '</div><div class="t"><b>' + esc(e.titolo) + '</b><span data-dlt="' + e.id + '">' + (S.dl[e.id].attesa ? 'In attesa' : percDl(e) + '%') + '</span><div class="prog"><i data-dlb="' + e.id + '" style="width:' + percDl(e) + '%"></i></div></div><button class="ib bordo" data-a="dl" data-id="' + e.id + '">' + I('x', 16) + '</button></div>';
     }).join('');
   }
   h += '<h3 class="sez">Scaricate</h3>';
@@ -767,9 +767,26 @@ function aggiornaPlay() {
 }
 
 /* ---------- download ---------- */
-Scarichi.on(function (d) {
+function riprendiDownload() { // finiti o ancora in corso mentre l'app era chiusa
+  return Scarichi.stato().then(function (r) {
+    (r && r.finiti || []).forEach(function (d) {
+      if (puntata(d.id)) dlEvento({ id: d.id, fatto: true, file: d.file, bytes: d.bytes });
+      else { Scarichi.elimina(d.file); Scarichi.registrato(d.id); } // podcast tolto nel frattempo
+    });
+    (r && r.inCorso || []).forEach(function (id) {
+      var e = puntata(id);
+      if (!e) Scarichi.annulla(id);
+      else if (!S.dl[id] && !e.file) S.dl[id] = { letti: 0, totale: e.bytes || 0, attesa: true };
+    });
+    if (Object.keys(S.dl).length) render();
+  }, function () {});
+}
+Scarichi.on(dlEvento);
+function dlEvento(d) {
   var e = puntata(d.id);
   if (!e) return;
+  if (d.fatto) setTimeout(function () { Scarichi.registrato(d.id); }, 2000); // dopo il salvataggio
+  if (d.attesa) { if (S.dl[d.id]) { S.dl[d.id].attesa = true; var ta = $('[data-dlt="' + d.id + '"]'); if (ta) ta.textContent = 'In attesa'; } return; }
   if (d.fatto) {
     delete S.dl[d.id]; e.file = d.file; e.fileBytes = d.bytes || 0; e.fileData = Date.now(); salvaPuntata(e);
     applicaTieni(e.pid); if (S.imp.limiteGB > 0) pulizia();
@@ -785,7 +802,7 @@ Scarichi.on(function (d) {
     var t = $('[data-dlt="' + d.id + '"]'); if (t) t.textContent = p + '% · ' + byte(d.letti);
     var bb = $('[data-dlb="' + d.id + '"]'); if (bb) bb.style.width = p + '%';
   }
-});
+}
 
 /* ---------- importazione ed esportazione ---------- */
 var modoFile = '';
@@ -1756,7 +1773,7 @@ function aggiornaSpazio() { Scarichi.spazio().then(function (s) { V.liberi = s.l
 window.addEventListener('resize', rimbalzo(function () { if (V.scheda === 'libreria' && !V.pila.length) render(); }, 200));
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible') {
-    pulizia(); aggiornaRete().then(scaricaInAttesa);
+    riprendiDownload(); pulizia(); aggiornaRete().then(scaricaInAttesa);
     Lettore.stato().then(function (st) { if (S.radioOra) { if (st && st.pronto) { radioStato(st); aggiornaPlay(); } return; } if (st && st.pronto && st.id === S.corrente) { playing = !!st.playing; var e = puntata(S.corrente); if (e && st.pos) e.pos = st.pos; aggiornaPlay(); } });
     if (Date.now() - (S.imp.ultimoAgg || 0) > 3 * 36e5 && Object.keys(S.podcast).length) aggiornaTuttiUI(true);
   } else {
@@ -1781,7 +1798,7 @@ caricaTutto().then(function () {
   sincronizzaAvvisi();
   Sistema.leggiAvviso().then(gestisciAvviso);
   pulizia();
-  aggiornaRete().then(function () { if (scaricaInAttesa()) render(); });
+  riprendiDownload().then(aggiornaRete).then(function () { if (scaricaInAttesa()) render(); });
   render();
   var sl = +(localStorage.getItem('sintonia-scorri') || 0); if (sl && V.scheda === 'libreria') vista.scrollTop = sl;
   if (erroreNativo) toast('Lettore nativo non disponibile: ' + erroreNativo);

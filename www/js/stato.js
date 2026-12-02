@@ -310,10 +310,10 @@ var sincronizzaAvvisi = rimbalzo(function () {
 }, 800);
 
 /* ---------- download ---------- */
-function scarica(e) {
+function scarica(e, auto) { // auto = scelto dalle regole: rispetta "Solo con il Wi-Fi" anche se il Wi-Fi cade a metà
   if (e.file || S.dl[e.id]) return;
-  S.dl[e.id] = { letti: 0, totale: e.bytes || 0 };
-  Scarichi.scarica(e.id, e.url, e.tipo);
+  S.dl[e.id] = { letti: 0, totale: e.bytes || 0, attesa: true };
+  Scarichi.scarica(e.id, e.url, e.tipo, e.titolo, auto && S.imp.soloWifi);
 }
 function eliminaFile(e) {
   if (S.dl[e.id]) { Scarichi.annulla(e.id); return; }
@@ -327,7 +327,7 @@ function aggiornaRete() { return Scarichi.rete().then(function (r) { reteWifi = 
 function applicaRegole(pid, nuove) {
   var imp = impPod(pid);
   if (imp.auto) nuove.forEach(function (e) {
-    if (S.imp.soloWifi && !reteWifi) { e.daScaricare = true; salvaPuntata(e); } else scarica(e);
+    if (S.imp.soloWifi && !reteWifi) { e.daScaricare = true; salvaPuntata(e); } else scarica(e, true);
   });
   applicaTieni(pid);
 }
@@ -341,7 +341,7 @@ function applicaTieni(pid) {
 function scaricaInAttesa() {
   if (S.imp.soloWifi && !reteWifi) return 0;
   var n = 0;
-  Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { if (e.daScaricare) { e.daScaricare = false; if (!e.file && !e.ascoltata) { scarica(e); n++; } salvaPuntata(e); } }); });
+  Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { if (e.daScaricare) { e.daScaricare = false; if (!e.file && !e.ascoltata) { scarica(e, true); n++; } salvaPuntata(e); } }); });
   return n;
 }
 /* pulizia: dopo l'ascolto, non ascoltate vecchie, quante tenerne, limite di spazio */
