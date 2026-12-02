@@ -32,6 +32,32 @@ function rifaiIndice() {
 }
 function puntata(eid) { return idx[eid]; }
 
+/* ---------- copertine: miniatura salvata sul telefono (niente più immagini enormi riscaricate) ---------- */
+var srcLocali = {};
+function urlCop(p) {
+  if (!p) return '';
+  if (p.cop && NATIVO && window.Capacitor && Capacitor.convertFileSrc) {
+    var k = p.cop + '|' + (p.copV || 0);
+    return srcLocali[k] || (srcLocali[k] = Capacitor.convertFileSrc(p.cop) + '?v=' + (p.copV || 0));
+  }
+  return p.img || '';
+}
+var copInCorso = {};
+function assicuraCopertina(pid) {
+  var p = S.podcast[pid];
+  if (!p || !p.img || copInCorso[pid] || (p.cop && p.copDa === p.img)) return;
+  copInCorso[pid] = 1;
+  Scarichi.copertina(pid, p.img, p.cop && p.copDa !== p.img).then(function (r) {
+    delete copInCorso[pid];
+    if (!r || !r.file || !S.podcast[pid]) return;
+    p.cop = r.file; p.copDa = p.img; p.copV = Date.now();
+    salvaPodcast(pid);
+    var src = urlCop(p);
+    document.querySelectorAll('img[data-pid="' + pid + '"]').forEach(function (im) { im.src = src; im.className = ''; });
+  }, function () { delete copInCorso[pid]; });
+}
+function assicuraCopertine() { Object.keys(S.podcast).forEach(assicuraCopertina); }
+
 /* ---------- salvataggio ---------- */
 var salvaStato = rimbalzo(function () {
   DB.scrivi('stato', { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp });
@@ -102,6 +128,7 @@ function iscrivi(url, info) {
     unisciPuntate(pid, f.ep, true);
     S.ordine.push({ t: 'p', id: pid, dim: '1' });
     salvaPodcast(pid); salvaStato();
+    assicuraCopertina(pid);
     return pid;
   });
 }
@@ -118,6 +145,7 @@ function aggiorna(pid) {
     var nuove = unisciPuntate(pid, f.ep, false);
     p.aggiornato = Date.now();
     salvaPodcast(pid);
+    assicuraCopertina(pid);
     applicaRegole(pid, nuove);
     return nuove;
   });
@@ -141,6 +169,7 @@ function aggiornaTutti(avanzamento) {
 }
 
 function disiscrivi(pid) {
+  if (S.podcast[pid] && S.podcast[pid].cop) Scarichi.elimina(S.podcast[pid].cop);
   (S.ep[pid] || []).forEach(function (e) {
     if (e.file) Scarichi.elimina(e.file);
     if (S.dl[e.id]) Scarichi.annulla(e.id);

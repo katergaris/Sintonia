@@ -85,7 +85,8 @@ var Scarichi = (function () {
       elimina: function (file) { return Plug.elimina({ file: file }); },
       spazio: function () { return Plug.spazio(); },
       salvaFile: function (nome, mime, testo) { return Plug.salvaFile({ nome: nome, mime: mime, testo: testo }); },
-      rete: function () { return Plug.rete(); }
+      rete: function () { return Plug.rete(); },
+      copertina: function (id, url, forza) { return Plug.copertina({ id: id, url: url, lato: 360, forza: !!forza }); }
     };
   }
   // browser: download simulato (il file resta l'indirizzo originale)
@@ -105,6 +106,7 @@ var Scarichi = (function () {
     elimina: function () { return Promise.resolve({ ok: true }); },
     spazio: function () { return Promise.resolve({ usati: 0, liberi: 20e9 }); },
     rete: function () { return Promise.resolve({ wifi: true }); },
+    copertina: function () { return Promise.resolve({ file: null }); },
     salvaFile: function (nome, mime, testo) {
       var a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([testo], { type: mime }));

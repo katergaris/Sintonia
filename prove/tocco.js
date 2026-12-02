@@ -19,9 +19,9 @@ const path = require('path');
     if (attesa) await pg.waitForTimeout(attesa);
     await muovi(da, a, 15);
     await tocco('touchEnd');
-    await pg.waitForTimeout(300);
+    await pg.waitForTimeout(550);
   }
-  async function premi(p, ms) { await tocco('touchStart', p.x, p.y); await pg.waitForTimeout(ms); await tocco('touchEnd'); await pg.waitForTimeout(250); }
+  async function premi(p, ms) { await tocco('touchStart', p.x, p.y); await pg.waitForTimeout(ms); await tocco('touchEnd'); await pg.waitForTimeout(ms > 300 ? 500 : 250); }
   const centroDi = async el => { const r = await el.boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
   let ok = true;
   const verifica = (nome, cond) => { console.log((cond ? 'OK   ' : 'NO   ') + nome); ok = ok && cond; };
@@ -73,6 +73,22 @@ const path = require('path');
   prima = await pg.evaluate(() => S.ordine.map(o => o.id).join());
   await premi(await centroDi(celle[1]), 560);
   verifica('pressione lunga e rilascio selezionano senza spostare', await pg.evaluate(p => V.sel && Object.keys(V.sel.ids).length === 1 && S.ordine.map(o => o.id).join() === p && V.pila.length === 0, prima));
+  await pg.evaluate(() => fineSel());
+
+  // 5b. due elementi selezionati: trascinandone uno si spostano entrambi, e la selezione resta
+  celle = await pg.$$('#griglia .cel[data-k^="p:"]');
+  const kA = await celle[0].getAttribute('data-k'), kB = await celle[2].getAttribute('data-k');
+  await premi(await centroDi(celle[0]), 560);                 // pressione lunga: seleziona A
+  await premi(await centroDi(celle[2]), 80);                  // tocco: aggiunge B
+  celle = await pg.$$('#griglia .cel');
+  const da = await centroDi(await pg.$('#griglia [data-k="' + kA + '"]'));
+  const verso = await centroDi(celle[celle.length - 2]);
+  await trascina(da, verso, 520);
+  await pg.waitForTimeout(350);
+  const gr = await pg.evaluate(([a, b]) => { var k = S.ordine.map(o => o.t + ':' + o.id); return { ia: k.indexOf(a), ib: k.indexOf(b), sel: V.sel ? Object.keys(V.sel.ids).length : 0, dom: [...document.querySelectorAll('#griglia > [data-k]')].map(e => e.dataset.k).join() === k.join() }; }, [kA, kB]);
+  verifica('trascinamento di gruppo: i due restano vicini', gr.ib === gr.ia + 1 && gr.ia > 2);
+  verifica('dopo lo spostamento la selezione resta (2)', gr.sel === 2);
+  verifica('griglia e ordine salvato coincidono', gr.dom);
   await pg.evaluate(() => fineSel());
 
   // 6. cartella aperta: pressione lunga e trascinamento

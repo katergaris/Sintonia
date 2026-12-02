@@ -7,6 +7,8 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
@@ -33,6 +35,7 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.common.util.concurrent.ListenableFuture;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -66,6 +69,7 @@ public class PlayerPlugin extends Plugin {
     private Runnable timer;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(2);
+    private final ExecutorService poolCopertine = Executors.newFixedThreadPool(3);
     private final Map<String, Future<?>> scarichi = new ConcurrentHashMap<>();
     private final Map<String, Boolean> annullati = new ConcurrentHashMap<>();
 
@@ -404,7 +408,8 @@ public class PlayerPlugin extends Plugin {
         if (f != null) {
             File file = new File(f);
             // solo dentro la cartella dell'app
-            if (file.getAbsolutePath().startsWith(cartella().getAbsolutePath())) ok = file.delete();
+            if (file.getAbsolutePath().startsWith(cartella().getAbsolutePath())
+                    || file.getAbsolutePath().startsWith(cartellaCopertine().getAbsolutePath())) ok = file.delete();
         }
         JSObject o = new JSObject();
         o.put("ok", ok);
@@ -422,6 +427,84 @@ public class PlayerPlugin extends Plugin {
         o.put("usati", usati);
         o.put("liberi", fs.getAvailableBytes());
         call.resolve(o);
+    }
+
+    // ---------- copertine: miniatura quadrata salvata una volta sola ----------
+
+    private File cartellaCopertine() {
+        File d = new File(getContext().getFilesDir(), "copertine");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    private static byte[] scaricaBytes(String indirizzo, int massimo) throws Exception {
+        String u = indirizzo;
+        for (int salti = 0; salti < 8; salti++) {
+            HttpURLConnection con = (HttpURLConnection) new URL(u).openConnection();
+            con.setInstanceFollowRedirects(false);
+            con.setConnectTimeout(15000);
+            con.setReadTimeout(20000);
+            con.setRequestProperty("User-Agent", "Sintonia/0.1 (Android)");
+            int code = con.getResponseCode();
+            if (code >= 300 && code < 400) {
+                String dove = con.getHeaderField("Location");
+                con.disconnect();
+                u = new URL(new URL(u), dove).toString();
+                continue;
+            }
+            if (code != 200) { con.disconnect(); throw new Exception("HTTP " + code); }
+            try (InputStream in = con.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] buf = new byte[32 * 1024];
+                int n, tot = 0;
+                while ((n = in.read(buf)) != -1) {
+                    tot += n;
+                    if (tot > massimo) throw new Exception("immagine troppo grande");
+                    out.write(buf, 0, n);
+                }
+                return out.toByteArray();
+            } finally {
+                con.disconnect();
+            }
+        }
+        throw new Exception("troppi rimandi");
+    }
+
+    @PluginMethod
+    public void copertina(PluginCall call) {
+        String url = call.getString("url");
+        String id = call.getString("id");
+        int lato = call.getInt("lato", 360);
+        boolean forza = call.getBoolean("forza", false);
+        if (url == null || id == null || !id.matches("[A-Za-z0-9_-]+")) { call.reject("parametri"); return; }
+        poolCopertine.submit(() -> {
+            try {
+                File f = new File(cartellaCopertine(), id + ".jpg");
+                if (!f.exists() || forza) {
+                    byte[] b = scaricaBytes(url, 20 * 1024 * 1024);
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inJustDecodeBounds = true;
+                    BitmapFactory.decodeByteArray(b, 0, b.length, o);
+                    if (o.outWidth <= 0 || o.outHeight <= 0) throw new Exception("non è un'immagine");
+                    int campione = 1;
+                    while (Math.min(o.outWidth, o.outHeight) / (campione * 2) >= lato) campione *= 2;
+                    BitmapFactory.Options o2 = new BitmapFactory.Options();
+                    o2.inSampleSize = campione;
+                    Bitmap orig = BitmapFactory.decodeByteArray(b, 0, b.length, o2);
+                    if (orig == null) throw new Exception("immagine non leggibile");
+                    int l = Math.min(orig.getWidth(), orig.getHeight());
+                    Bitmap quadrata = Bitmap.createBitmap(orig, (orig.getWidth() - l) / 2, (orig.getHeight() - l) / 2, l, l);
+                    Bitmap finale = l > lato ? Bitmap.createScaledBitmap(quadrata, lato, lato, true) : quadrata;
+                    File tmp = new File(f.getPath() + ".tmp");
+                    try (OutputStream out = new FileOutputStream(tmp)) { finale.compress(Bitmap.CompressFormat.JPEG, 86, out); }
+                    if (!tmp.renameTo(f)) throw new Exception("salvataggio non riuscito");
+                }
+                JSObject r = new JSObject();
+                r.put("file", f.getAbsolutePath());
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+            }
+        });
     }
 
     // ---------- salvataggio file (OPML, copia completa) ----------

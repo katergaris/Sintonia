@@ -270,3 +270,7 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 
 /* barra di selezione della libreria: sopra l'intestazione, senza spostare la griglia sotto il dito */
 #vista .barra-sel { position: fixed; z-index: 30; top: calc(var(--top) + 10px); left: 16px; right: 16px; max-width: 608px; margin: 0 auto; box-shadow: 0 8px 20px #0003; }
+
+/* trascinamento di più elementi: pila con il numero */
+.fantasma.pila { box-shadow: 6px 6px 0 -2px var(--tile-b), 12px 12px 0 -4px #cdbfa8, 0 18px 36px #0000004d; }
+.fantasma .conta { position: absolute; right: -8px; top: -8px; min-width: 28px; height: 28px; border-radius: 14px; background: var(--ink); color: var(--carta); font-weight: 800; font-size: 14px; display: grid; place-items: center; padding: 0 7px; border: 2.5px solid var(--carta); z-index: 5; }
