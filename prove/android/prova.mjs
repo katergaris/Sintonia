@@ -87,8 +87,8 @@ await prova('Gesti', async () => {
   const fuori = await js(() => [innerWidth, innerHeight]); const X = px(fuori[0] * .3), Y = py(fuori[1] * .55);
   // trascinamento da fermo
   const trascina = async (dopo) => {
-    sh(`input motionevent DOWN ${X} ${Y}`); await aspetta(900); const s0 = await js(() => vista.scrollTop); const arm = await js(() => !!(tocco && tocco.armato)); let segue = 0, pag = 0;
-    for (let i = 1; i <= 10; i++) { const x = X + px(4) * i, y = Y - px(28) * i; sh(`input motionevent MOVE ${x} ${y}`); await aspetta(60); const r = await js(() => ({ s: vista.scrollTop, y: fantasma ? new DOMMatrix(fantasma.style.transform).f + tocco.dy : null })); if (r.y != null && Math.abs(r.y - (y - sopra) / scala) < 12) segue++; if (Math.abs(r.s - s0) > 1) pag++; }
+    sh(`input motionevent DOWN ${X} ${Y}`); await aspetta(900); const s0 = await js(() => vista.scrollTop); const arm = await js(() => !!(tocco && tocco.armato)); let segue = 0, pag = 0; const deltas = [];
+    for (let i = 1; i <= 10; i++) { const x = X + px(4) * i, y = Y - px(28) * i; sh(`input motionevent MOVE ${x} ${y}`); await aspetta(60); const r = await js(() => ({ s: vista.scrollTop, m: vista.scrollHeight - vista.clientHeight, b: !!document.querySelector('.bloccato'), y: fantasma ? new DOMMatrix(fantasma.style.transform).f + tocco.dy : null })); if (r.y != null && Math.abs(r.y - (y - sopra) / scala) < 12) segue++; deltas.push(Math.round(r.s - s0) + '/' + r.m + (r.b ? 'b' : '')); if (Math.abs(r.s - s0) > 1) pag++; } console.log('pagina', Math.round(s0), deltas.join(' '));
     sh(`input motionevent UP ${X + px(40)} ${Y - px(280)}`); await aspetta(900); return { arm, segue, pag };
   };
   let r = await trascina(); v('trascinamento da fermo', r.arm && r.segue >= 8 && !r.pag, r); v('ordine cambiato', (await ordine()) !== o1); v('niente resti', await js(() => !document.querySelector('.fantasma,.bloccato,.trascinato')));
