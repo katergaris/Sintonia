@@ -415,6 +415,8 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 
 /* icona sollevata: niente scorrimento col dito */
 #vista.bloccato, #cartella .pann.bloccato { overflow: hidden; }
+/* quando le icone cambiano posto il browser non deve "compensare" spostando la pagina (ancoraggio dello scorrimento) */
+#vista, #cartella .pann { overflow-anchor: none; }
 
 /* lettore: schede, note, capitoli, segnalibri */
 .lt-schede { display: flex; justify-content: center; gap: 4px; flex: none; }
