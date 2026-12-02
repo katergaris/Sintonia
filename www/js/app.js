@@ -22,8 +22,12 @@ window.addEventListener('popstate', function () {
   if (n === 'foglio') nascondiFoglio();
   else if (n === 'menuIcona') nascondiMenuIcona();
   else if (n === 'lettore') $('#lettore').classList.remove('aperto');
-  else if (n === 'cartella') { $('#cartella').classList.remove('aperto'); V.cartella = null; V.riordinaCart = false; if (V.sel && V.sel.dove === 'cartella') V.sel = null; render(); }
-  else if (n === 'pagina') { V.pila.pop(); V.selEp = null; render(); }
+  else if (n === 'cartella') {
+    var ca = $('#cartella'); ca.classList.add('chiude');
+    setTimeout(function () { ca.classList.remove('aperto', 'chiude'); }, 170);
+    V.cartella = null; V.riordinaCart = false; if (V.sel && V.sel.dove === 'cartella') V.sel = null; render();
+  }
+  else if (n === 'pagina') { V.pila.pop(); V.selEp = null; V.anim = 'indietro'; render(); }
   var f = attesaPop.shift();
   if (f) setTimeout(f, 0);
 });
@@ -37,10 +41,11 @@ Sistema.onIndietro(function () {
   if (V.scheda !== 'libreria') { vaiScheda('libreria'); return; }
   Sistema.esci();
 });
-function apri(p) { V.selEp = null; V.cercaEp = null; V.pila.push(p); apriStrato('pagina'); render(); vista.scrollTop = 0; }
+function apri(p) { V.anim = 'avanti'; V.selEp = null; V.cercaEp = null; V.pila.push(p); apriStrato('pagina'); render(); vista.scrollTop = 0; }
 function vaiScheda(s) {
   var n = STRATI.length;
   if (n) { STRATI = []; ignoraPop = 1; history.go(-n); nascondiFoglio(); $('#lettore').classList.remove('aperto'); $('#cartella').classList.remove('aperto'); V.cartella = null; }
+  if (s !== V.scheda || V.pila.length) V.anim = 'scheda';
   V.pila = []; V.scheda = s; V.riordina = false; V.sel = null; V.selEp = null;
   render(); vista.scrollTop = 0;
 }
@@ -589,7 +594,9 @@ function render() {
   else { chiave = V.scheda; html = { libreria: pagLibreria, novita: pagNovita, coda: pagCoda, download: pagDownload, altro: pagAltro }[V.scheda](); }
   var sc = vista.scrollTop;
   var foc = document.activeElement && document.activeElement.id === 'campo-cerca';
-  vista.innerHTML = '<div class="pagina">' + html + '</div>';
+  var anim = chiave !== chiaveVista && V.anim ? ' anim-' + V.anim : '';
+  V.anim = null;
+  vista.innerHTML = '<div class="pagina' + anim + '">' + html + '</div>';
   if (chiave === chiaveVista) vista.scrollTop = sc;
   chiaveVista = chiave;
   var ce = $('#campo-cerca-ep');
@@ -620,8 +627,8 @@ function renderSchede() {
 function renderMini() {
   var e = S.corrente && puntata(S.corrente), el = $('#mini');
   if (!e) { el.innerHTML = ''; return; }
-  var p = S.podcast[e.pid] || {};
-  el.innerHTML = '<div class="mini" data-a="apriLettore"><div class="c">' + cop(p) + '</div><div class="t"><b>' + esc(e.titolo) + '</b><span>' + esc(p.titolo) + '</span></div>' +
+  var p = S.podcast[e.pid] || {}, nuovo = !el.firstChild;
+  el.innerHTML = '<div class="mini' + (nuovo ? ' entra' : '') + '" data-a="apriLettore"><div class="c">' + cop(p) + '</div><div class="t"><b>' + esc(e.titolo) + '</b><span>' + esc(p.titolo) + '</span></div>' +
     '<button class="pp" data-a="pp" id="mini-pp">' + (inCarica && playing ? '<div class="carica" style="border-color:#ffffff55;border-top-color:#fff"></div>' : I(playing ? 'pausa' : 'play', 22)) + '</button><i class="p" id="mini-p" style="width:' + (e.dur ? e.pos / e.dur * 100 : 0) + '%"></i></div>';
 }
 
