@@ -69,7 +69,7 @@ await prova('Riproduzione', async () => {
   sh('input keyevent 127'); await aspetta(1200); v('tasto pausa cuffie', !(await js(() => playing))); sh('input keyevent 126'); await aspetta(1500); v('tasto play cuffie', await js(() => playing));
   const c = await js(() => puntata(_e).pos); sh('input keyevent 87'); await aspetta(1500); v('avanti cuffie = salto 30 s', (await js(() => puntata(_e).pos)) - c > 20, [c, await js(() => puntata(_e).pos)]);
   v('notifica del lettore', notif().some(x => /Uno/.test((x.titolo || '') + (x.testo || ''))), notif());
-  sh('cmd statusbar expand-notifications'); await aspetta(1500); foto('notifica'); sh('cmd statusbar collapse'); await aspetta(800);
+  sh('cmd statusbar expand-notifications'); await aspetta(1500); foto('notifica'); sh('cmd statusbar collapse'); await aspetta(3000);
   await tocca('#mini .mini .t'); await aspetta(800); foto('lettore'); await tocca('[data-a="fVel"]'); foto('velocita'); await tocca('#foglio [data-a="voce"]'); await aspetta(1000);
   const fx = sh('dumpsys media.audio_flinger'); v('voce più forte: effetto attivo', /oudness/.test(fx)); await js(() => chiudiFoglio()); await aspetta(600);
   sh('input keyevent 4'); await aspetta(900); v('indietro chiude il lettore', await js(() => !lettoreAperto()));
@@ -136,6 +136,25 @@ await prova('Tema', async () => {
   await js(() => { cambiaTema('auto'); }); sh('cmd uimode night yes'); await aspetta(2500); v('automatico: scuro col telefono scuro', await js(() => document.documentElement.dataset.tema === 'scuro'), await js(() => [document.documentElement.dataset.tema, temaSistemaScuro])); await js(() => vaiScheda('libreria')); await aspetta(600); foto('scuro-libreria'); await js(() => vaiScheda('altro')); await aspetta(500); foto('scuro-altro');
   sh('input keyevent 3'); await aspetta(800); sh('cmd uimode night no'); await aspetta(800); avvia(); await aspetta(2500); await collega(); v('di nuovo chiaro al ritorno', await js(() => document.documentElement.dataset.tema === 'chiaro'), await js(() => [document.documentElement.dataset.tema, temaSistemaScuro])); await js(() => vaiScheda('libreria')); await aspetta(500); foto('chiaro-libreria');
   for (const l of ['en', 'de']) { js(l => cambiaLingua(l), l).catch(() => {}); await aspetta(3000); await collega(); v('lingua ' + l, await js(l => LINGUA === l, l)); foto('lingua-' + l); } js(() => cambiaLingua('it')).catch(() => {}); await aspetta(3000); await collega();
+});
+await prova('Rifiniture', async () => {
+  await js(() => { cambiaTema('chiaro'); S.imp.sezione = 'podcast'; vaiScheda('libreria'); vista.scrollTop = 0; window._e = Object.values(S.ep)[0][0].id; ascolta(_e); }); await fino(() => playing, 10000); await aspetta(1500);
+  const cop1 = await fino(() => { const p = S.podcast[puntata(_e).pid]; return p.cop; }, 20000); v('copertina salvata sul telefono', cop1, cop1);
+  const w = await js(() => [innerWidth, innerHeight]); sh(`input swipe ${px(w[0] / 3)} ${py(w[1] - 110)} ${px(w[0] / 3)} ${py(w[1] - 320)} 250`); await aspetta(1200); v('mini lettore in su: si apre', await js(() => lettoreAperto())); await aspetta(800); foto('lettore-tinta'); v('colore della copertina', await js(() => !!document.querySelector('#lettore').style.getPropertyValue('--tinta')), await js(() => document.querySelector('#lettore .lt-cop img') && document.querySelector('#lettore .lt-cop img').src));
+  await js(() => Lettore.pausa()); await aspetta(900); foto('lettore-pausa'); sh(`input swipe ${px(w[0] / 2)} ${py(260)} ${px(w[0] / 2)} ${py(600)} 260`); await aspetta(1200); v('lettore trascinato giù: si chiude', await js(() => !lettoreAperto() && document.querySelector('#lettore').style.transform === ''));
+  await js(() => { S.imp.ultimoAgg = 0; }); sh(`input swipe ${px(200)} ${py(180)} ${px(200)} ${py(560)} 500`); v('tira per aggiornare', await fino(() => S.imp.ultimoAgg > 0, 25000)); await aspetta(1500); foto('libreria-finale');
+  await js(() => { const p = Object.keys(S.podcast)[1]; apri({ tipo: 'podcast', id: p }); }); await aspetta(1500); foto('podcast-tinta'); sh('input keyevent 4'); await aspetta(700);
+  await js(() => { const c = S.ordine.find(o => o.t === 'c'); if (c) c.dim = 'larga'; render(); vista.scrollTop = 0; }); await aspetta(800); foto('cartella-larga');
+});
+await prova('Rete che cade', async () => {
+  await cmd('lento=20000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Sei'); window._n = S.ep[p.id][0].id; ascolta(_n); }); v('parte in streaming', await fino(() => playing && puntata(_n).pos > 1, 20000)); await cmd('audioGiu=1'); await js(() => Lettore.vai(400)); await aspetta(15000); foto('rete-giu'); const giu = await js(() => [playing, inCarica, puntata(_n).pos]); await cmd('audioGiu=0&lento=0'); await aspetta(1500);
+  await js(() => AZ.pp()); v('torna la rete: il tasto play riparte dallo stesso punto', await fino(() => playing && puntata(_n).pos > 395 && puntata(_n).pos < 440, 15000), [giu, await js(() => [playing, inCarica, puntata(_n).pos])]);
+  await js(() => Lettore.pausa()); await aspetta(800); await cmd('audioGiu=1'); await js(() => Lettore.vai(100)); await aspetta(14000); await cmd('audioGiu=0'); sh('input keyevent 126'); v('anche col tasto delle cuffie', await fino(() => playing, 15000), await js(() => [playing, puntata(_n).pos])); await js(() => Lettore.pausa());
+});
+await prova('Testo grande', async () => {
+  sh('settings put system font_scale 1.3'); await aspetta(3500); avvia(); await aspetta(2500); await collega(); await misura();
+  for (const s of ['libreria', 'novita', 'download', 'altro']) { await js(s => vaiScheda(s), s); await aspetta(700); foto('grande-' + s); const r = await js(() => [...document.querySelectorAll('#schede span, .seg button, .chip, .btn, .testa h1')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 2).map(e => e.textContent.trim())); v('testo grande, ' + s + ': niente tagliato', !r.length, r); }
+  await js(() => { ascolta(Object.values(S.ep)[0][0].id); AZ.apriLettore(); }); await aspetta(1500); foto('grande-lettore'); v('testo grande: lettore tutto visibile', await js(() => { const x = document.querySelector('.lt-extra').getBoundingClientRect(); return x.bottom <= innerHeight + 1; }), await js(() => [document.querySelector('.lt-extra').getBoundingClientRect().bottom, innerHeight])); await js(() => { Lettore.pausa(); return chiudiStrato('lettore'); }); sh('settings put system font_scale 1.0'); await aspetta(3000); avvia(); await aspetta(2000); await collega(); await misura();
 });
 await prova('Uscita e ritorno', async () => {
   await js(() => { vaiScheda('libreria'); window._e = S.corrente; ascolta(S.corrente); }); await fino(() => playing, 8000); sh('input keyevent 4'); await aspetta(1500); v('indietro dalla libreria: app dietro, audio continua', inRiproduzione() && !/sintonia/.test((/mResumedActivity[^\n]*|topResumedActivity[^\n]*/.exec(sh('dumpsys activity activities')) || [''])[0]), media().stato);
