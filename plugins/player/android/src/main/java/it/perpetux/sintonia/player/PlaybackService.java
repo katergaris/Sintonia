@@ -2,20 +2,33 @@ package it.perpetux.sintonia.player;
 
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.ForwardingPlayer;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.Metadata;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.extractor.metadata.icy.IcyInfo;
+import androidx.media3.extractor.metadata.id3.TextInformationFrame;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Servizio di riproduzione: tiene vivo l'audio in background e fornisce notifica, schermata di blocco,
@@ -27,6 +40,110 @@ public class PlaybackService extends MediaSessionService {
 
     static ExoPlayer player;
     static MediaSession session;
+
+    // ---------- radio ----------
+    static List<MediaItem> radio = new ArrayList<>(); // preferite, per avanti e indietro
+    static String brano = "";
+    static boolean riprovo;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private static final int[] ATTESE = {2, 4, 8, 15, 30};
+    private int tentativi;
+    private long daQuando;
+    private String tit = "", art = ""; // metadati ID3 (HLS)
+
+    static boolean eRadio(MediaItem m) { return m != null && m.mediaId.startsWith("r"); }
+
+    static MediaItem voceRadio(String id, String url, String titolo, String img, boolean hls) {
+        MediaMetadata.Builder md = new MediaMetadata.Builder().setTitle(titolo).setStation(titolo)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION);
+        if (img != null && !img.isEmpty()) md.setArtworkUri(Uri.parse(img));
+        MediaItem.Builder b = new MediaItem.Builder().setMediaId(id).setUri(url).setMediaMetadata(md.build());
+        if (hls) b.setMimeType(MimeTypes.APPLICATION_M3U8);
+        return b.build();
+    }
+
+    /** Passa alla preferita successiva o precedente. */
+    private static void cambia(ExoPlayer p, int verso) {
+        MediaItem ora = p.getCurrentMediaItem();
+        int n = radio.size();
+        if (ora == null || n < 2) return;
+        int i = -1;
+        for (int k = 0; k < n; k++) if (radio.get(k).mediaId.equals(ora.mediaId)) i = k;
+        p.setMediaItem(radio.get(i < 0 ? 0 : (i + verso + n) % n));
+        p.prepare();
+        p.play();
+    }
+
+    /** Dopo una pausa (o un errore) la radio riparte dalla diretta, non da quello che era rimasto in memoria. */
+    private static void inDiretta(ExoPlayer p) {
+        if (!eRadio(p.getCurrentMediaItem())) return;
+        int st = p.getPlaybackState();
+        if (p.getPlayWhenReady() && st != Player.STATE_IDLE && st != Player.STATE_ENDED) return;
+        p.stop();
+        p.seekToDefaultPosition();
+        p.prepare();
+    }
+
+    private void nuovoBrano(String t) {
+        if (player == null || t == null || t.trim().equals(brano)) return;
+        MediaItem m = player.getCurrentMediaItem();
+        if (!eRadio(m)) return;
+        brano = t.trim();
+        // nella notifica: il brano come titolo, la radio sotto
+        CharSequence nome = m.mediaMetadata.station;
+        player.replaceMediaItem(player.getCurrentMediaItemIndex(), m.buildUpon().setMediaMetadata(m.mediaMetadata.buildUpon()
+                .setTitle(brano.isEmpty() ? nome : brano).setArtist(brano.isEmpty() ? null : nome).build()).build());
+    }
+
+    /** Se lo stream cade si riprova da soli, con attese crescenti. */
+    private void riprova() {
+        riprovo = false;
+        if (player == null || !player.getPlayWhenReady()) return;
+        if (daQuando > 0 && System.currentTimeMillis() - daQuando > 30000) tentativi = 0;
+        daQuando = 0;
+        if (tentativi >= ATTESE.length) { tentativi = 0; player.pause(); return; }
+        riprovo = true;
+        MediaItem m = player.getCurrentMediaItem();
+        String id = m != null ? m.mediaId : "";
+        main.postDelayed(() -> {
+            if (player == null || !player.getPlayWhenReady()) return;
+            MediaItem ora = player.getCurrentMediaItem();
+            int st = player.getPlaybackState();
+            if (ora == null || !ora.mediaId.equals(id) || (st != Player.STATE_IDLE && st != Player.STATE_ENDED)) return;
+            player.seekToDefaultPosition();
+            player.prepare();
+        }, ATTESE[tentativi++] * 1000L);
+    }
+
+    private final Player.Listener ascoltaRadio = new Player.Listener() {
+        @Override public void onIsPlayingChanged(boolean si) {
+            if (si) { riprovo = false; if (daQuando == 0) daQuando = System.currentTimeMillis(); }
+        }
+        @Override public void onMediaItemTransition(MediaItem m, int motivo) {
+            brano = ""; tit = ""; art = ""; riprovo = false; tentativi = 0; daQuando = 0;
+        }
+        @Override public void onPlaybackStateChanged(int st) {
+            if (st == Player.STATE_ENDED && player != null && eRadio(player.getCurrentMediaItem())) riprova();
+        }
+        @Override public void onPlayerError(@NonNull PlaybackException e) {
+            riprovo = false;
+            if (player != null && eRadio(player.getCurrentMediaItem())) riprova();
+        }
+        @Override public void onMetadata(@NonNull Metadata md) {
+            boolean id3 = false;
+            for (int i = 0; i < md.length(); i++) {
+                Metadata.Entry en = md.get(i);
+                if (en instanceof IcyInfo && ((IcyInfo) en).title != null) nuovoBrano(((IcyInfo) en).title);
+                else if (en instanceof TextInformationFrame) {
+                    TextInformationFrame f = (TextInformationFrame) en;
+                    String v = f.values.isEmpty() ? "" : f.values.get(0);
+                    if ("TIT2".equals(f.id)) { tit = v; id3 = true; }
+                    else if ("TPE1".equals(f.id)) { art = v; id3 = true; }
+                }
+            }
+            if (id3) nuovoBrano(art.isEmpty() ? tit : tit.isEmpty() ? art : art + " - " + tit);
+        }
+    };
 
     @Override
     public void onCreate() {
@@ -49,12 +166,15 @@ public class PlaybackService extends MediaSessionService {
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .build();
 
+        player.addListener(ascoltaRadio);
         final ExoPlayer p = player;
         Player conSalti = new ForwardingPlayer(p) {
-            @Override public void seekToPrevious() { p.seekBack(); }
-            @Override public void seekToNext() { p.seekForward(); }
-            @Override public void seekToPreviousMediaItem() { p.seekBack(); }
-            @Override public void seekToNextMediaItem() { p.seekForward(); }
+            @Override public void seekToPrevious() { if (eRadio(p.getCurrentMediaItem())) cambia(p, -1); else p.seekBack(); }
+            @Override public void seekToNext() { if (eRadio(p.getCurrentMediaItem())) cambia(p, 1); else p.seekForward(); }
+            @Override public void seekToPreviousMediaItem() { if (eRadio(p.getCurrentMediaItem())) cambia(p, -1); else p.seekBack(); }
+            @Override public void seekToNextMediaItem() { if (eRadio(p.getCurrentMediaItem())) cambia(p, 1); else p.seekForward(); }
+            @Override public void play() { inDiretta(p); super.play(); }
+            @Override public void setPlayWhenReady(boolean si) { if (si) inDiretta(p); super.setPlayWhenReady(si); }
             @Override public boolean isCommandAvailable(int c) {
                 if (c == COMMAND_SEEK_TO_PREVIOUS || c == COMMAND_SEEK_TO_NEXT
                         || c == COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM || c == COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) return true;
@@ -91,6 +211,7 @@ public class PlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        main.removeCallbacksAndMessages(null);
         if (session != null) {
             session.getPlayer().release();
             session.release();

@@ -12,6 +12,9 @@ var S = {
   imp: { colonne: 3, indietro: 15, avanti: 30, silenzi: false, vel: 1, sezione: 'podcast', fineCoda: 'ferma', badge: 'pallino', oreControllo: 1,
          // download: valori generali, ogni podcast può cambiarli
          autoDl: false, soloWifi: true, tieni: 0, dopoAscolto: 24, nonAscoltate: 0, limiteGB: 0 },
+  radio: {},            // rid -> {id, uuid, titolo, url, img, genere, paese, bit, hls}  (preferite, recenti, in ascolto)
+  ordineR: [],          // come ordine, per la griglia delle radio
+  recentiR: [], brani: [], radioOra: null,
   dl: {}                // eid -> {letti, totale}  (solo in memoria)
 };
 var idx = {};           // eid -> puntata
@@ -82,7 +85,8 @@ function assicuraCopertine() { Object.keys(S.podcast).forEach(assicuraCopertina)
 
 /* ---------- salvataggio ---------- */
 var salvaStato = rimbalzo(function () {
-  DB.scrivi('stato', { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp });
+  DB.scrivi('stato', { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp,
+    radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, radioOra: S.radioOra });
 }, 300);
 var daSalvare = {};
 var salvaPodcastOra = rimbalzo(function () {
@@ -96,7 +100,7 @@ function salvaPuntata(e) { salvaPodcast(e.pid); }
 function caricaTutto() {
   return Promise.all([DB.leggi('stato'), DB.leggi('podcast')]).then(function (r) {
     var st = r[0] || {};
-    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
+    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri', 'radio', 'ordineR', 'recentiR', 'brani', 'radioOra'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
     if (st.imp) for (var k in st.imp) S.imp[k] = st.imp[k];
     S.podcast = r[1] || {};
     return Promise.all(Object.keys(S.podcast).map(function (pid) {
@@ -106,7 +110,9 @@ function caricaTutto() {
     rifaiIndice();
     // pulizia: niente riferimenti a podcast o puntate spariti
     S.ordine = S.ordine.filter(function (o) { return o.t === 'c' ? S.cartelle[o.id] : S.podcast[o.id]; });
-    Object.keys(S.cartelle).forEach(function (c) { S.cartelle[c].pids = S.cartelle[c].pids.filter(function (p) { return S.podcast[p]; }); });
+    Object.keys(S.cartelle).forEach(function (c) { S.cartelle[c].pids = S.cartelle[c].pids.filter(function (p) { return S.podcast[p] || S.radio[p]; }); });
+    S.ordineR = S.ordineR.filter(function (o) { return o.t === 'c' ? S.cartelle[o.id] : S.radio[o.id]; });
+    if (S.radioOra && !S.radio[S.radioOra]) S.radioOra = null;
     S.coda = S.coda.filter(function (e) { return idx[e]; });
     if (!S.imp.sistemaNuove1) {
       Object.keys(S.ep).forEach(function (pid) {
@@ -216,21 +222,27 @@ function disiscrivi(pid) {
   salvaPodcast(); salvaStato();
 }
 
-/* ---------- cartelle e ordine ---------- */
+/* ---------- cartelle e ordine ----------
+   ogni sezione ha la sua griglia: S.ordine (podcast) e S.ordineR (radio); le cartelle stanno insieme in S.cartelle */
+function ordineCorr() { return S.imp.sezione === 'radio' ? S.ordineR : S.ordine; }
+function ordineCon(t, id) { // la griglia a cui appartiene un elemento
+  if (t === 'c') return S.ordineR.some(function (o) { return o.t === 'c' && o.id === id; }) ? S.ordineR : S.ordine;
+  return S.radio[id] ? S.ordineR : S.ordine;
+}
 function cartellaDi(pid) {
   for (var c in S.cartelle) if (S.cartelle[c].pids.indexOf(pid) >= 0) return c;
   return null;
 }
 function creaCartella(nome, pids) {
   var cid = 'c' + hash(nome + Date.now());
-  var pos = S.ordine.length;
   pids = pids || [];
+  var ord = pids.length ? ordineCon('p', pids[0]) : ordineCorr(), pos = ord.length;
   pids.forEach(function (pid) {
-    var i = S.ordine.findIndex(function (o) { return o.t === 'p' && o.id === pid; });
+    var i = ord.findIndex(function (o) { return o.t === 'p' && o.id === pid; });
     if (i >= 0 && i < pos) pos = i;
   });
   S.cartelle[cid] = { nome: nome, pids: [] };
-  S.ordine.splice(pos, 0, { t: 'c', id: cid, dim: 'media' });
+  ord.splice(pos, 0, { t: 'c', id: cid, dim: 'media' });
   pids.forEach(function (pid) { spostaIn(pid, cid); });
   salvaStato();
   return cid;
@@ -239,26 +251,26 @@ function spostaIn(pid, cid) {
   var da = cartellaDi(pid);
   if (da === cid && cid) return;
   if (da) S.cartelle[da].pids = S.cartelle[da].pids.filter(function (x) { return x !== pid; });
-  var i = S.ordine.findIndex(function (o) { return o.t === 'p' && o.id === pid; });
-  var voce = i >= 0 ? S.ordine.splice(i, 1)[0] : { t: 'p', id: pid, dim: '1' };
+  var ord = ordineCon('p', pid), i = ord.findIndex(function (o) { return o.t === 'p' && o.id === pid; });
+  var voce = i >= 0 ? ord.splice(i, 1)[0] : { t: 'p', id: pid, dim: '1' };
   if (cid) S.cartelle[cid].pids.push(pid);
   else {
     // fuori dalla cartella: va subito dopo la cartella da cui esce
-    var j = S.ordine.findIndex(function (o) { return o.t === 'c' && o.id === da; });
-    S.ordine.splice(j >= 0 ? j + 1 : S.ordine.length, 0, voce);
+    var j = ord.findIndex(function (o) { return o.t === 'c' && o.id === da; });
+    ord.splice(j >= 0 ? j + 1 : ord.length, 0, voce);
   }
   salvaStato();
 }
 function eliminaCartella(cid) {
   var c = S.cartelle[cid];
   if (!c) return;
-  var j = S.ordine.findIndex(function (o) { return o.t === 'c' && o.id === cid; });
+  var ord = ordineCon('c', cid), j = ord.findIndex(function (o) { return o.t === 'c' && o.id === cid; });
   var voci = c.pids.map(function (pid) { return { t: 'p', id: pid, dim: '1' }; });
-  S.ordine.splice.apply(S.ordine, [j, 1].concat(voci));
+  ord.splice.apply(ord, [j, 1].concat(voci));
   delete S.cartelle[cid];
   salvaStato();
 }
-function voce(t, id) { return S.ordine.find(function (o) { return o.t === t && o.id === id; }); }
+function voce(t, id) { return ordineCon(t, id).find(function (o) { return o.t === t && o.id === id; }); }
 
 /* ---------- puntate ---------- */
 var GIORNI_NUOVA = 14; // come le "Nuove uscite" di Pocket Casts: dopo due settimane una puntata non è più nuova

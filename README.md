@@ -12,9 +12,12 @@ Tutto resta sul telefono.
   (scarica le nuove, tieni le ultime N, elimina dopo l'ascolto)
 - Lettore in background con notifica, schermata di blocco e cuffie; velocità 0,8–3×, salti configurabili,
   togli i silenzi, timer di spegnimento, segnalibri, salto di inizio e fine per podcast
+- **Radio**: catalogo libero [radio-browser.info](https://www.radio-browser.info) (nome, Italia, generi, paesi),
+  preferite nella griglia con cartelle e dimensioni, brano in onda ed elenco dei brani, recenti, timer, riconnessione
+  automatica, aggiunta da indirizzo (anche M3U e PLS)
 - Copia completa della libreria su file e ripristino
 
-In arrivo: audiolibri (anche da Audiobookshelf), web radio, musica.
+In arrivo: audiolibri (anche da Audiobookshelf), musica.
 
 ## Come è fatta
 - Interfaccia web in JavaScript semplice (`www/`), impacchettata con [Capacitor](https://capacitorjs.com)

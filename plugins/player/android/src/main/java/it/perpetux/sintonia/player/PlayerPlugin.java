@@ -29,6 +29,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -224,9 +225,11 @@ public class PlayerPlugin extends Plugin {
             invia();
             if (isPlaying) avviaBattito(); else fermaBattito();
         }
+        @Override public void onPlayWhenReadyChanged(boolean vuole, int motivo) { invia(); }
+        @Override public void onMediaItemTransition(MediaItem m, int motivo) { invia(); }
         @Override public void onPlaybackStateChanged(int state) {
             invia();
-            if (state == Player.STATE_ENDED && ctl != null) {
+            if (state == Player.STATE_ENDED && ctl != null && !PlaybackService.eRadio(ctl.getCurrentMediaItem())) {
                 JSObject o = new JSObject();
                 MediaItem m = ctl.getCurrentMediaItem();
                 o.put("id", m != null ? m.mediaId : null);
@@ -236,6 +239,7 @@ public class PlayerPlugin extends Plugin {
         @Override public void onPlayerError(PlaybackException error) {
             JSObject o = new JSObject();
             o.put("errore", error.getErrorCodeName());
+            o.put("riprova", PlaybackService.riprovo);
             notifyListeners("errore", o);
         }
     };
@@ -263,6 +267,8 @@ public class PlayerPlugin extends Plugin {
         o.put("pos", ctl.getCurrentPosition() / 1000.0);
         o.put("dur", d > 0 ? d / 1000.0 : 0);
         o.put("playing", ctl.isPlaying());
+        o.put("vuole", ctl.getPlayWhenReady());
+        o.put("brano", PlaybackService.brano);
         o.put("caricamento", ctl.getPlaybackState() == Player.STATE_BUFFERING);
         o.put("vel", ctl.getPlaybackParameters().speed);
         return o;
@@ -276,6 +282,7 @@ public class PlayerPlugin extends Plugin {
     public void carica(PluginCall call) {
         String url = call.getString("url");
         if (url == null) { call.reject("url mancante"); return; }
+        if (call.getBoolean("radio", false)) { caricaRadio(call); return; }
         Uri uri = url.startsWith("/") ? Uri.fromFile(new File(url)) : Uri.parse(url);
         MediaMetadata.Builder md = new MediaMetadata.Builder()
                 .setTitle(call.getString("titolo", ""))
@@ -295,6 +302,27 @@ public class PlayerPlugin extends Plugin {
             c.setPlaybackSpeed(vel);
             c.prepare();
             if (play) c.play();
+            call.resolve();
+        });
+    }
+
+    /** Radio in diretta; "elenco" = preferite raggiungibili con avanti e indietro (cuffie, notifica). */
+    private void caricaRadio(PluginCall call) {
+        List<MediaItem> elenco = new ArrayList<>();
+        JSArray l = call.getArray("elenco", new JSArray());
+        for (int i = 0; i < l.length(); i++) {
+            org.json.JSONObject o = l.optJSONObject(i);
+            if (o != null) elenco.add(PlaybackService.voceRadio(o.optString("id"), o.optString("url"), o.optString("titolo"), o.optString("img"), o.optBoolean("hls")));
+        }
+        MediaItem item = PlaybackService.voceRadio(call.getString("id", ""), call.getString("url", ""), call.getString("titolo", ""),
+                call.getString("img", ""), call.getBoolean("hls", false));
+        conCtl(c -> {
+            PlaybackService.radio = elenco;
+            PlaybackService.brano = "";
+            c.setMediaItem(item);
+            c.setPlaybackSpeed(1f);
+            c.prepare();
+            c.play();
             call.resolve();
         });
     }

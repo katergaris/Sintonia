@@ -385,3 +385,29 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 /* una sola icona (pressione lunga): bordino arancione; in selezione multipla resta nero con la spunta (Salvo, 2026-12-02) */
 .scelto > .cop, .scelto > .cart, .scelto > .pod21 { outline-color: var(--arancio); }
 .selezione .scelto > .cop, .selezione .scelto > .cart, .selezione .scelto > .pod21 { outline-color: var(--ink); }
+
+/* ---------- radio ---------- */
+.cop-r .nr { position: absolute; inset: 0; padding: 12%; display: flex; align-items: flex-end; color: #fffaf2; font-size: max(.62em, 10px); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; overflow: hidden; overflow-wrap: anywhere; }
+.cop-r img { object-fit: contain; opacity: 0; }
+.cop-r.logo { background: #fff; }
+.cop-r.logo img { opacity: 1; padding: 6%; }
+.cop-r.logo .nr { display: none; }
+.cart.p .cop-r .nr, .grappolo .cop-r .nr, .mini .cop-r .nr { display: none; }
+.riga .cop-r .nr { font-size: 9px; padding: 6px; }
+.live { position: absolute; top: 7px; left: 7px; display: none; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 800; letter-spacing: .06em; color: #fff; background: #1f1c18d9; border-radius: 6px; padding: 2px 6px; pointer-events: none; }
+.live i { width: 6px; height: 6px; border-radius: 50%; background: #ff4d4d; }
+.inonda > .live { display: inline-flex; }
+.onde { display: none; align-items: flex-end; gap: 3px; height: 26px; pointer-events: none; flex: none; }
+.onde i { width: 3px; border-radius: 2px; background: var(--arancio); transform-origin: bottom; animation: onde 1s ease-in-out infinite alternate; }
+.onde i:nth-child(2n) { animation-duration: .7s; } .onde i:nth-child(3n) { animation-duration: 1.3s; }
+@keyframes onde { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+.inonda > .onde { display: inline-flex; }
+.radio2 > .onde { position: absolute; right: 14px; bottom: 14px; }
+.radio2 > .onde i { background: #fff; }
+.radio2 .tx span { display: block; font-size: 12px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio2 .cop-r .nr { display: none; }
+.selezione .live, .selezione .onde { display: none; }
+.lt-diretta { font-size: 12.5px; color: var(--ink2); margin-top: 6px; min-height: 18px; }
+.lt-cop .cop-r .nr { font-size: 30px; }
+@media (prefers-reduced-motion: reduce) { .onde i { animation: none; } }
+.azsel.tre { grid-template-columns: repeat(3, 1fr); }

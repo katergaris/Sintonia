@@ -82,7 +82,7 @@ public class ControlloWorker extends Worker {
 
     static class Uscita { String guid, titolo; long data; }
 
-    /** Le prime puntate del feed (le più recenti di solito stanno in cima). */
+    /** Le 30 puntate più recenti del feed, in qualunque ordine le elenchi (senza data: le prime dell'elenco). */
     static List<Uscita> leggiFeed(String url) throws Exception {
         List<Uscita> l = new ArrayList<>();
         try (InputStream in = apri(url)) {
@@ -92,7 +92,7 @@ public class ControlloWorker extends Worker {
             Uscita cor = null;
             String tag = null;
             int ev;
-            while ((ev = x.next()) != XmlPullParser.END_DOCUMENT && l.size() < 30) {
+            while ((ev = x.next()) != XmlPullParser.END_DOCUMENT) {
                 if (ev == XmlPullParser.START_TAG) {
                     tag = x.getName();
                     if ("item".equals(tag)) cor = new Uscita();
@@ -109,7 +109,8 @@ public class ControlloWorker extends Worker {
                 }
             }
         }
-        return l;
+        l.sort((a, b) -> Long.compare(b.data, a.data));
+        return l.size() > 30 ? new ArrayList<>(l.subList(0, 30)) : l;
     }
 
     static long data(String s) {
@@ -151,7 +152,8 @@ public class ControlloWorker extends Worker {
             if (pod == null || pod.length() == 0) return Result.success();
             JSONObject giaVisti = visti.exists() ? new JSONObject(leggiFile(visti)) : new JSONObject();
             creaCanale(c);
-            boolean puoNotificare = NotificationManagerCompat.from(c).areNotificationsEnabled();
+            // senza permesso non si segna niente come già notificato: l'avviso arriva quando il permesso torna
+            if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return Result.success();
             for (int i = 0; i < pod.length(); i++) {
                 JSONObject p = pod.getJSONObject(i);
                 String pid = p.getString("id");
@@ -168,7 +170,6 @@ public class ControlloWorker extends Worker {
                         if (noti.contains(u.guid)) continue;
                         if (u.data != 0 && u.data < dal) continue;
                         nuovi.put(u.guid);
-                        if (!puoNotificare) continue;
                         int id = (pid + u.guid).hashCode();
                         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANALE)
                                 .setSmallIcon(R.drawable.ic_sintonia_notifica)
