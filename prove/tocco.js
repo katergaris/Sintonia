@@ -65,31 +65,33 @@ const path = require('path');
   await tocco('touchEnd'); await pg.waitForTimeout(550);
   verifica('il gesto continua anche se Android annulla il puntatore', await pg.evaluate(p => S.ordine.map(o => o.id).join() !== p && !document.querySelector('.fantasma'), prima));
 
-  // 4. pressione lunga e rilascio: si seleziona solo quell'elemento, con le sue azioni; toccare altrove esce
+  // 4. pressione lunga e rilascio: menu accanto all'icona (modello launcher Xiaomi)
   celle = await pg.$$('#griglia .cel[data-k^="p:"]');
   await premi(await centroDi(celle[0]), 560);
-  verifica('pressione lunga e rilascio: un solo elemento selezionato', await pg.evaluate(() => V.sel && !V.sel.multi && Object.keys(V.sel.ids).length === 1));
-  verifica('azioni del singolo elemento (Dimensione)', await pg.evaluate(() => !!document.querySelector('#azsel [data-a="selDim"]') && !document.querySelector('#griglia.selezione')));
-  await pg.tap('#azsel [data-a="selDim"]'); await pg.waitForTimeout(350);
-  verifica('Dimensione apre il pannello delle misure', await pg.evaluate(() => foglioAperto && !!document.querySelector('#foglio .dims')));
-  await pg.evaluate(() => { nascondiFoglio(); STRATI = []; });
-  const k3 = await celle[3].getAttribute('data-k');
-  await premi(await centroDi(celle[3]), 80);
-  verifica('toccando un altro elemento la selezione passa a quello', await pg.evaluate(k => V.sel && !V.sel.multi && V.sel.ids[k] && Object.keys(V.sel.ids).length === 1 && V.pila.length === 0, k3));
-  await premi(await centroDi(await pg.$('#griglia [data-k="' + k3 + '"]')), 80);
-  verifica('toccando di nuovo lo stesso la selezione si toglie', await pg.evaluate(() => !V.sel && V.pila.length === 0));
-  // telefono che non manda il "click" dopo il tocco: la selezione deve funzionare lo stesso
-  await pg.evaluate(() => document.addEventListener('click', window._bloccaClick = function (e) { e.stopImmediatePropagation(); e.preventDefault(); }, true));
-  await premi(await centroDi(await pg.$('#griglia [data-k="' + k3 + '"]')), 560);
-  const k4 = await (await pg.$$('#griglia .cel[data-k^="p:"]'))[4].getAttribute('data-k');
-  await premi(await centroDi(await pg.$('#griglia [data-k="' + k4 + '"]')), 80);
-  verifica('senza "click" il tocco cambia comunque la selezione', await pg.evaluate(k => V.sel && V.sel.ids[k] && Object.keys(V.sel.ids).length === 1, k4));
-  await pg.evaluate(() => { document.removeEventListener('click', window._bloccaClick, true); fineSel(); });
+  verifica('pressione lunga e rilascio: menu accanto all\'icona', await pg.evaluate(() => document.getElementById('menu-icona').classList.contains('aperto') && !V.sel && !foglioAperto));
+  const posMenu = await pg.evaluate(() => { var m = document.getElementById('menu-icona').getBoundingClientRect(), c = document.querySelector('#griglia .con-menu').getBoundingClientRect(); return Math.abs(m.top - c.bottom) < 20 || Math.abs(m.bottom - c.top) < 20; });
+  verifica('il menu è attaccato all\'icona (sopra o sotto)', posMenu);
+  await pg.tap('#menu-icona [data-a="miDim"]'); await pg.waitForTimeout(400);
+  verifica('Dimensione apre il pannello delle misure', await pg.evaluate(() => foglioAperto && !!document.querySelector('#foglio .dims') && !document.getElementById('menu-icona').classList.contains('aperto')));
+  await pg.evaluate(() => window._indietro()); await pg.waitForTimeout(300);
+  await premi(await centroDi((await pg.$$('#griglia .cel[data-k^="p:"]'))[1]), 560);
+  await pg.mouse.click(10, 830); await pg.waitForTimeout(300);
+  verifica('toccando fuori il menu si chiude', await pg.evaluate(() => !document.getElementById('menu-icona').classList.contains('aperto') && V.pila.length === 0));
+  await premi(await centroDi((await pg.$$('#griglia .cel[data-k^="p:"]'))[1]), 560);
+  await pg.evaluate(() => window._indietro()); await pg.waitForTimeout(300);
+  verifica('il tasto indietro chiude il menu', await pg.evaluate(() => !document.getElementById('menu-icona').classList.contains('aperto')));
 
-  // 5. selezione multipla dal tasto in alto: cerchietti, Tutti, intestazione "N selezionati"
+  // 5. pizzico a due dita: selezione multipla; tocchi, Tutti/Nessuno, ✕
   prima = await pg.evaluate(() => S.ordine.map(o => o.id).join());
-  await pg.tap('[data-a="selMulti"]'); await pg.waitForTimeout(250);
-  verifica('il tasto in alto avvia la selezione multipla', await pg.evaluate(() => V.sel && V.sel.multi && !!document.querySelector('#griglia.selezione') && !!document.querySelector('#vista .testa-sel')));
+  const pizzica = async () => {
+    const g = await (await pg.$('#griglia')).boundingBox(), cy = g.y + 200;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 60, y: cy, id: 1 }, { x: 330, y: cy + 40, id: 2 }] });
+    for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 60 + i * 12, y: cy + i * 2, id: 1 }, { x: 330 - i * 12, y: cy + 40 - i * 2, id: 2 }] }); await pg.waitForTimeout(20); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await pg.waitForTimeout(300);
+  };
+  await pizzica();
+  verifica('il pizzico a due dita avvia la selezione multipla', await pg.evaluate(() => V.sel && V.sel.multi && Object.keys(V.sel.ids).length === 0 && !!document.querySelector('#griglia.selezione') && !!document.querySelector('#vista .testa-sel') && !document.getElementById('menu-icona').classList.contains('aperto')));
+  verifica('il pizzico non sposta né apre niente', await pg.evaluate(p => S.ordine.map(o => o.id).join() === p && V.pila.length === 0 && !foglioAperto, prima));
   celle = await pg.$$('#griglia .cel[data-k^="p:"]');
   await premi(await centroDi(celle[1]), 80); await premi(await centroDi(celle[2]), 80);
   verifica('i tocchi selezionano (2) e l\'intestazione lo dice', await pg.evaluate(() => Object.keys(V.sel.ids).length === 2 && /2 selezionati/.test(document.querySelector('#vista .contasel').textContent)));
@@ -99,11 +101,17 @@ const path = require('path');
   verifica('Nessuno toglie la selezione', await pg.evaluate(() => Object.keys(V.sel.ids).length === 0));
   await pg.tap('#vista .testa-sel [data-a="selFine"]'); await pg.waitForTimeout(150);
   verifica('la ✕ esce dalla selezione multipla', await pg.evaluate(p => !V.sel && S.ordine.map(o => o.id).join() === p, prima));
+  // "Seleziona" dal menu dell'icona: selezione multipla con quell'icona già spuntata
+  const kM = await (await pg.$$('#griglia .cel[data-k^="p:"]'))[2].getAttribute('data-k');
+  await premi(await centroDi(await pg.$('#griglia [data-k="' + kM + '"]')), 560);
+  await pg.tap('#menu-icona [data-a="miSeleziona"]'); await pg.waitForTimeout(300);
+  verifica('Seleziona dal menu: multipla con l\'icona spuntata', await pg.evaluate(k => V.sel && V.sel.multi && V.sel.ids[k] && Object.keys(V.sel.ids).length === 1, kM));
+  await pg.evaluate(() => fineSel());
 
   // 5b. in selezione multipla, trascinando un selezionato si spostano tutti, e la selezione resta
   celle = await pg.$$('#griglia .cel[data-k^="p:"]');
   const kA = await celle[0].getAttribute('data-k'), kB = await celle[2].getAttribute('data-k');
-  await pg.tap('[data-a="selMulti"]'); await pg.waitForTimeout(250);
+  await pizzica();
   await premi(await centroDi(await pg.$('#griglia [data-k="' + kA + '"]')), 80); await premi(await centroDi(await pg.$('#griglia [data-k="' + kB + '"]')), 80);
   celle = await pg.$$('#griglia .cel');
   const da = await centroDi(await pg.$('#griglia [data-k="' + kA + '"]'));

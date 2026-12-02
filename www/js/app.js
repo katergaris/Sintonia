@@ -20,6 +20,7 @@ window.addEventListener('popstate', function () {
   if (ignoraPop) { ignoraPop--; return; }
   var n = STRATI.pop();
   if (n === 'foglio') nascondiFoglio();
+  else if (n === 'menuIcona') nascondiMenuIcona();
   else if (n === 'lettore') $('#lettore').classList.remove('aperto');
   else if (n === 'cartella') { $('#cartella').classList.remove('aperto'); V.cartella = null; V.riordinaCart = false; if (V.sel && V.sel.dove === 'cartella') V.sel = null; render(); }
   else if (n === 'pagina') { V.pila.pop(); V.selEp = null; render(); }
@@ -44,6 +45,32 @@ function vaiScheda(s) {
   render(); vista.scrollTop = 0;
 }
 
+/* ---------- menu piccolo accanto all'icona (come il launcher Xiaomi) ---------- */
+var menuIcona = null; // { k, dove }
+function apriMenuIcona(el, k, dove) {
+  var t = k.slice(0, 1), id = k.slice(2), voci;
+  if (t === 'c') voci = [['miSeleziona', 'selezione', 'Seleziona'], ['miApri', 'cartella', 'Apri'], ['miDim', 'griglia', 'Dimensione'], ['miRinomina', 'matita', 'Rinomina'], ['miElimina', 'cestino', 'Elimina cartella', 1]];
+  else if (dove === 'cartella') voci = [['miSeleziona', 'selezione', 'Seleziona'], ['miTogli', 'esporta', 'Togli dalla cartella'], ['miSposta', 'cartella', 'Sposta in'], ['miAscoltati', 'spunta', 'Segna come ascoltati'], ['miDisiscrivi', 'cestino', 'Annulla iscrizione', 1]];
+  else voci = [['miSeleziona', 'selezione', 'Seleziona'], ['miSposta', 'cartella', 'Sposta in cartella'], ['miDim', 'griglia', 'Dimensione'], ['miAscoltati', 'spunta', 'Segna come ascoltati'], ['miDisiscrivi', 'cestino', 'Annulla iscrizione', 1]];
+  var m = $('#menu-icona');
+  m.innerHTML = voci.map(function (v) { return '<button class="' + (v[3] ? 'rosso' : '') + '" data-a="' + v[0] + '">' + I(v[1], 20) + v[2] + '</button>'; }).join('');
+  menuIcona = { k: k, dove: dove };
+  m.classList.add('aperto'); $('#menu-velo').classList.add('aperto');
+  // accanto all'icona: sotto se c'è spazio, altrimenti sopra
+  var r = el.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight, W = window.innerWidth, H = window.innerHeight;
+  var x = Math.max(10, Math.min(W - mw - 10, r.left + r.width / 2 - mw / 2));
+  var y = r.bottom + 8 + mh < H - 80 ? r.bottom + 8 : Math.max(10, r.top - mh - 8);
+  m.style.left = x + 'px'; m.style.top = y + 'px';
+  el.classList.add('con-menu');
+  apriStrato('menuIcona');
+}
+function nascondiMenuIcona() {
+  $('#menu-icona').classList.remove('aperto'); $('#menu-velo').classList.remove('aperto');
+  var c = $('.con-menu'); if (c) c.classList.remove('con-menu');
+  menuIcona = null;
+}
+function chiudiMenuIcona() { return $('#menu-icona').classList.contains('aperto') ? chiudiStrato('menuIcona') : Promise.resolve(); }
+
 /* ---------- fogli ---------- */
 var foglioAperto = false, suFoglio = null;
 function apriFoglio(html, dopo) {
@@ -57,6 +84,7 @@ function apriFoglio(html, dopo) {
 function nascondiFoglio() { foglioAperto = false; $('#foglio').classList.remove('aperto'); $('#velo').classList.remove('aperto'); }
 function chiudiFoglio() { return foglioAperto ? chiudiStrato('foglio') : Promise.resolve(); }
 $('#velo').addEventListener('click', function () { chiudiFoglio(); });
+$('#menu-velo').addEventListener('click', function () { chiudiMenuIcona(); });
 (function () {
   var f = $('#foglio'), y0 = 0, dy = 0, t0 = 0, attivo = false;
   f.addEventListener('touchstart', function (e) {
@@ -193,7 +221,7 @@ function testaLib() {
       '<button class="chip" data-a="selTutti">' + (tuttiScelti() ? 'Nessuno' : 'Tutti') + '</button></div>';
   }
   return '<div class="testa"><button class="sw" data-a="sezioni"><span class="q">' + I('mic', 20, 2) + '</span><h1>Podcast</h1><span class="fr">' + I('giu', 22, 2.4) + '</span></button><span class="spazio"></span>' +
-    '<button class="tb" data-a="selMulti">' + I('selezione', 23) + '</button><button class="tb" data-a="cerca">' + I('cerca', 22) + '</button><button class="tb" data-a="menuPiu">' + I('piu', 22) + '</button></div>';
+    '<button class="tb" data-a="cerca">' + I('cerca', 22) + '</button><button class="tb" data-a="menuPiu">' + I('piu', 22) + '</button></div>';
 }
 function pagLibreria() {
   var m = misure();
@@ -953,6 +981,38 @@ var AZ = {
     if (!l.length) { chiudiFoglio(); toast('Nessun file scaricato'); return; }
     conferma('Eliminare ' + l.length + (l.length === 1 ? ' file scaricato?' : ' file scaricati?'), 'Elimina', true).then(function (si) { if (si) { l.forEach(eliminaFile); fineSelEp(); } });
   },
+  miSeleziona: function () {
+    var m = menuIcona; chiudiMenuIcona().then(function () {
+      if (!m) return;
+      if (!V.sel || V.sel.dove !== m.dove || !V.sel.multi) entraSel(m.dove, true);
+      V.sel.ids[m.k] = 1; aggiornaSel();
+    });
+  },
+  miApri: function () { var m = menuIcona; chiudiMenuIcona().then(function () { if (m) AZ.apriCart({ dataset: { id: m.k.slice(2) } }); }); },
+  miDim: function () {
+    var m = menuIcona; chiudiMenuIcona().then(function () {
+      if (!m) return;
+      var t = m.k.slice(0, 1), id = m.k.slice(2), o = voce(t, id); window._dimId = id;
+      if (t === 'p') apriFoglio('<h2>' + esc(S.podcast[id].titolo) + '</h2><div class="dims" style="grid-template-columns:repeat(3,1fr)">' + dimsPodcast(o ? o.dim : '1') + '</div>');
+      else apriFoglio('<h2>' + esc(S.cartelle[id].nome) + '</h2><div class="dims">' + dimsCartella(o.dim, 'dimCart') + '</div>');
+    });
+  },
+  miRinomina: function () { var m = menuIcona; chiudiMenuIcona().then(function () { if (m) AZ.rinominaCartId({ dataset: { id: m.k.slice(2) } }); }); },
+  miElimina: function () { var m = menuIcona; chiudiMenuIcona().then(function () { if (m) AZ.eliminaCart({ dataset: { id: m.k.slice(2) } }); }); },
+  miSposta: function () { var m = menuIcona; chiudiMenuIcona().then(function () { if (m) foglioSposta(m.k.slice(2)); }); },
+  miTogli: function () { var m = menuIcona; chiudiMenuIcona().then(function () { if (m) { spostaIn(m.k.slice(2), null); render(); } }); },
+  miAscoltati: function () {
+    var m = menuIcona; chiudiMenuIcona().then(function () {
+      if (!m) return;
+      var pid = m.k.slice(2), p = S.podcast[pid];
+      conferma('Segnare come ascoltate tutte le puntate di ' + p.titolo + '?', 'Segna').then(function (si) {
+        if (!si) return;
+        (S.ep[pid] || []).forEach(function (e) { if (e.id !== S.corrente) { e.ascoltata = true; e.nuova = false; e.pos = 0; } });
+        S.coda = S.coda.filter(function (x) { return !idx[x] || !idx[x].ascoltata; }); salvaPodcast(pid); salvaStato(); render();
+      });
+    });
+  },
+  miDisiscrivi: function () { var m = menuIcona; chiudiMenuIcona().then(function () { if (m) AZ.disiscrivi({ dataset: { id: m.k.slice(2) } }); }); },
   selMulti: function () { AZ.selInizia({ dataset: {} }); },
   selDim: function () {
     var k = Object.keys(V.sel.ids)[0]; if (!k) return;
@@ -1044,7 +1104,7 @@ var AZ = {
       '<button data-a="aggiungiRss">' + I('link', 22) + 'Aggiungi da indirizzo RSS</button>' +
       '<button data-a="importaOPML">' + I('importa', 22) + 'Importa OPML</button>' +
       '<button data-a="nuovaCartella">' + I('cartella', 22) + 'Nuova cartella</button>' +
-      '<button data-a="selInizia">' + I('spunta', 22) + 'Seleziona e sposta</button>' +
+      '<button data-a="selInizia">' + I('selezione', 22) + 'Seleziona</button>' +
       '<button data-a="aggiornaTutti" data-chiudi="1">' + I('aggiorna', 22) + 'Aggiorna i podcast</button></div>');
   },
   aggiungiRss: function () {
@@ -1357,6 +1417,7 @@ document.addEventListener('pointerup', function (ev) {
 }, true);
 document.addEventListener('pointerdown', function (ev) {
   if (ev.button > 0) return;
+  if (!ev.isPrimary) { clearTimeout(tLungo); tLungo = null; tap = null; if (tocco && !tocco.via) { var su0 = $('.sollevato'); if (su0) su0.classList.remove('sollevato'); tocco = null; } return; }
   tap = { x: ev.clientX, y: ev.clientY, t: Date.now(), id: ev.pointerId, el: ev.target };
   if (tocco && !tocco.via && !tocco.armato) tocco = null; // gesto precedente rimasto a metà
   var el = ev.target.closest('[data-k]');
@@ -1419,6 +1480,26 @@ document.addEventListener('touchmove', function (e) {
   var t = e.touches[0]; if (t) muoviA(t.clientX, t.clientY);
 }, { passive: false });
 document.addEventListener('touchend', function () { if (tocco && (tocco.armato || tocco.via)) fineTocco(); });
+/* pizzico a due dita sulla griglia o nella cartella: selezione multipla (come il launcher Xiaomi) */
+var pizzico = null;
+function distTocchi(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+document.addEventListener('touchstart', function (e) {
+  if (e.touches.length !== 2) return;
+  var c = e.target.closest && e.target.closest('#griglia, #cartella .pann, #vista .pagina');
+  if (!c) return;
+  clearTimeout(tLungo); tLungo = null; tocco = null; tap = null;
+  pizzico = { d0: distTocchi(e.touches), dove: e.target.closest('#cartella') ? 'cartella' : 'libreria' };
+}, { passive: true });
+document.addEventListener('touchmove', function (e) {
+  if (!pizzico || e.touches.length !== 2) return;
+  e.preventDefault();
+  if (distTocchi(e.touches) < pizzico.d0 * 0.72) {
+    var dove = pizzico.dove; pizzico = null;
+    if (dove === 'libreria' && (V.pila.length || V.scheda !== 'libreria')) return;
+    if (!V.sel || !V.sel.multi) { if (V.sel) fineSel(); entraSel(dove, true); aggiornaSel(); if (navigator.vibrate) navigator.vibrate(12); }
+  }
+}, { passive: false });
+document.addEventListener('touchend', function (e) { if (e.touches.length < 2) pizzico = null; });
 document.addEventListener('touchcancel', function () { if (tocco && (tocco.armato || tocco.via)) fineTocco(); });
 /* ---------- trascinamento fluido (come nei launcher) ----------
    L'icona sollevata segue il dito; al suo posto resta uno spazio tratteggiato; quando il dito arriva al centro di
@@ -1556,9 +1637,8 @@ function fineTocco() {
   if (!t.via) {
     if (t.armato) {
       sopprimiFino = Date.now() + 250;
-      if (!V.sel || V.sel.dove !== t.dove) entraSel(t.dove, false);
-      if (V.sel.multi) V.sel.ids[t.k] = 1; else { V.sel.ids = {}; V.sel.ids[t.k] = 1; }
-      aggiornaSel();
+      if (V.sel && V.sel.multi && V.sel.dove === t.dove) { V.sel.ids[t.k] = 1; aggiornaSel(); }
+      else { if (V.sel) fineSel(); var el2 = document.querySelector((t.dove === 'cartella' ? '#cartella .pann' : '#griglia') + ' [data-k="' + t.k + '"]'); if (el2) apriMenuIcona(el2, t.k, t.dove); }
     }
     return;
   }
