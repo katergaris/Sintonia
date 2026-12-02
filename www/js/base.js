@@ -84,9 +84,21 @@ function secondi(s) {
   if (p.some(isNaN)) return 0;
   return p.reduce(function (a, b) { return a * 60 + b; }, 0);
 }
+var ENTITA = { nbsp: 160, copy: 169, reg: 174, laquo: 171, raquo: 187, egrave: 232, eacute: 233, agrave: 224, igrave: 236, ograve: 242, ugrave: 249, Egrave: 200, Eacute: 201, Agrave: 192, hellip: 8230, ndash: 8211, mdash: 8212, rsquo: 8217, lsquo: 8216, rdquo: 8221, ldquo: 8220, euro: 8364, middot: 183, bull: 8226, deg: 176, trade: 8482 };
+function aggiustaXml(t) {
+  // errori frequenti nei feed: BOM o spazi prima di <?xml, entità HTML, & non codificate, caratteri di controllo
+  return t.replace(/^\uFEFF/, '').replace(/^\s+</, '<')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(/&([a-zA-Z]+);/g, function (m, n) { return /^(amp|lt|gt|quot|apos)$/.test(n) ? m : ENTITA[n] ? '&#' + ENTITA[n] + ';' : '&amp;' + n + ';'; })
+    .replace(/&(?!#?\w+;)/g, '&amp;');
+}
 function parseFeed(xml, feedUrl) {
-  var doc = new DOMParser().parseFromString(xml, 'text/xml');
-  if (doc.getElementsByTagName('parsererror').length) throw new Error('Feed non leggibile');
+  var doc = new DOMParser().parseFromString(xml.replace(/^\uFEFF/, '').replace(/^\s+</, '<'), 'text/xml');
+  if (doc.getElementsByTagName('parsererror').length) doc = new DOMParser().parseFromString(aggiustaXml(xml), 'text/xml');
+  if (doc.getElementsByTagName('parsererror').length) {
+    if (/<html[\s>]/i.test(xml.slice(0, 2000))) throw new Error('l\'indirizzo porta a una pagina web, non a un feed');
+    throw new Error('feed con errori di formato');
+  }
   var ch = doc.getElementsByTagName('channel')[0];
   if (!ch) throw new Error('Non è un feed di podcast');
   var imgEl = figlio(ch, 'itunes:image'), img = imgEl ? imgEl.getAttribute('href') : '';
@@ -123,10 +135,10 @@ function parseFeed(xml, feedUrl) {
   return { pod: pod, ep: ep };
 }
 function scaricaTesto(url) {
-  return fetch(url, { cache: 'no-store' }).then(function (r) {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+  return fetch(url, { cache: 'no-store', headers: { 'User-Agent': 'Sintonia/0.1 (Android; podcast)', 'Accept': 'application/rss+xml, application/xml, text/xml, */*' } }).then(function (r) {
+    if (!r.ok) throw new Error(r.status === 404 || r.status === 410 ? 'feed non più disponibile (' + r.status + ')' : r.status === 401 || r.status === 403 ? 'feed privato o bloccato (' + r.status + ')' : 'errore del server (' + r.status + ')');
     return r.text();
-  });
+  }, function () { throw new Error('server non raggiungibile'); });
 }
 function leggiFeed(url) {
   return scaricaTesto(url).then(function (t) { return parseFeed(t, url); });
@@ -177,7 +189,14 @@ function leggiOPML(testo) {
       } else if (o.children.length) giro(o, o.getAttribute('text') || o.getAttribute('title') || null);
     }
   }
-  giro(body, null);
+  var radice = body, figli = [].filter.call(body.children, function (o) { return o.tagName === 'outline'; });
+  // Pocket Casts e altre app mettono tutto dentro un unico gruppo ("feeds", "Podcasts"…): non è una cartella
+  while (figli.length === 1 && !figli[0].getAttribute('xmlUrl') && figli[0].children.length) {
+    radice = figli[0];
+    figli = [].filter.call(radice.children, function (o) { return o.tagName === 'outline'; });
+  }
+  giro(radice, null);
+  feed.forEach(function (f) { if (f.cartella && /^(feeds?|podcasts?|subscriptions?|iscrizioni|abbonamenti)$/i.test(f.cartella.trim())) f.cartella = null; });
   return feed;
 }
 function scriviOPML(gruppi) { // gruppi: [{nome|null, podcast:[{titolo,url}]}]

@@ -2,7 +2,7 @@
 'use strict';
 
 var VERSIONE = '0.1.0';
-var V = { scheda: 'libreria', pila: [], riordina: false, riordinaCart: false, cartella: null, filtroNov: 'tutte', filtroEp: 'tutte', quanteEp: 80, cerca: { q: '', ris: null }, anteprima: null, liberi: 0, aggiornando: false, timerFine: 0, timerEp: false };
+var V = { sel: null, scheda: 'libreria', pila: [], riordina: false, riordinaCart: false, cartella: null, filtroNov: 'tutte', filtroEp: 'tutte', quanteEp: 80, cerca: { q: '', ris: null }, anteprima: null, liberi: 0, aggiornando: false, timerFine: 0, timerEp: false };
 var playing = false, inCarica = false, ultimoSalvataggio = 0, chiaveVista = '';
 function $(s, r) { return (r || document).querySelector(s); }
 var vista = $('#vista');
@@ -21,7 +21,7 @@ window.addEventListener('popstate', function () {
   var n = STRATI.pop();
   if (n === 'foglio') nascondiFoglio();
   else if (n === 'lettore') $('#lettore').classList.remove('aperto');
-  else if (n === 'cartella') { $('#cartella').classList.remove('aperto'); V.cartella = null; V.riordinaCart = false; render(); }
+  else if (n === 'cartella') { $('#cartella').classList.remove('aperto'); V.cartella = null; V.riordinaCart = false; if (V.sel && V.sel.dove === 'cartella') V.sel = null; render(); }
   else if (n === 'pagina') { V.pila.pop(); render(); }
   var f = attesaPop.shift();
   if (f) setTimeout(f, 0);
@@ -32,7 +32,7 @@ function apri(p) { V.pila.push(p); apriStrato('pagina'); render(); vista.scrollT
 function vaiScheda(s) {
   var n = STRATI.length;
   if (n) { STRATI = []; ignoraPop = 1; history.go(-n); nascondiFoglio(); $('#lettore').classList.remove('aperto'); $('#cartella').classList.remove('aperto'); V.cartella = null; }
-  V.pila = []; V.scheda = s; V.riordina = false;
+  V.pila = []; V.scheda = s; V.riordina = false; V.sel = null;
   render(); vista.scrollTop = 0;
 }
 
@@ -127,9 +127,10 @@ function pagLibreria() {
       '<button class="btn l" data-a="importaOPML">' + I('importa', 20) + ' Importa da un\'altra app</button></div>';
   }
   return t + (V.riordina ? '<div class="barra-riordina"><span>Riordina</span><button data-a="fineRiordina">Fatto</button></div>' : '') +
+    (V.sel && V.sel.dove === 'libreria' ? barraSel() : '') +
     '<div class="griglia' + (V.riordina ? ' riordina' : '') + '" id="griglia" data-trascina="libreria" style="grid-template-columns:repeat(' + m.n + ',1fr);grid-auto-rows:' + m.cw + 'px">' +
     S.ordine.map(function (o) { return celVoce(o, m); }).join('') +
-    (V.riordina ? '' : '<div class="cel"><button class="nuova-cel" style="width:100%" data-a="cerca">' + I('piu', 26) + '</button></div>') + '</div>';
+    (V.riordina || V.sel ? '' : '<div class="cel"><button class="nuova-cel" style="width:100%" data-a="cerca">' + I('piu', 26) + '</button></div>') + '</div>';
 }
 function ultimaDaAscoltare(pid) { return (S.ep[pid] || []).find(function (e) { return !e.ascoltata; }); }
 function celVoce(o, m) {
@@ -190,9 +191,39 @@ function renderCartella() {
       var n = nuoveDi(pid);
       return '<div class="cel" data-k="p:' + pid + '" data-a="apriPod" data-id="' + pid + '" data-lp="voceCart">' + cop(S.podcast[pid]) + (n ? '<span class="badge">' + n + '</span>' : '') + '</div>';
     }).join('') + '</div>' +
+    (V.sel && V.sel.dove === 'cartella' ? '<div class="piede">' + barraSel() + azioniSel(true) + '</div>' :
     '<div class="piede"><div class="dims" style="background:var(--bianco);padding:8px;border-radius:20px;margin:0">' + dimsCartella(o.dim, 'dimCartAperta') + '</div>' +
-    '<div class="due" style="margin:0"><button class="btn l" data-a="aggiungiACart">' + I('piu', 20) + ' Aggiungi</button><button class="btn ' + (V.riordinaCart ? '' : 'n') + '" data-a="riordinaCart">' + (V.riordinaCart ? 'Fatto' : I('ordina', 20) + ' Riordina') + '</button></div></div>';
+    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><button class="btn l" data-a="aggiungiACart">' + I('piu', 20) + ' Aggiungi</button><button class="btn l" data-a="selInizia" data-dove="cartella">' + I('spunta', 20) + ' Seleziona</button><button class="btn ' + (V.riordinaCart ? '' : 'n') + '" data-a="riordinaCart">' + (V.riordinaCart ? 'Fatto' : I('ordina', 20) + ' Riordina') + '</button></div></div>');
+  segnaSel();
 }
+function barraSel() {
+  var n = Object.keys(V.sel.ids).length;
+  return '<div class="barra-riordina"><span>' + (n ? n + (n === 1 ? ' selezionato' : ' selezionati') : 'Seleziona') + '</span><span style="display:flex;gap:6px"><button data-a="selTutti" style="background:#ffffff22">Tutti</button><button data-a="selFine">Fatto</button></span></div>';
+}
+function azioniSel(inCartella) {
+  var n = Object.keys(V.sel.ids).length, dis = n ? '' : ' disabled';
+  return '<div class="azsel"><button data-a="selSposta"' + dis + '>' + I('cartella', 22) + 'Sposta in</button>' +
+    (inCartella ? '<button data-a="selFuori"' + dis + '>' + I('esporta', 22) + 'Togli</button>' : '<button data-a="selCartellaNuova"' + dis + '>' + I('piu', 22) + 'Nuova cartella</button>') +
+    '<button data-a="selAscoltati"' + dis + '>' + I('spunta', 22) + 'Ascoltati</button>' +
+    '<button class="rosso" data-a="selDisiscrivi"' + dis + '>' + I('cestino', 22) + 'Elimina</button></div>';
+}
+function contSel() { return V.sel ? (V.sel.dove === 'cartella' ? $('#cartella .pann') : $('#griglia')) : null; }
+function segnaSel() {
+  var c = contSel(); if (!c) return;
+  c.querySelectorAll('[data-k]').forEach(function (el) {
+    var k = el.dataset.k;
+    el.classList.toggle('nosel', k.indexOf('p:') !== 0);
+    el.classList.toggle('scelto', !!V.sel.ids[k.slice(2)] && k.indexOf('p:') === 0);
+  });
+}
+function aggiornaSel() {
+  if (V.sel.dove === 'cartella') { renderCartella(); return; }
+  var b = $('.barra-riordina'); if (b) b.outerHTML = barraSel();
+  segnaSel(); renderAzsel();
+}
+function renderAzsel() { var el = $('#azsel'); el.innerHTML = V.sel && V.sel.dove === 'libreria' ? azioniSel(false) : ''; }
+function pidsSel() { return Object.keys(V.sel.ids).filter(function (p) { return S.podcast[p]; }); }
+function fineSel() { var dove = V.sel && V.sel.dove; V.sel = null; renderAzsel(); if (dove === 'cartella') renderCartella(); render(); }
 function dimsCartella(att, az) {
   function ic(c, n, s) { return '<i style="grid-template-columns:repeat(' + c + ',' + s + 'px)">' + ('<s style="height:' + s + 'px"></s>').repeat(n) + '</i>'; }
   return [['piccola', 'Piccola', ic(2, 4, 8)], ['media', 'Media', ic(2, 4, 12)], ['grande', 'Grande', ic(3, 9, 7)], ['larga', 'Larga', ic(4, 4, 6)]].map(function (d) {
@@ -370,7 +401,8 @@ function render() {
     c.addEventListener('keydown', function (e) { if (e.key === 'Enter') { c.blur(); faiRicerca(); } });
     if (foc || !V.cerca.q) setTimeout(function () { c.focus(); }, 60);
   }
-  renderSchede(); renderMini();
+  renderSchede(); renderMini(); renderAzsel();
+  if (V.sel && V.sel.dove === 'libreria') segnaSel();
   if (V.cartella) renderCartella();
   if ($('#lettore').classList.contains('aperto')) renderLettore();
 }
@@ -536,7 +568,7 @@ function importaOPML(testo) {
       if (i >= feed.length) return;
       var f = feed[i++];
       var pid = 'p' + hash(f.url);
-      var pr = S.podcast[pid] ? (gia++, Promise.resolve(null)) : iscrivi(f.url).then(function (id) { agg++; return id; }, function () { ko.push(f); return null; });
+      var pr = S.podcast[pid] ? (gia++, Promise.resolve(null)) : iscrivi(f.url).then(function (id) { agg++; return id; }, function (e) { ko.push({ titolo: f.titolo, url: f.url, cartella: f.cartella, motivo: e && e.message || 'errore' }); return null; });
       pr.then(function (id) {
         if (id && f.cartella) {
           var cid = cartellePerNome[f.cartella] || (cartellePerNome[f.cartella] = creaCartella(f.cartella, []));
@@ -552,7 +584,9 @@ function importaOPML(testo) {
     window._falliti = ko;
     apriFoglio('<h2>Importazione finita</h2><div class="lista" style="margin-top:12px"><div class="voce"><span class="t">Aggiunti</span><span class="v">' + agg + '</span></div>' +
       '<div class="voce"><span class="t">Già presenti</span><span class="v">' + gia + '</span></div><div class="voce"><span class="t">Non riusciti</span><span class="v">' + ko.length + '</span></div></div>' +
-      (ko.length ? '<div class="note" style="font-size:13px;color:var(--ink2);margin-bottom:12px">' + ko.map(function (f) { return esc(f.titolo); }).join(' · ') + '</div>' : '') +
+      (ko.length ? '<h3 class="sez">Non riusciti</h3><div class="lista">' + ko.map(function (f, i) {
+        return '<div class="voce"><span class="t">' + esc(f.titolo) + '<small style="display:block;font-weight:500;color:var(--ink2);font-size:12px">' + esc(f.motivo) + '</small></span><button class="regola" data-a="cercaFallito" data-i="' + i + '">' + I('cerca', 14, 2.2) + ' Cerca</button></div>';
+      }).join('') + '</div>' : '') +
       '<div style="display:grid;gap:10px">' + (ko.length ? '<button class="btn l" data-a="riprovaFalliti">' + I('aggiorna', 20) + ' Riprova i non riusciti</button>' : '') +
       (agg ? '<button class="btn l" data-a="nuovaCartella">' + I('cartella', 20) + ' Sistema nelle cartelle</button>' : '') + '<button class="btn" data-a="chiudiFoglio">Fatto</button></div>');
     salvaStato(); render();
@@ -688,6 +722,67 @@ var AZ = {
         return '<button class="spento" data-a="presto"><span class="q" style="background:' + s[2] + ';opacity:.45">' + I(s[0], 22, 2) + '</span><span>' + s[1] + '<small>Presto</small></span></button>';
       }).join('') + '</div>');
   },
+  selInizia: function (el) {
+    var dove = el.dataset.dove || 'libreria';
+    var go = function () {
+      if (dove === 'libreria' && (V.pila.length || V.scheda !== 'libreria')) vaiScheda('libreria');
+      V.riordina = false; V.riordinaCart = false;
+      V.sel = { dove: dove, ids: {} };
+      if (el.dataset.k && el.dataset.k.indexOf('p:') === 0) V.sel.ids[el.dataset.k.slice(2)] = 1;
+      if (dove === 'cartella') renderCartella(); else render();
+    };
+    if (foglioAperto) chiudiFoglio().then(go); else go();
+  },
+  selTutti: function () {
+    var l = V.sel.dove === 'cartella' ? S.cartelle[V.cartella].pids : S.ordine.filter(function (o) { return o.t === 'p'; }).map(function (o) { return o.id; });
+    var tutti = l.every(function (p) { return V.sel.ids[p]; });
+    V.sel.ids = {}; if (!tutti) l.forEach(function (p) { V.sel.ids[p] = 1; });
+    aggiornaSel();
+  },
+  selFine: function () { fineSel(); },
+  selSposta: function () {
+    var pids = pidsSel(); if (!pids.length) return;
+    apriFoglio('<h2>Sposta ' + pids.length + ' in</h2><div class="menu-v">' +
+      S.ordine.filter(function (o) { return o.t === 'c'; }).map(function (o) {
+        return '<button data-a="selSpostaV" data-v="' + o.id + '">' + I('cartella', 22) + esc(S.cartelle[o.id].nome) + '</button>';
+      }).join('') +
+      '<button data-a="selCartellaNuova">' + I('piu', 22) + 'Nuova cartella</button>' +
+      '<button data-a="selSpostaV" data-v="">' + I('podcast', 22) + 'Fuori dalle cartelle</button></div>');
+  },
+  selSpostaV: function (el) {
+    var pids = pidsSel(), cid = el.dataset.v || null;
+    pids.forEach(function (p) { spostaIn(p, cid); });
+    chiudiFoglio().then(function () { toast(pids.length + ' spostati'); fineSel(); });
+  },
+  selFuori: function () { var pids = pidsSel(); pids.forEach(function (p) { spostaIn(p, null); }); toast(pids.length + ' tolti dalla cartella'); fineSel(); },
+  selCartellaNuova: function () {
+    var pids = pidsSel(); if (!pids.length) return;
+    chiediTesto('Nuova cartella', '', 'Crea').then(function (n) { if (!n) return; creaCartella(n, pids); toast('Cartella ' + n + ' creata'); fineSel(); });
+  },
+  selAscoltati: function () {
+    var pids = pidsSel();
+    conferma('Segnare come ascoltate tutte le puntate di ' + pids.length + ' podcast?', 'Segna').then(function (si) {
+      if (!si) return;
+      pids.forEach(function (p) { (S.ep[p] || []).forEach(function (e) { if (e.id !== S.corrente) { e.ascoltata = true; e.nuova = false; e.pos = 0; } }); salvaPodcast(p); });
+      S.coda = S.coda.filter(function (x) { return !idx[x] || !idx[x].ascoltata; }); salvaStato(); fineSel();
+    });
+  },
+  selDisiscrivi: function () {
+    var pids = pidsSel();
+    conferma('Annullare l\'iscrizione a ' + pids.length + ' podcast?', 'Annulla iscrizione', true).then(function (si) {
+      if (!si) return;
+      pids.forEach(function (p) {
+        if (S.corrente && puntata(S.corrente) && puntata(S.corrente).pid === p) { Lettore.ferma(); playing = false; }
+        disiscrivi(p);
+      });
+      fineSel();
+    });
+  },
+  cercaFallito: function (el) {
+    var f = (window._falliti || [])[+el.dataset.i]; if (!f) return;
+    V.cerca = { q: f.titolo, ris: null };
+    chiudiFoglio().then(function () { if (V.pila.length || V.scheda !== 'libreria') vaiScheda('libreria'); apri({ tipo: 'cerca' }); faiRicerca(); });
+  },
   presto: function () { toast('In arrivo nelle prossime versioni'); },
   cerca: function () { chiudiFoglio().then(function () { apri({ tipo: 'cerca' }); }); },
   menuPiu: function () {
@@ -697,6 +792,7 @@ var AZ = {
       '<button data-a="importaOPML">' + I('importa', 22) + 'Importa OPML</button>' +
       '<button data-a="nuovaCartella">' + I('cartella', 22) + 'Nuova cartella</button>' +
       '<button data-a="avviaRiordina">' + I('ordina', 22) + 'Riordina</button>' +
+      '<button data-a="selInizia">' + I('spunta', 22) + 'Seleziona più podcast</button>' +
       '<button data-a="aggiornaTutti" data-chiudi="1">' + I('aggiorna', 22) + 'Aggiorna i podcast</button></div>');
   },
   aggiungiRss: function () {
@@ -761,6 +857,7 @@ var AZ = {
       apriFoglio('<h2>' + esc(p.titolo) + '</h2><div class="dims" style="grid-template-columns:repeat(3,1fr)" data-id="' + id + '">' + dimsPodcast(o ? o.dim : '1') + '</div><div class="menu-v">' +
         '<button data-a="apriPod" data-id="' + id + '" data-chiudi="1">' + I('podcast', 22) + 'Apri</button>' +
         '<button data-a="sposta" data-id="' + id + '">' + I('cartella', 22) + 'Sposta in cartella</button>' +
+        '<button data-a="selInizia" data-k="p:' + id + '">' + I('spunta', 22) + 'Seleziona più podcast</button>' +
         '<button data-a="avviaRiordina">' + I('ordina', 22) + 'Riordina</button>' +
         '<button class="rosso" data-a="disiscrivi" data-id="' + id + '">' + I('cestino', 22) + 'Annulla iscrizione</button></div>');
       window._dimId = id;
@@ -779,6 +876,7 @@ var AZ = {
     apriFoglio('<h2>' + esc(p.titolo) + '</h2><div class="menu-v">' +
       '<button data-a="apriPod" data-id="' + id + '" data-chiudi="1">' + I('podcast', 22) + 'Apri</button>' +
       '<button data-a="togliDaCart" data-id="' + id + '">' + I('esporta', 22) + 'Togli dalla cartella</button>' +
+      '<button data-a="selInizia" data-dove="cartella" data-k="p:' + id + '">' + I('spunta', 22) + 'Seleziona più podcast</button>' +
       '<button data-a="sposta" data-id="' + id + '">' + I('cartella', 22) + 'Sposta in altra cartella</button>' +
       '<button class="rosso" data-a="disiscrivi" data-id="' + id + '">' + I('cestino', 22) + 'Annulla iscrizione</button></div>');
   },
@@ -950,6 +1048,15 @@ document.addEventListener('click', function (ev) {
   if (est && NATIVO) { ev.preventDefault(); location.href = est.href; return; } // Capacitor la apre nel browser del telefono
   var el = ev.target.closest('[data-a]');
   if (!el) return;
+  if (V.sel) {
+    var c = contSel(), t = c && ev.target.closest('[data-k]');
+    if (t && c.contains(t)) {
+      ev.preventDefault();
+      var k = t.dataset.k;
+      if (k.indexOf('p:') === 0) { var id = k.slice(2); if (V.sel.ids[id]) delete V.sel.ids[id]; else V.sel.ids[id] = 1; aggiornaSel(); }
+      return;
+    }
+  }
   if (V.riordina && el.closest('#griglia') && el.dataset.a !== 'fineRiordina') return;
   if (V.riordinaCart && el.closest('#cartella .pann')) return;
   var f = AZ[el.dataset.a];
@@ -980,7 +1087,7 @@ document.addEventListener('pointerdown', function (ev) {
     return;
   }
   var lp = ev.target.closest('[data-lp]');
-  if (lp && lp.dataset.k) {
+  if (lp && lp.dataset.k && !V.sel) {
     var x0 = ev.clientX, y0 = ev.clientY, k = lp.dataset.k, az = lp.dataset.lp;
     clearTimeout(tLungo);
     tLungo = setTimeout(function () { tLungo = null; sopprimi = true; if (navigator.vibrate) navigator.vibrate(12); AZ[az === 'voceCart' ? 'voceCart' : 'menuVoce'](k); setTimeout(function () { sopprimi = false; }, 600); }, 480);

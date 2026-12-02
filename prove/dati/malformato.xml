@@ -1,0 +1,6 @@
+
+  <?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>Feed malformato &nbsp;Chiacchiere & dintorni</title>
+<itunes:author>Redazione A & B</itunes:author><description>Note con &egrave; e &rsquo;</description>
+<item><title>Puntata con & e &nbsp;</title><guid>m1</guid><pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate><enclosure url="http://127.0.0.1:8765/prove/dati/a2.wav" type="audio/wav" length="1000"/></item>
+</channel></rss>
