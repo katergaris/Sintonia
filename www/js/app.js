@@ -126,7 +126,7 @@ function conferma(titolo, testoSi, rosso) {
 function chiediTesto(titolo, valore, testoSi) {
   return new Promise(function (ok) {
     window._testo = ok;
-    apriFoglio('<h2>' + esc(titolo) + '</h2><input class="campo" id="campo-t" value="' + esc(valore || '') + '" style="margin:12px 0"><button class="btn" style="width:100%" data-a="testoOk">' + esc(testoSi || T('OK')) + '</button>', function (f) {
+    apriFoglio('<h2>' + esc(titolo) + '</h2><input class="campo" id="campo-t" enterkeyhint="done"' + (/^https?:/.test(valore || '') ? ' inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false"' : '') + ' value="' + esc(valore || '') + '" style="margin:12px 0"><button class="btn" style="width:100%" data-a="testoOk">' + esc(testoSi || T('OK')) + '</button>', function (f) {
       var c = $('#campo-t', f); setTimeout(function () { c.focus(); c.select(); }, 250);
       c.addEventListener('keydown', function (e) { if (e.key === 'Enter') AZ.testoOk(); });
     });
@@ -1473,7 +1473,7 @@ document.addEventListener('click', function (ev) {
   var f = AZ[el.dataset.a];
   if (f) { ev.preventDefault(); f(el, ev); }
 }, true);
-document.addEventListener('contextmenu', function (e) { if (!e.target.closest('input,.note')) e.preventDefault(); });
+document.addEventListener('contextmenu', function (e) { if (!e.target.closest('input,.note,.descr,.lt-tit')) e.preventDefault(); });
 
 var TRASC = {
   libreria: { attiva: function () { return V.riordina; }, lista: function () { return ordineCorr().map(function (o) { return o.t + ':' + o.id; }); },

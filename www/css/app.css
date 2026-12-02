@@ -170,7 +170,7 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 #lettore { position: fixed; inset: 0; z-index: 40; background: var(--carta); transform: translateY(100%); transition: transform .32s cubic-bezier(.2, .8, .2, 1); display: flex; flex-direction: column; padding: calc(var(--top) + 6px) 26px calc(var(--bot) + 22px); max-width: 640px; margin: 0 auto; }
 #lettore.aperto { transform: none; }
 .lt-giu { align-self: center; width: 64px; height: 40px; display: grid; place-items: center; color: var(--ink2); }
-.lt-cop { width: min(78vw, 40vh, 340px); aspect-ratio: 1; align-self: center; margin-top: 8px; font-size: 36px; }
+.lt-cop { width: min(78vw, 40vh, 340px); width: min(78vw, 40dvh, 340px); aspect-ratio: 1; align-self: center; margin-top: 8px; font-size: 36px; }
 .lt-cop .cop { border-radius: 22px; box-shadow: 0 22px 40px #3a240f40; }
 .lt-tit { font-size: 22px; font-weight: 800; letter-spacing: -.02em; margin-top: 22px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lt-pod { color: var(--arancio); font-weight: 700; font-size: 14px; margin-top: 4px; }
@@ -191,7 +191,7 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 /* fogli (bottom sheet) */
 #velo { position: fixed; inset: 0; background: #1f1c1855; z-index: 60; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #velo.aperto { opacity: 1; pointer-events: auto; }
-#foglio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; max-width: 640px; margin: 0 auto; background: var(--bianco); border-radius: 24px 24px 0 0; padding: 8px 18px calc(18px + var(--bot)); max-height: 88vh; overflow-y: auto; transform: translateY(105%); transition: transform .26s cubic-bezier(.2, .8, .2, 1); box-shadow: 0 -10px 40px #0002; }
+#foglio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; max-width: 640px; margin: 0 auto; background: var(--bianco); border-radius: 24px 24px 0 0; padding: 8px 18px calc(18px + var(--bot)); max-height: 88vh; max-height: 88dvh; overflow-y: auto; transform: translateY(105%); transition: transform .26s cubic-bezier(.2, .8, .2, 1); box-shadow: 0 -10px 40px #0002; }
 #foglio.aperto { transform: none; }
 #foglio .maniglia-f { width: 40px; height: 5px; border-radius: 3px; background: var(--linea); margin: 0 auto 10px; }
 #foglio h2 { font-size: 19px; font-weight: 800; letter-spacing: -.01em; margin-bottom: 4px; }
@@ -455,3 +455,25 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 .av-in h1 { text-align: center; font-size: 32px; font-weight: 800; letter-spacing: -.03em; margin: 14px 0 20px; }
 .av-in .griglia-scelte button:not(.on) { background: var(--carta2); }
 .av-in .btn { width: 100%; margin-top: auto; }
+
+/* ---------- come un'app nativa (lista di controllo mobile-native) ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* niente attesa del doppio tocco; :where = nessun peso, vincono le regole dei gesti (maniglie, barra, righe) */
+:where(button, a, [data-a]) { touch-action: manipulation; }
+/* lo scorrimento non passa alla pagina sotto */
+#vista, #foglio, .lt-corpo, #cartella .pann, #avvio { overscroll-behavior: contain; }
+/* le copertine non si trascinano come immagini (pressione lunga di Android) */
+img { -webkit-user-drag: none; -webkit-touch-callout: none; }
+/* il testo che è contenuto si può copiare */
+.descr, .lt-tit { -webkit-user-select: text; user-select: text; }
+/* righe: risposta al dito, tranne quando si preme un tasto della riga */
+.riga[data-a]:active:not(:has(button:active)), #vista .riga[data-a]:active:not(:has(button:active)) { background: var(--carta2); }
+.gruppo .riga[data-a]:active:not(:has(button:active)) { background: var(--tile); }
+.mini:active:not(:has(button:active)) { filter: brightness(1.15); }
+.lt-pod:active, .lt-cap:active, .lt-giu:active, .mostra-arch:active, h3.sez button:active, .regola:active, .lt-schede button:active { opacity: .6; }
+/* area toccabile di almeno 44 px senza cambiare l'aspetto */
+.chip, .regola, .mostra-arch, h3.sez button, .seg button, .lt-schede button, .lt-giu, .lt-pod, .lt-cap, .lt-extra button { position: relative; }
+.chip::after, .regola::after, .mostra-arch::after, h3.sez button::after, .seg button::after, .lt-schede button::after, .lt-giu::after, .lt-pod::after, .lt-cap::after, .lt-extra button::after, .ib.play::after, .ib.bordo::after { content: ""; position: absolute; inset: -4px 0; }
+.regola::after, .mostra-arch::after, h3.sez button::after { inset: -6px 0; }
+.lt-pod::after { inset: -20px 0 -5px; }
+.ib.play::after, .ib.bordo::after { inset: -3px; }
