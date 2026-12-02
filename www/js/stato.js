@@ -9,7 +9,7 @@ var S = {
   coda: [],             // [eid]
   corrente: null,       // eid
   segnalibri: [],       // [{eid, pos, quando, nome}]
-  imp: { colonne: 3, indietro: 15, avanti: 30, silenzi: false, vel: 1, sezione: 'podcast', fineCoda: 'ferma',
+  imp: { colonne: 3, indietro: 15, avanti: 30, silenzi: false, vel: 1, sezione: 'podcast', fineCoda: 'ferma', badge: 'pallino',
          // download: valori generali, ogni podcast può cambiarli
          autoDl: false, soloWifi: true, tieni: 0, dopoAscolto: 24, nonAscoltate: 0, limiteGB: 0 },
   dl: {}                // eid -> {letti, totale}  (solo in memoria)
@@ -108,6 +108,14 @@ function caricaTutto() {
     S.ordine = S.ordine.filter(function (o) { return o.t === 'c' ? S.cartelle[o.id] : S.podcast[o.id]; });
     Object.keys(S.cartelle).forEach(function (c) { S.cartelle[c].pids = S.cartelle[c].pids.filter(function (p) { return S.podcast[p]; }); });
     S.coda = S.coda.filter(function (e) { return idx[e]; });
+    if (!S.imp.sistemaNuove1) {
+      Object.keys(S.ep).forEach(function (pid) {
+        var p = S.podcast[pid], cambiato = false;
+        S.ep[pid].forEach(function (e) { if (e.nuova && p && e.data < (p.aggiunto || 0)) { e.nuova = false; cambiato = true; } });
+        if (cambiato) salvaPodcast(pid);
+      });
+      S.imp.sistemaNuove1 = true; salvaStato();
+    }
     if (S.corrente && !idx[S.corrente]) S.corrente = null;
   });
 }
@@ -123,8 +131,8 @@ function unisciPuntate(pid, nuove, primaVolta) {
     ['titolo', 'data', 'url', 'tipo', 'bytes', 'img', 'note', 'capitoli', 'stagione', 'numero'].forEach(function (k) { e[k] = n[k]; });
     if (n.dur || !e.dur) e.dur = n.dur;
     if (!v) {
-      if (primaVolta) e.nuova = i === 0;
-      else if (n.data >= (p.aggiornato || p.aggiunto || 0) - 864e5) e.nuova = true;
+      // come Pocket Casts: all'iscrizione nessuna puntata è nuova; dopo, solo quelle uscite dopo l'iscrizione
+      if (!primaVolta && n.data >= (p.aggiunto || 0)) e.nuova = true;
       if (!primaVolta) aggiunte.push(e);
     }
     return e;
@@ -252,7 +260,9 @@ function eliminaCartella(cid) {
 function voce(t, id) { return S.ordine.find(function (o) { return o.t === t && o.id === id; }); }
 
 /* ---------- puntate ---------- */
-function nuoveDi(pid) { return (S.ep[pid] || []).filter(function (e) { return e.nuova && !e.ascoltata; }).length; }
+var GIORNI_NUOVA = 14; // come le "Nuove uscite" di Pocket Casts: dopo due settimane una puntata non è più nuova
+function eNuova(e) { return e.nuova && !e.ascoltata && Date.now() - (e.data || 0) < GIORNI_NUOVA * 864e5; }
+function nuoveDi(pid) { return (S.ep[pid] || []).filter(eNuova).length; }
 function segnaAscoltata(e, si) {
   e.ascoltata = si; e.nuova = false; e.ascoltataIl = si ? Date.now() : 0;
   if (si) { e.pos = 0; S.coda = S.coda.filter(function (x) { return x !== e.id; }); salvaStato(); }

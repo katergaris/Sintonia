@@ -142,7 +142,7 @@ function pagLibreria() {
 }
 /* numero sulle copertine: nuove (predefinito), da ascoltare, pallino, nessuno */
 function contaBadge(pid) {
-  var m = S.imp.badge || 'nuove';
+  var m = S.imp.badge || 'pallino';
   if (m === 'nessuno') return 0;
   if (m === 'daAscoltare') return (S.ep[pid] || []).filter(function (e) { return !e.ascoltata; }).length;
   var n = nuoveDi(pid);
@@ -167,7 +167,7 @@ function celVoce(o, m) {
     if (o.dim === '2' && m.n > 2) {
       var u = ultimaDaAscoltare(o.id);
       return '<div class="cel pod2" style="grid-column:span 2;grid-row:span 2;' + fs + '" data-k="' + k + '" data-lp="voce" data-a="apriPod" data-id="' + o.id + '">' + cop(p) + '<div class="vel"></div>' + b +
-        (u ? '<div class="tx"><small>' + (u.nuova ? 'NUOVA' : dataBreve(u.data).toUpperCase()) + '</small><b>' + esc(u.titolo) + '</b></div><button class="play-t" data-a="playEp" data-id="' + u.id + '">' + I(u.id === S.corrente && playing ? 'pausa' : 'play', 22) + '</button>' : '') + '</div>';
+        (u ? '<div class="tx"><small>' + (eNuova(u) ? 'NUOVA' : dataBreve(u.data).toUpperCase()) + '</small><b>' + esc(u.titolo) + '</b></div><button class="play-t" data-a="playEp" data-id="' + u.id + '">' + I(u.id === S.corrente && playing ? 'pausa' : 'play', 22) + '</button>' : '') + '</div>';
     }
     if (o.dim === '21' && m.n > 2) {
       var u2 = ultimaDaAscoltare(o.id);
@@ -333,7 +333,7 @@ function faiRicerca() {
 /* ---------- novità, coda, download, altro ---------- */
 function tutteNuove() {
   var l = [];
-  Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { if (e.nuova && !e.ascoltata) l.push(e); }); });
+  Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { if (eNuova(e)) l.push(e); }); });
   return l.sort(function (a, b) { return b.data - a.data; });
 }
 function pagNovita() {
@@ -447,7 +447,7 @@ function pagAltro() {
     '<button class="voce" data-a="ripristina">' + I('aggiorna', 22) + '<span class="t">Ripristina una copia</span></button></div>' +
     '<h3 class="sez">Download</h3><div class="lista">' + righeDownload() + '</div>' +
     '<h3 class="sez">Aspetto</h3><div class="lista"><div class="voce">' + I('griglia', 22) + '<span class="t">Colonne</span>' + seg('colonne', [[3, '3'], [4, '4'], [5, '5']], S.imp.colonne) + '</div>' +
-    '<button class="voce" data-a="sceltaBadge">' + I('novita', 22) + '<span class="t">Numero sulle copertine</span><span class="v">' + ({ nuove: 'Nuove', daAscoltare: 'Da ascoltare', pallino: 'Pallino', nessuno: 'Nessuno' })[S.imp.badge || 'nuove'] + '</span>' + I('giu', 16, 2.2) + '</button></div>' +
+    '<button class="voce" data-a="sceltaBadge">' + I('novita', 22) + '<span class="t">Numero sulle copertine</span><span class="v">' + ({ nuove: 'Nuove', daAscoltare: 'Da ascoltare', pallino: 'Pallino', nessuno: 'Nessuno' })[S.imp.badge || 'pallino'] + '</span>' + I('giu', 16, 2.2) + '</button></div>' +
     '<h3 class="sez">Lettore</h3><div class="lista">' +
     '<div class="voce">' + Isalto(-1, S.imp.indietro, 22) + '<span class="t">Indietro</span>' + seg('saltoInd', [[10, '10'], [15, '15'], [30, '30']], S.imp.indietro) + '</div>' +
     '<div class="voce">' + Isalto(1, S.imp.avanti, 22) + '<span class="t">Avanti</span>' + seg('saltoAv', [[15, '15'], [30, '30'], [45, '45'], [60, '60']], S.imp.avanti) + '</div>' +
@@ -732,7 +732,7 @@ function foglioEp(eid) {
     '<button data-a="codaFondo" data-id="' + eid + '">' + I('coda', 24) + 'In fondo</button>' +
     '<button data-a="dl" data-id="' + eid + '" data-chiudi="1">' + I(e.file ? 'cestino' : 'scarica', 24) + (e.file ? 'Elimina file' : S.dl[eid] ? 'Annulla' : 'Scarica') + '</button>' +
     '<button data-a="ascoltata" data-id="' + eid + '">' + I(e.ascoltata ? 'aggiorna' : 'spunta', 24) + (e.ascoltata ? 'Da ascoltare' : 'Ascoltata') + '</button>' +
-    (e.nuova ? '<button data-a="archivia" data-id="' + eid + '">' + I('archivia', 24) + 'Archivia</button>' : '<button data-a="vaiPodcast" data-id="' + e.pid + '">' + I('podcast', 24) + 'Podcast</button>') +
+    (eNuova(e) ? '<button data-a="archivia" data-id="' + eid + '">' + I('archivia', 24) + 'Archivia</button>' : '<button data-a="vaiPodcast" data-id="' + e.pid + '">' + I('podcast', 24) + 'Podcast</button>') +
     '</div>' +
     (sb.length ? '<h3 class="sez">Segnalibri</h3><div class="lista">' + sb.map(function (s) {
       return '<button class="voce" data-a="tempo" data-id="' + eid + '" data-t="' + s.pos + '">' + I('segnalibro', 20) + '<span class="t">' + durata(s.pos) + '</span><span class="v">' + dataBreve(s.quando) + '</span></button>';
@@ -885,7 +885,7 @@ var AZ = {
   },
   fineCoda: function (el) { S.imp.fineCoda = el.dataset.v; salvaStato(); render(); },
   sceltaBadge: function () {
-    var att = S.imp.badge || 'nuove';
+    var att = S.imp.badge || 'pallino';
     apriFoglio('<h2>Numero sulle copertine</h2><div class="menu-v">' + [['nuove', 'Puntate nuove'], ['daAscoltare', 'Puntate da ascoltare'], ['pallino', 'Pallino se c\'è una novità'], ['nessuno', 'Nessuno']].map(function (o) {
       return '<button data-a="sceltaBadgeV" data-v="' + o[0] + '">' + o[1] + (att === o[0] ? '<span class="dx">' + I('spunta', 20, 2.4) + '</span>' : '') + '</button>';
     }).join('') + '</div>');

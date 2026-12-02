@@ -130,7 +130,7 @@ const path = require('path');
   await pg.evaluate(() => { V.sel = null; document.getElementById('cartella').classList.toggle('aperto', false); V.cartella = null; render(); });
 
   // 8. coda: maniglia
-  await pg.evaluate(() => { tutteNuove().slice(0, 4).forEach(e => inCoda(e.id, 'fondo')); vaiScheda('coda'); });
+  await pg.evaluate(() => { Object.values(S.ep).map(l => l[0]).filter(Boolean).slice(0, 4).forEach(e => inCoda(e.id, 'fondo')); vaiScheda('coda'); });
   prima = await pg.evaluate(() => S.coda.join());
   const man = await pg.$$('[data-trascina="coda"] .maniglia');
   const m1 = await man[0].boundingBox(), m3 = await man[2].boundingBox();
@@ -151,7 +151,7 @@ const path = require('path');
 
   // 10. regole dei download: elimina subito dopo l'ascolto
   const pul = await pg.evaluate(() => {
-    var e = scaricate()[0] || (function () { var x = tutteNuove()[0]; x.file = '/finto'; x.fileBytes = 1e6; x.fileData = Date.now(); return x; })();
+    var e = scaricate()[0] || (function () { var x = Object.values(S.ep).map(l => l[0]).filter(Boolean)[0]; x.file = '/finto'; x.fileBytes = 1e6; x.fileData = Date.now(); return x; })();
     S.imp.dopoAscolto = 0; segnaAscoltata(e, true); if (S.corrente === e.id) S.corrente = null;
     return pulizia() >= 1 && !e.file;
   });

@@ -80,7 +80,7 @@ fs.mkdirSync(OUT, { recursive: true });
   await pg.click('[data-a="codaFondo"]'); await pg.waitForTimeout(300);
   await pg.click('[data-a="scheda"][data-v="novita"]'); await pg.waitForTimeout(300);
   await foto('11-novita');
-  await pg.evaluate(() => { tutteNuove().slice(0, 3).forEach(e => inCoda(e.id, 'fondo')); render(); });
+  await pg.evaluate(() => { Object.values(S.ep).map(l => l[0]).filter(Boolean).slice(0, 3).forEach(e => inCoda(e.id, 'fondo')); render(); });
   await pg.click('[data-a="scheda"][data-v="coda"]'); await pg.waitForTimeout(300);
   await foto('12-coda');
   await pg.click('[data-a="scheda"][data-v="download"]'); await pg.waitForTimeout(3500);
