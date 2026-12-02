@@ -302,7 +302,8 @@ public class PlayerPlugin extends Plugin {
         o.put("playing", ctl.isPlaying());
         o.put("vuole", ctl.getPlayWhenReady());
         o.put("brano", PlaybackService.brano);
-        o.put("caricamento", ctl.getPlaybackState() == Player.STATE_BUFFERING);
+        // anche l'attesa tra un tentativo e l'altro della radio è un caricamento
+        o.put("caricamento", ctl.getPlaybackState() == Player.STATE_BUFFERING || PlaybackService.riprovo && PlaybackService.eRadio(m));
         o.put("vel", ctl.getPlaybackParameters().speed);
         return o;
     }
