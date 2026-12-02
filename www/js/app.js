@@ -208,7 +208,7 @@ function renderCartella() {
 }
 function barraSel() {
   var n = Object.keys(V.sel.ids).length;
-  return '<div class="barra-riordina"><span>' + (n ? n + (n === 1 ? ' selezionato' : ' selezionati') : 'Seleziona') + '</span><span style="display:flex;gap:6px"><button data-a="selTutti" style="background:#ffffff22">Tutti</button><button data-a="selFine">Fatto</button></span></div>';
+  return '<div class="barra-riordina barra-sel"><span>' + (n ? n + (n === 1 ? ' selezionato' : ' selezionati') : 'Seleziona') + '</span><span style="display:flex;gap:6px"><button data-a="selTutti" style="background:#ffffff22">Tutti</button><button data-a="selFine">Fatto</button></span></div>';
 }
 function azioniSel(inCartella) {
   var n = Object.keys(V.sel.ids).length, dis = n ? '' : ' disabled', np = pidsSel().length ? '' : ' disabled';
@@ -1185,49 +1185,104 @@ document.addEventListener('pointerdown', function (ev) {
 });
 // dopo la pressione lunga il dito sposta l'elemento: la pagina non deve scorrere
 document.addEventListener('touchmove', function (e) { if (tocco && (tocco.armato || tocco.via)) e.preventDefault(); }, { passive: false });
-var fantasma = null;
+/* ---------- trascinamento fluido (come nei launcher) ----------
+   L'icona sollevata segue il dito; al suo posto resta uno spazio tratteggiato; quando il dito arriva al centro di
+   un'altra icona il nodo si sposta e le vicine scivolano al nuovo posto (animazione FLIP); al rilascio l'icona
+   atterra nello spazio. Durante il gesto la griglia non si ridisegna: il telefono perderebbe il dito. */
+var fantasma = null, ultimoPunto = null, giroScorri = 0;
+var MORBIDO = 'transform .24s cubic-bezier(.2,.8,.2,1)';
+function figliTrascinabili(cont) { return [].filter.call(cont.children, function (e) { return e.dataset && e.dataset.k; }); }
+function conFlip(cont, muta) {
+  var els = figliTrascinabili(cont);
+  var prima = els.map(function (e) { return e.getBoundingClientRect(); });   // posizioni visibili (anche a metà animazione)
+  muta();
+  els.forEach(function (e) { e.style.transition = 'none'; e.style.transform = ''; });
+  els.forEach(function (e, i) {
+    if (tocco && e === tocco.el) return;
+    var a = prima[i], b = e.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    e.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  });
+  cont.getBoundingClientRect(); // applica le posizioni di partenza prima dell'animazione
+  els.forEach(function (e) { if (e.style.transform) { e.style.transition = MORBIDO; e.style.transform = ''; } });
+}
+function scorritore() { return tocco.cont.closest('#cartella') ? $('#cartella .pann') : vista; }
+function posFantasma(x, y) { fantasma.style.transform = 'translate3d(' + (x - tocco.dx) + 'px,' + (y - tocco.dy) + 'px,0) scale(1.06)'; }
+function cercaBersaglio(x, y) {
+  var sotto = document.elementFromPoint(x, y), b = sotto && sotto.closest('[data-k]');
+  if (!b || b === tocco.el || b.parentNode !== tocco.el.parentNode) { tocco.ultimo = null; return; }
+  if (b === tocco.ultimo) return;                  // già scambiato con questa: si aspetta che il dito esca
+  var r = b.getBoundingClientRect(), my = r.height * .2, mx = r.width > r.height * 2 ? -1e4 : r.width * .2; // righe: conta solo l'altezza
+  if (x < r.left + mx || x > r.right - mx || y < r.top + my || y > r.bottom - my) return; // solo al centro
+  if (Date.now() - (tocco.quando || 0) < 90) return;
+  tocco.ultimo = b; tocco.quando = Date.now();
+  tocco.ctx.sposta(tocco.k, b.dataset.k);
+  conFlip(tocco.el.parentNode, function () {
+    var avanti = tocco.el.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+    b.parentNode.insertBefore(tocco.el, avanti ? b.nextSibling : b);
+  });
+}
+function scorriAiBordi() {
+  giroScorri = 0;
+  if (!tocco || !tocco.via || !ultimoPunto) return;
+  var sc = scorritore(), r = sc.getBoundingClientRect(), zona = 80, v = 0, y = ultimoPunto.y;
+  if (y < r.top + zona) v = -(r.top + zona - y) / zona;
+  else if (y > r.bottom - zona) v = (y - (r.bottom - zona)) / zona;
+  if (v) {
+    var prima = sc.scrollTop;
+    sc.scrollTop += Math.max(-1, Math.min(1, v)) * 16;
+    if (sc.scrollTop !== prima) cercaBersaglio(ultimoPunto.x, ultimoPunto.y);
+  }
+  giroScorri = requestAnimationFrame(scorriAiBordi);
+}
 document.addEventListener('pointermove', function (ev) {
   if (!tocco) return;
   if (!tocco.via) {
     if (Math.hypot(ev.clientX - tocco.x, ev.clientY - tocco.y) < (tocco.armato ? 4 : 8)) return;
     tocco.via = true;
     var r = tocco.el.getBoundingClientRect();
-    fantasma = tocco.el.cloneNode(true); fantasma.classList.add('fantasma');
-    fantasma.style.cssText += ';left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;animation:none';
-    tocco.dx = ev.clientX - r.left; tocco.dy = ev.clientY - r.top;
+    tocco.el.classList.toggle('sollevato', false);
+    fantasma = tocco.el.cloneNode(true);
+    fantasma.classList.add('fantasma'); fantasma.classList.toggle('sollevato', false);
+    fantasma.style.width = r.width + 'px'; fantasma.style.height = r.height + 'px';
+    tocco.dx = tocco.x - r.left; tocco.dy = tocco.y - r.top;
     document.body.appendChild(fantasma);
     tocco.el.classList.add('trascinato');
+    if (!giroScorri) giroScorri = requestAnimationFrame(scorriAiBordi);
   }
   ev.preventDefault();
-  fantasma.style.left = ev.clientX - tocco.dx + 'px'; fantasma.style.top = ev.clientY - tocco.dy + 'px';
-  var sotto = document.elementFromPoint(ev.clientX, ev.clientY);
-  var bersaglio = sotto && sotto.closest('[data-k]');
-  var cont = $('[data-trascina="' + tocco.cont.dataset.trascina + '"]');
-  if (bersaglio && cont && cont.contains(bersaglio) && bersaglio.dataset.k !== tocco.k && tocco.armato) {
-    tocco.ctx.sposta(tocco.k, bersaglio.dataset.k);
-    var avanti = tocco.el.compareDocumentPosition(bersaglio) & Node.DOCUMENT_POSITION_FOLLOWING;
-    bersaglio.parentNode.insertBefore(tocco.el, avanti ? bersaglio.nextSibling : bersaglio);
-  } else if (bersaglio && cont && cont.contains(bersaglio) && bersaglio.dataset.k !== tocco.k) {
-    tocco.ctx.sposta(tocco.k, bersaglio.dataset.k);
-    tocco.ctx.ridisegna();
-    var nuovo = $('[data-trascina="' + tocco.cont.dataset.trascina + '"] [data-k="' + tocco.k + '"]');
-    if (nuovo && tocco.armato) nuovo.classList.add('sollevato');
-    if (nuovo) { nuovo.classList.add('trascinato'); tocco.el = nuovo; }
-  }
-  var sc = tocco.cont.dataset.trascina === 'cartella' ? $('#cartella .pann') : vista, rr = sc.getBoundingClientRect();
-  if (ev.clientY < rr.top + 60) sc.scrollTop -= 12; else if (ev.clientY > rr.bottom - 60) sc.scrollTop += 12;
+  ultimoPunto = { x: ev.clientX, y: ev.clientY };
+  posFantasma(ev.clientX, ev.clientY);
+  cercaBersaglio(ev.clientX, ev.clientY);
 }, { passive: false });
 function fineTocco() {
   if (!tocco) return;
-  if (tocco.armato) {
-    var su = $('.sollevato'); if (su) su.classList.toggle('sollevato', false);
-    if (!tocco.via) setTimeout(function () { sopprimi = false; }, 350);
-    else if (tocco.cont.id === 'griglia') { var g = $('#griglia'), m = misure(); if (g) { g.innerHTML = S.ordine.map(function (o) { return celVoce(o, m); }).join(''); } }
-    else renderCartella();
-    if (V.sel) { aggiornaSel(); renderAzsel(); }
+  var t = tocco;
+  tocco = null; ultimoPunto = null;
+  if (giroScorri) { cancelAnimationFrame(giroScorri); giroScorri = 0; }
+  var su = $('.sollevato'); if (su) su.classList.toggle('sollevato', false);
+  if (!t.via) {
+    if (t.armato) { setTimeout(function () { sopprimi = false; }, 350); if (V.sel) { aggiornaSel(); renderAzsel(); } }
+    return;
   }
-  if (tocco.via) { sopprimi = true; setTimeout(function () { sopprimi = false; }, 300); if (fantasma) fantasma.remove(); fantasma = null; tocco.ctx.fine(); var el = $('.trascinato'); if (el) el.classList.remove('trascinato'); }
-  tocco = null;
+  sopprimi = true; setTimeout(function () { sopprimi = false; }, 350);
+  if (navigator.vibrate) navigator.vibrate(8);
+  t.ctx.fine();
+  // atterraggio nello spazio lasciato libero
+  var g = fantasma, el = t.el, r = el.getBoundingClientRect();
+  fantasma = null;
+  if (!g) { el.classList.toggle('trascinato', false); return; }
+  g.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s';
+  g.style.transform = 'translate3d(' + r.left + 'px,' + r.top + 'px,0) scale(1)';
+  g.style.boxShadow = 'none';
+  var fatto = false, chiudi = function () {
+    if (fatto) return; fatto = true;
+    g.parentNode && g.parentNode.removeChild(g);
+    el.classList.toggle('trascinato', false);
+    if (V.sel) { aggiornaSel(); renderAzsel(); }
+  };
+  g.addEventListener('transitionend', chiudi);
+  setTimeout(chiudi, 260);
 }
 document.addEventListener('pointerup', fineTocco);
 document.addEventListener('pointercancel', fineTocco);
