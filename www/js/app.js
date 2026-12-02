@@ -1037,6 +1037,7 @@ document.addEventListener('visibilitychange', function () {
 });
 caricaTutto().then(function () {
   render();
+  if (erroreNativo) toast('Lettore nativo non disponibile: ' + erroreNativo);
   aggiornaSpazio();
   Lettore.salti(S.imp.indietro, S.imp.avanti);
   if (S.corrente && puntata(S.corrente)) {

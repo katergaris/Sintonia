@@ -35,6 +35,8 @@ jobs:
       - name: Progetto Android
         run: |
           npm install --no-audit --no-fund
+          # registerPlugin & co. per gli script senza bundler
+          cp node_modules/@capacitor/core/dist/capacitor.js www/js/capacitor.js
           npx cap add android
           npx capacitor-assets generate --android \
             --iconBackgroundColor '#e2531f' --iconBackgroundColorDark '#e2531f' \

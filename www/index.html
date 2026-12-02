@@ -19,6 +19,14 @@
   <div id="foglio"></div>
   <div id="toast"></div>
   <input type="file" id="file" accept=".opml,.xml,.json,text/xml,application/xml,application/json,text/x-opml,*/*" hidden>
+  <script>
+    // errori all'avvio: mostrati a schermo invece di una pagina vuota
+    window.addEventListener('error', function (e) {
+      var v = document.getElementById('vista');
+      if (v && !v.children.length) v.innerHTML = '<div style="padding:60px 20px;color:#b3261e;font:14px monospace;white-space:pre-wrap">Errore: ' + String(e.message).replace(/</g, '&lt;') + '\n' + (e.filename || '').split('/').pop() + ':' + e.lineno + '</div>';
+    });
+  </script>
+  <script src="js/capacitor.js"></script>
   <script src="js/icone.js"></script>
   <script src="js/base.js"></script>
   <script src="js/nativo.js"></script>

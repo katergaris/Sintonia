@@ -2,17 +2,24 @@
 'use strict';
 
 var NATIVO = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
-var Plug = NATIVO ? Capacitor.registerPlugin('SintoniaPlayer') : null;
+var Plug = null, erroreNativo = '';
+if (NATIVO) {
+  // registerPlugin arriva da js/capacitor.js (copiato da @capacitor/core durante la build)
+  try {
+    var reg = (window.capacitorExports && capacitorExports.registerPlugin) || Capacitor.registerPlugin;
+    Plug = reg('SintoniaPlayer');
+  } catch (e) { Plug = null; erroreNativo = String(e && e.message || e); }
+}
 
 var Lettore = (function () {
   var asc = { stato: [], fine: [], errore: [], timer: [] };
   function emetti(t, d) { asc[t].forEach(function (f) { f(d); }); }
 
   if (Plug) {
-    Plug.addListener('stato', function (d) { emetti('stato', d); });
-    Plug.addListener('fine', function (d) { emetti('fine', d); });
-    Plug.addListener('errore', function (d) { emetti('errore', d); });
-    Plug.addListener('timer', function (d) { emetti('timer', d); });
+    ['stato', 'fine', 'errore', 'timer'].forEach(function (t) {
+      try { Promise.resolve(Plug.addListener(t, function (d) { emetti(t, d); })).catch(function (e) { erroreNativo = String(e && e.message || e); }); }
+      catch (e) { erroreNativo = String(e && e.message || e); }
+    });
     return {
       on: function (t, f) { asc[t].push(f); },
       carica: function (o) { return Plug.carica(o); },
@@ -70,7 +77,7 @@ var Scarichi = (function () {
   var asc = [];
   function emetti(d) { asc.forEach(function (f) { f(d); }); }
   if (Plug) {
-    Plug.addListener('download', emetti);
+    try { Promise.resolve(Plug.addListener('download', emetti)).catch(function () {}); } catch (e) { erroreNativo = String(e && e.message || e); }
     return {
       on: function (f) { asc.push(f); },
       scarica: function (id, url, tipo) { return Plug.scarica({ id: id, url: url, tipo: tipo || '' }); },

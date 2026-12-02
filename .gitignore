@@ -7,3 +7,5 @@ CLAUDE.md
 docs/
 design/
 strumenti/
+# copiato da @capacitor/core durante la build
+www/js/capacitor.js
