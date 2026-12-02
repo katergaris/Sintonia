@@ -1782,12 +1782,6 @@ document.addEventListener('pointercancel', function (ev) { if (ev.pointerType ==
 
 /* ---------- avvio ---------- */
 function aggiornaSpazio() { Scarichi.spazio().then(function (s) { V.liberi = s.liberi || 0; if (V.scheda === 'download' && !V.pila.length) render(); }); }
-/* tastiera che si apre: alcune WebView non ridisegnano il foglio spostato finché non cambia qualcosa */
-window.addEventListener('resize', function () {
-  if (!foglioAperto) return;
-  var f = $('#foglio'), fine = Date.now() + 700, k = 0;
-  (function giro() { f.style.opacity = (k++ % 2) && Date.now() < fine ? '.999' : ''; if (Date.now() < fine) requestAnimationFrame(giro); else f.style.opacity = ''; })();
-});
 window.addEventListener('resize', rimbalzo(function () { if (V.scheda === 'libreria' && !V.pila.length) render(); }, 200));
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible') {
