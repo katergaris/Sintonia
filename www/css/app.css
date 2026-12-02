@@ -209,7 +209,7 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 .menu-v button .dx { margin-left: auto; color: var(--arancio); }
 .griglia-scelte { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
 .griglia-scelte button { min-width: 60px; height: 44px; border-radius: 12px; background: var(--carta); font-weight: 700; padding: 0 12px; }
-.griglia-scelte button.on { background: var(--arancio); color: #fff; }
+.griglia-scelte button.on { background: var(--ink); color: var(--carta); }
 .campo { width: 100%; height: 50px; border-radius: 14px; border: 1.5px solid var(--linea); background: var(--carta); padding: 0 14px; font-size: 16px; outline: none; -webkit-user-select: text; user-select: text; }
 .campo:focus { border-color: var(--arancio); }
 .note { font-size: 14.5px; line-height: 1.5; color: var(--ink); -webkit-user-select: text; user-select: text; overflow-wrap: anywhere; }
@@ -224,7 +224,7 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 .sel.on .box { background: var(--arancio); border-color: var(--arancio); }
 .dims { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 6px; }
 .dims button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; border-radius: 14px; background: var(--carta); font-size: 12px; font-weight: 700; color: var(--ink2); }
-.dims button.on { background: var(--arancio); color: #fff; }
+.dims button.on { background: var(--ink); color: var(--carta); }
 .dims i { display: grid; gap: 2px; }
 .dims i s { display: block; background: currentColor; border-radius: 2px; opacity: .85; }
 
@@ -278,3 +278,19 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 /* selezione sobria: niente numeri né play, cerchietto vuoto sugli elementi selezionabili */
 .selezione .badge, .selezione .play-t { display: none; }
 .selezione [data-k]:not(.scelto)::after { content: ""; position: absolute; left: -6px; top: -6px; width: 26px; height: 26px; border-radius: 50%; background: #fffaf2d9; border: 2.5px solid var(--carta); box-shadow: inset 0 0 0 1.5px #1f1c1859; z-index: 3; pointer-events: none; }
+
+/* selezione multipla: intestazione chiara al posto della barra nera */
+.testa-sel h1 { font-size: 24px; letter-spacing: -.02em; }
+.testa-sel .chip, .testa-sel-c .chip { height: 40px; }
+.testa-sel-c { display: flex; align-items: center; gap: 6px; background: var(--bianco); border: 1px solid var(--linea); border-radius: 18px; padding: 4px 8px 4px 4px; }
+.testa-sel-c b { font-size: 16px; }
+.azsel.quattro { grid-template-columns: repeat(4, 1fr); }
+.scelto .badge, .scelto .play-t { display: none; }
+
+/* selezione delle puntate */
+.riga .box { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--ink3); display: grid; place-items: center; color: transparent; flex: none; }
+.riga.scelta { background: var(--tile); margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+.riga.scelta .box { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+/* il foglio segue il dito verso il basso e si chiude */
+#foglio.trascina { transition: none; }

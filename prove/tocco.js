@@ -65,34 +65,36 @@ const path = require('path');
   await tocco('touchEnd'); await pg.waitForTimeout(550);
   verifica('il gesto continua anche se Android annulla il puntatore', await pg.evaluate(p => S.ordine.map(o => o.id).join() !== p && !document.querySelector('.fantasma'), prima));
 
-  // 4. pressione lunga e rilascio: selezione; tocco su un altro: selezione multipla; Opzioni solo con un elemento
+  // 4. pressione lunga e rilascio: si seleziona solo quell'elemento, con le sue azioni; toccare altrove esce
   celle = await pg.$$('#griglia .cel[data-k^="p:"]');
   await premi(await centroDi(celle[0]), 560);
-  verifica('pressione lunga e rilascio avviano la selezione', await pg.evaluate(() => V.sel && Object.keys(V.sel.ids).length === 1));
-  const giaScelto = await pg.evaluate(() => Object.keys(V.sel.ids)[0]);
-  let altro = null;
-  for (const c of celle) { if ((await c.getAttribute('data-k')) !== giaScelto) { altro = c; break; } }
-  await premi(await centroDi(altro), 80);
-  verifica('il tocco aggiunge alla selezione', await pg.evaluate(() => Object.keys(V.sel.ids).length === 2));
-  verifica('Opzioni spento con 2 elementi', await pg.evaluate(() => document.querySelector('#azsel [data-a="selOpzioni"]').disabled));
-  await premi(await centroDi(altro), 80);
-  verifica('Opzioni acceso con 1 elemento', await pg.evaluate(() => !document.querySelector('#azsel [data-a="selOpzioni"]').disabled));
-  await pg.tap('#azsel [data-a="selOpzioni"]'); await pg.waitForTimeout(350);
-  verifica('Opzioni apre il pannello', await pg.evaluate(() => foglioAperto && !!document.querySelector('#foglio .dims')));
-  await pg.evaluate(() => { nascondiFoglio(); STRATI = []; fineSel(); });
+  verifica('pressione lunga e rilascio: un solo elemento selezionato', await pg.evaluate(() => V.sel && !V.sel.multi && Object.keys(V.sel.ids).length === 1));
+  verifica('azioni del singolo elemento (Dimensione)', await pg.evaluate(() => !!document.querySelector('#azsel [data-a="selDim"]') && !document.querySelector('#griglia.selezione')));
+  await pg.tap('#azsel [data-a="selDim"]'); await pg.waitForTimeout(350);
+  verifica('Dimensione apre il pannello delle misure', await pg.evaluate(() => foglioAperto && !!document.querySelector('#foglio .dims')));
+  await pg.evaluate(() => { nascondiFoglio(); STRATI = []; });
+  await premi(await centroDi(celle[3]), 80);
+  verifica('toccare un altro elemento esce dalla selezione', await pg.evaluate(() => !V.sel && V.pila.length === 0));
 
-  // 5. pressione lunga e rilascio senza muovere: solo selezione
-  celle = await pg.$$('#griglia .cel[data-k^="p:"]');
+  // 5. selezione multipla dal tasto in alto: cerchietti, Tutti, intestazione "N selezionati"
   prima = await pg.evaluate(() => S.ordine.map(o => o.id).join());
-  await premi(await centroDi(celle[1]), 560);
-  verifica('pressione lunga e rilascio selezionano senza spostare', await pg.evaluate(p => V.sel && Object.keys(V.sel.ids).length === 1 && S.ordine.map(o => o.id).join() === p && V.pila.length === 0, prima));
-  await pg.evaluate(() => fineSel());
+  await pg.tap('[data-a="selMulti"]'); await pg.waitForTimeout(250);
+  verifica('il tasto in alto avvia la selezione multipla', await pg.evaluate(() => V.sel && V.sel.multi && !!document.querySelector('#griglia.selezione') && !!document.querySelector('#vista .testa-sel')));
+  celle = await pg.$$('#griglia .cel[data-k^="p:"]');
+  await premi(await centroDi(celle[1]), 80); await premi(await centroDi(celle[2]), 80);
+  verifica('i tocchi selezionano (2) e l\'intestazione lo dice', await pg.evaluate(() => Object.keys(V.sel.ids).length === 2 && /2 selezionati/.test(document.querySelector('#vista .contasel').textContent)));
+  await pg.tap('#vista .testa-sel [data-a="selTutti"]'); await pg.waitForTimeout(150);
+  verifica('Tutti seleziona ogni elemento', await pg.evaluate(() => Object.keys(V.sel.ids).length === S.ordine.length));
+  await pg.tap('#vista .testa-sel [data-a="selTutti"]'); await pg.waitForTimeout(150);
+  verifica('Nessuno toglie la selezione', await pg.evaluate(() => Object.keys(V.sel.ids).length === 0));
+  await pg.tap('#vista .testa-sel [data-a="selFine"]'); await pg.waitForTimeout(150);
+  verifica('la ✕ esce dalla selezione multipla', await pg.evaluate(p => !V.sel && S.ordine.map(o => o.id).join() === p, prima));
 
-  // 5b. due elementi selezionati: trascinandone uno si spostano entrambi, e la selezione resta
+  // 5b. in selezione multipla, trascinando un selezionato si spostano tutti, e la selezione resta
   celle = await pg.$$('#griglia .cel[data-k^="p:"]');
   const kA = await celle[0].getAttribute('data-k'), kB = await celle[2].getAttribute('data-k');
-  await premi(await centroDi(celle[0]), 560);                 // pressione lunga: seleziona A
-  await premi(await centroDi(celle[2]), 80);                  // tocco: aggiunge B
+  await pg.tap('[data-a="selMulti"]'); await pg.waitForTimeout(250);
+  await premi(await centroDi(await pg.$('#griglia [data-k="' + kA + '"]')), 80); await premi(await centroDi(await pg.$('#griglia [data-k="' + kB + '"]')), 80);
   celle = await pg.$$('#griglia .cel');
   const da = await centroDi(await pg.$('#griglia [data-k="' + kA + '"]'));
   const verso = await centroDi(celle[celle.length - 2]);
@@ -118,7 +120,7 @@ const path = require('path');
     var c = V.cartella;
     for (var i = 0; i < 20; i++) { var id = 'pfinto' + i; S.podcast[id] = { id: id, url: 'x' + i, titolo: 'Finto ' + i, img: '', imp: {} }; S.ep[id] = []; S.ordine.push({ t: 'p', id: id, dim: '1' }); }
     ordinePodcast().forEach(p => { if (cartellaDi(p) !== c) spostaIn(p, c); });
-    V.sel = { dove: 'cartella', ids: {} };
+    V.sel = { dove: 'cartella', ids: {}, multi: true };
     renderCartella();
     var p = document.querySelector('#cartella .pann'); p.scrollTop = 9999; return p.scrollTop;
   });

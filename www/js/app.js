@@ -22,24 +22,25 @@ window.addEventListener('popstate', function () {
   if (n === 'foglio') nascondiFoglio();
   else if (n === 'lettore') $('#lettore').classList.remove('aperto');
   else if (n === 'cartella') { $('#cartella').classList.remove('aperto'); V.cartella = null; V.riordinaCart = false; if (V.sel && V.sel.dove === 'cartella') V.sel = null; render(); }
-  else if (n === 'pagina') { V.pila.pop(); render(); }
+  else if (n === 'pagina') { V.pila.pop(); V.selEp = null; render(); }
   var f = attesaPop.shift();
   if (f) setTimeout(f, 0);
 });
 history.replaceState({ s: 0 }, '');
 
 Sistema.onIndietro(function () {
+  if (V.selEp) { fineSelEp(); return; }
   if (STRATI.length) { history.back(); return; }
   if (V.sel) { fineSel(); return; }
   if (V.riordina) { AZ.fineRiordina(); return; }
   if (V.scheda !== 'libreria') { vaiScheda('libreria'); return; }
   Sistema.esci();
 });
-function apri(p) { V.pila.push(p); apriStrato('pagina'); render(); vista.scrollTop = 0; }
+function apri(p) { V.selEp = null; V.pila.push(p); apriStrato('pagina'); render(); vista.scrollTop = 0; }
 function vaiScheda(s) {
   var n = STRATI.length;
   if (n) { STRATI = []; ignoraPop = 1; history.go(-n); nascondiFoglio(); $('#lettore').classList.remove('aperto'); $('#cartella').classList.remove('aperto'); V.cartella = null; }
-  V.pila = []; V.scheda = s; V.riordina = false; V.sel = null;
+  V.pila = []; V.scheda = s; V.riordina = false; V.sel = null; V.selEp = null;
   render(); vista.scrollTop = 0;
 }
 
@@ -56,6 +57,32 @@ function apriFoglio(html, dopo) {
 function nascondiFoglio() { foglioAperto = false; $('#foglio').classList.remove('aperto'); $('#velo').classList.remove('aperto'); }
 function chiudiFoglio() { return foglioAperto ? chiudiStrato('foglio') : Promise.resolve(); }
 $('#velo').addEventListener('click', function () { chiudiFoglio(); });
+(function () {
+  var f = $('#foglio'), y0 = 0, dy = 0, t0 = 0, attivo = false;
+  f.addEventListener('touchstart', function (e) {
+    // si parte solo con il foglio in cima (altrimenti è lo scorrimento del contenuto)
+    if (f.scrollTop > 0 || e.touches.length !== 1) { attivo = false; return; }
+    attivo = true; y0 = e.touches[0].clientY; dy = 0; t0 = Date.now();
+  }, { passive: true });
+  f.addEventListener('touchmove', function (e) {
+    if (!attivo) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0) { if (f.classList.contains('trascina')) { f.classList.remove('trascina'); f.style.transform = ''; } return; }
+    e.preventDefault();
+    f.classList.add('trascina');
+    f.style.transform = 'translateY(' + dy + 'px)';
+  }, { passive: false });
+  function fine() {
+    if (!attivo) return;
+    attivo = false;
+    var veloce = dy > 40 && Date.now() - t0 < 250;
+    f.classList.remove('trascina');
+    if (dy > 110 || veloce) { f.style.transform = 'translateY(105%)'; chiudiFoglio().then(function () { setTimeout(function () { f.style.transform = ''; }, 300); }); }
+    else f.style.transform = '';
+  }
+  f.addEventListener('touchend', fine);
+  f.addEventListener('touchcancel', fine);
+})();
 function conferma(titolo, testoSi, rosso) {
   return new Promise(function (ok) {
     window._conferma = ok;
@@ -108,13 +135,42 @@ function infoEp(e) {
   return s.filter(Boolean).join(' · ');
 }
 function rigaEp(e, conCop) {
-  var p = S.podcast[e.pid] || {};
-  return '<div class="riga' + (e.ascoltata ? ' ascoltata' : '') + '" data-a="ep" data-id="' + e.id + '">' +
+  var p = S.podcast[e.pid] || {}, sel = V.selEp, scelta = sel && sel.ids[e.id];
+  return '<div class="riga' + (e.ascoltata ? ' ascoltata' : '') + (scelta ? ' scelta' : '') + '" data-a="ep" data-id="' + e.id + '" data-ek="' + e.id + '">' +
+    (sel ? '<span class="box">' + I('spunta', 16, 3) + '</span>' : '') +
     (conCop ? '<div class="c">' + cop(p) + '</div>' : '') +
     '<div class="t">' + (conCop ? '<small>' + esc(p.titolo) + '</small>' : '') + '<b>' + esc(e.titolo) + '</b><span>' + infoEp(e) + '</span>' +
     (e.pos > 5 && e.dur && !e.ascoltata ? '<div class="prog"><i style="width:' + Math.min(100, e.pos / e.dur * 100) + '%"></i></div>' : '') +
-    '</div>' + btnDl(e) + btnPlay(e) + '</div>';
+    '</div>' + (sel ? '' : btnDl(e) + btnPlay(e)) + '</div>';
 }
+/* ---------- selezione delle puntate (pagina del podcast, Novità) ---------- */
+function righeVisibili() { return [].map.call(document.querySelectorAll('#vista .riga[data-ek]'), function (r) { return r.dataset.ek; }); }
+function testaSelEp() {
+  var n = Object.keys(V.selEp.ids).length, l = righeVisibili(), tutte = l.length && l.every(function (id) { return V.selEp.ids[id]; });
+  return '<div class="testa testa-sel"><button class="tb" data-a="selEpFine">' + I('x', 24, 2.2) + '</button><h1 class="contasel">' + (n ? n + (n === 1 ? ' selezionata' : ' selezionate') : 'Seleziona') + '</h1><span class="spazio"></span>' +
+    '<button class="chip" data-a="selEpTutte">' + (tutte ? 'Nessuna' : 'Tutte') + '</button></div>';
+}
+function azioniSelEp() {
+  var dis = Object.keys(V.selEp.ids).length ? '' : ' disabled';
+  return '<div class="azsel"><button data-a="selEpAscoltate"' + dis + '>' + I('spunta', 22) + 'Ascoltate</button>' +
+    '<button data-a="selEpDaAscoltare"' + dis + '>' + I('aggiorna', 22) + 'Da ascoltare</button>' +
+    '<button data-a="selEpCoda"' + dis + '>' + I('coda', 22) + 'In coda</button>' +
+    '<button data-a="selEpScarica"' + dis + '>' + I('scarica', 22) + 'Scarica</button>' +
+    '<button class="rosso" data-a="selEpElimina"' + dis + '>' + I('cestino', 22) + 'Elimina file</button></div>';
+}
+function selezionaPuntata(eid, intervallo) {
+  if (!V.selEp) V.selEp = { ids: {}, ultimo: null };
+  var u = V.selEp.ultimo;
+  if (intervallo && u && V.selEp.ids[u] && u !== eid) {
+    var l = righeVisibili(), i = l.indexOf(u), j = l.indexOf(eid);
+    if (i >= 0 && j >= 0) l.slice(Math.min(i, j), Math.max(i, j) + 1).forEach(function (id) { V.selEp.ids[id] = 1; });
+  } else if (V.selEp.ids[eid] && !intervallo) delete V.selEp.ids[eid];
+  else V.selEp.ids[eid] = 1;
+  V.selEp.ultimo = eid;
+  render();
+}
+function fineSelEp() { V.selEp = null; render(); }
+function puntateSel() { var l = righeVisibili(); return Object.keys(V.selEp.ids).map(puntata).filter(Boolean).sort(function (a, b) { return l.indexOf(a.id) - l.indexOf(b.id); }); }
 function testa(titolo, destra, indietro) {
   return '<div class="testa">' + (indietro ? '<button class="indietro" data-a="indietro">' + I('indietroFreccia', 24, 2.2) + '</button>' : '') +
     '<h1>' + esc(titolo) + '</h1><span class="spazio"></span>' + (destra || '') + '</div>';
@@ -125,17 +181,23 @@ function misure() {
   var n = S.imp.colonne || 3, W = Math.min(window.innerWidth, 640) - 32, gap = 12;
   return { n: n, W: W, gap: gap, rgap: 22, cw: (W - gap * (n - 1)) / n };
 }
+function testaLib() {
+  if (V.sel && V.sel.multi && V.sel.dove === 'libreria') {
+    return '<div class="testa testa-sel"><button class="tb" data-a="selFine">' + I('x', 24, 2.2) + '</button><h1 class="contasel">' + testoConta() + '</h1><span class="spazio"></span>' +
+      '<button class="chip" data-a="selTutti">' + (tuttiScelti() ? 'Nessuno' : 'Tutti') + '</button></div>';
+  }
+  return '<div class="testa"><button class="sw" data-a="sezioni"><span class="q">' + I('mic', 20, 2) + '</span><h1>Podcast</h1><span class="fr">' + I('giu', 22, 2.4) + '</span></button><span class="spazio"></span>' +
+    '<button class="tb" data-a="selMulti">' + I('selezione', 23) + '</button><button class="tb" data-a="cerca">' + I('cerca', 22) + '</button><button class="tb" data-a="menuPiu">' + I('piu', 22) + '</button></div>';
+}
 function pagLibreria() {
   var m = misure();
-  var t = '<div class="testa"><button class="sw" data-a="sezioni"><span class="q">' + I('mic', 20, 2) + '</span><h1>Podcast</h1><span class="fr">' + I('giu', 22, 2.4) + '</span></button><span class="spazio"></span>' +
-    '<button class="tb" data-a="cerca">' + I('cerca', 22) + '</button><button class="tb" data-a="menuPiu">' + I('piu', 22) + '</button></div>';
+  var t = testaLib();
   if (!S.ordine.length) {
     return t + '<div class="vuoto">' + I('mic', 48, 1.4) + '<span>Libreria vuota</span></div>' +
       '<div style="display:grid;gap:10px"><button class="btn" data-a="cerca">' + I('cerca', 20, 2.2) + ' Cerca un podcast</button>' +
       '<button class="btn l" data-a="importaOPML">' + I('importa', 20) + ' Importa da un\'altra app</button></div>';
   }
   return t + (V.riordina ? '<div class="barra-riordina"><span>Riordina</span><button data-a="fineRiordina">Fatto</button></div>' : '') +
-    (V.sel && V.sel.dove === 'libreria' ? barraSel() : '') +
     '<div class="griglia' + (V.riordina ? ' riordina' : '') + '" id="griglia" data-trascina="libreria" style="grid-template-columns:repeat(' + m.n + ',1fr);grid-auto-rows:' + m.cw + 'px">' +
     S.ordine.map(function (o) { return celVoce(o, m); }).join('') +
     (V.riordina || V.sel ? '' : '<div class="cel"><button class="nuova-cel" style="width:100%" data-a="cerca">' + I('piu', 26) + '</button></div>') + '</div>';
@@ -217,11 +279,17 @@ function renderCartella() {
     '<div class="pann' + (V.riordinaCart ? ' riordina' : '') + '" data-trascina="cartella">' + c.pids.map(function (pid) {
       return '<div class="cel" data-k="p:' + pid + '" data-a="apriPod" data-id="' + pid + '" data-lp="voceCart">' + cop(S.podcast[pid]) + badgeHtml(contaBadge(pid)) + '</div>';
     }).join('') + '</div>' +
-    (V.sel && V.sel.dove === 'cartella' ? '<div class="piede">' + barraSel() + azioniSel(true) + '</div>' :
+    (V.sel && V.sel.dove === 'cartella' ? piedeSel() :
     '<div class="piede"><div class="dims" style="background:var(--bianco);padding:8px;border-radius:20px;margin:0">' + dimsCartella(o.dim, 'dimCartAperta') + '</div>' +
     '<div class="due" style="margin:0"><button class="btn l" data-a="aggiungiACart">' + I('piu', 20) + ' Aggiungi</button><button class="btn l" data-a="selInizia" data-dove="cartella">' + I('spunta', 20) + ' Seleziona</button></div></div>');
   segnaSel();
   if (scorri) $('#cartella .pann').scrollTop = scorri;
+}
+function testoConta() { var n = Object.keys(V.sel.ids).length; return n ? n + (n === 1 ? ' selezionato' : ' selezionati') : 'Seleziona'; }
+function chiaviSelezionabili() { return V.sel.dove === 'cartella' ? S.cartelle[V.cartella].pids.map(function (p) { return 'p:' + p; }) : S.ordine.map(function (o) { return o.t + ':' + o.id; }); }
+function tuttiScelti() { var l = chiaviSelezionabili(); return l.length && l.every(function (k) { return V.sel.ids[k]; }); }
+function piedeSel() {
+  return '<div class="piede">' + (V.sel.multi ? '<div class="testa-sel-c"><button class="tb" data-a="selFine">' + I('x', 22, 2.2) + '</button><b class="contasel">' + testoConta() + '</b><span class="spazio"></span><button class="chip" data-a="selTutti">' + (tuttiScelti() ? 'Nessuno' : 'Tutti') + '</button></div>' : '') + azioniSel(true) + '</div>';
 }
 function barraSel() {
   var n = Object.keys(V.sel.ids).length;
@@ -229,7 +297,14 @@ function barraSel() {
 }
 function azioniSel(inCartella) {
   var n = Object.keys(V.sel.ids).length, dis = n ? '' : ' disabled', np = pidsSel().length ? '' : ' disabled';
-  return '<div class="azsel"><button data-a="selOpzioni"' + (n === 1 ? '' : ' disabled') + '>' + I('altro', 22) + 'Opzioni</button>' +
+  if (!V.sel.multi) { // un solo elemento: le sue azioni
+    var k = Object.keys(V.sel.ids)[0]; if (!k) return '';
+    var annulla = '<button data-a="selFine">' + I('x', 22) + 'Annulla</button>';
+    if (k.indexOf('c:') === 0) return '<div class="azsel">' + annulla + '<button data-a="selDim">' + I('griglia', 22) + 'Dimensione</button><button data-a="selRinomina">' + I('matita', 22) + 'Rinomina</button><button data-a="selApri">' + I('cartella', 22) + 'Apri</button><button class="rosso" data-a="selDisiscrivi">' + I('cestino', 22) + 'Elimina</button></div>';
+    return '<div class="azsel">' + annulla + (inCartella ? '<button data-a="selFuori">' + I('esporta', 22) + 'Togli</button>' : '<button data-a="selDim">' + I('griglia', 22) + 'Dimensione</button>') +
+      '<button data-a="selSposta">' + I('cartella', 22) + 'Sposta in</button><button data-a="selAscoltati">' + I('spunta', 22) + 'Ascoltati</button><button class="rosso" data-a="selDisiscrivi">' + I('cestino', 22) + 'Elimina</button></div>';
+  }
+  return '<div class="azsel quattro">' +
     '<button data-a="selSposta"' + np + '>' + I('cartella', 22) + 'Sposta in</button>' +
     (inCartella ? '<button data-a="selFuori"' + np + '>' + I('esporta', 22) + 'Togli</button>' : '<button data-a="selCartellaNuova"' + np + '>' + I('piu', 22) + 'Cartella</button>') +
     '<button data-a="selAscoltati"' + np + '>' + I('spunta', 22) + 'Ascoltati</button>' +
@@ -238,31 +313,30 @@ function azioniSel(inCartella) {
 function contSel() { return V.sel ? (V.sel.dove === 'cartella' ? $('#cartella .pann') : $('#griglia')) : null; }
 function segnaSel() {
   var c = contSel(); if (!c) return;
-  c.classList.toggle('selezione', !!V.sel);
+  c.classList.toggle('selezione', !!(V.sel && V.sel.multi));
   c.querySelectorAll('[data-k]').forEach(function (el) { el.classList.toggle('scelto', !!V.sel.ids[el.dataset.k]); });
 }
 function aggiornaSel() {
   // solo barra, pulsanti e spunte: niente ridisegno, così l'elenco resta dov'è
   if (V.sel.dove === 'cartella') {
-    var bc = $('#cartella .barra-riordina'), ac = $('#cartella .azsel');
-    if (bc) bc.outerHTML = barraSel();
-    if (ac) ac.outerHTML = azioniSel(true);
+    var pd = $('#cartella .piede'); if (pd) pd.outerHTML = piedeSel();
     segnaSel(); return;
   }
-  var b = $('#vista .barra-riordina'); if (b) b.outerHTML = barraSel();
+  var ts = $('#vista .testa'); if (ts && (V.sel.multi || ts.classList.contains('testa-sel'))) ts.outerHTML = testaLib();
   segnaSel(); renderAzsel();
 }
-function entraSel(dove) {
-  V.sel = { dove: dove, ids: {} }; V.riordina = false; V.riordinaCart = false;
+function entraSel(dove, multi) {
+  // non ridisegna la griglia: il dito può essere ancora su un'icona
+  V.sel = { dove: dove, ids: {}, multi: !!multi }; V.riordina = false; V.riordinaCart = false;
   if (dove === 'cartella') {
-    var pd = $('#cartella .piede'); if (pd) pd.outerHTML = '<div class="piede">' + barraSel() + azioniSel(true) + '</div>';
+    var pd = $('#cartella .piede'); if (pd) pd.outerHTML = piedeSel();
   } else {
-    var g = $('#griglia'); if (g && !$('#vista .barra-riordina')) g.insertAdjacentHTML('beforebegin', barraSel());
-    var piu = g && g.querySelector('.nuova-cel'); if (piu) piu.parentNode.style.display = 'none';
+    var ts = $('#vista .testa'); if (ts && multi) ts.outerHTML = testaLib();
+    var g = $('#griglia'), piu = g && g.querySelector('.nuova-cel'); if (piu) piu.parentNode.style.display = 'none';
     renderAzsel();
   }
 }
-function renderAzsel() { var el = $('#azsel'); el.innerHTML = V.sel && V.sel.dove === 'libreria' ? azioniSel(false) : ''; }
+function renderAzsel() { var el = $('#azsel'); el.innerHTML = V.selEp ? azioniSelEp() : V.sel && V.sel.dove === 'libreria' ? azioniSel(false) : ''; }
 function pidsSel() { return Object.keys(V.sel.ids).filter(function (k) { return k.indexOf('p:') === 0 && S.podcast[k.slice(2)]; }).map(function (k) { return k.slice(2); }); }
 function cidsSel() { return Object.keys(V.sel.ids).filter(function (k) { return k.indexOf('c:') === 0 && S.cartelle[k.slice(2)]; }).map(function (k) { return k.slice(2); }); }
 function fineSel() { var dove = V.sel && V.sel.dove; V.sel = null; renderAzsel(); if (dove === 'cartella') renderCartella(); render(); }
@@ -476,6 +550,7 @@ function render() {
     c.addEventListener('keydown', function (e) { if (e.key === 'Enter') { c.blur(); faiRicerca(); } });
     if (foc || !V.cerca.q) setTimeout(function () { c.focus(); }, 60);
   }
+  if (V.selEp) { var tt = $('#vista .testa'); if (tt) tt.outerHTML = testaSelEp(); }
   renderSchede(); renderMini(); renderAzsel();
   if (V.sel && V.sel.dove === 'libreria') segnaSel();
   if (V.cartella) renderCartella();
@@ -813,19 +888,45 @@ var AZ = {
     var go = function () {
       if (dove === 'libreria' && (V.pila.length || V.scheda !== 'libreria')) vaiScheda('libreria');
       V.riordina = false; V.riordinaCart = false;
-      V.sel = { dove: dove, ids: {} };
+      V.sel = { dove: dove, ids: {}, multi: true };
       if (el.dataset.k) V.sel.ids[el.dataset.k] = 1;
       if (dove === 'cartella') renderCartella(); else render();
     };
     if (foglioAperto) chiudiFoglio().then(go); else go();
   },
   selTutti: function () {
-    var l = V.sel.dove === 'cartella' ? S.cartelle[V.cartella].pids.map(function (p) { return 'p:' + p; }) : S.ordine.map(function (o) { return o.t + ':' + o.id; });
-    var tutti = l.every(function (k) { return V.sel.ids[k]; });
+    var l = chiaviSelezionabili(), tutti = tuttiScelti();
     V.sel.ids = {}; if (!tutti) l.forEach(function (k) { V.sel.ids[k] = 1; });
     aggiornaSel();
   },
   selFine: function () { fineSel(); },
+  selEpFine: function () { fineSelEp(); },
+  selEpTutte: function () {
+    var l = righeVisibili(), tutte = l.every(function (id) { return V.selEp.ids[id]; });
+    V.selEp.ids = {}; if (!tutte) l.forEach(function (id) { V.selEp.ids[id] = 1; });
+    render();
+  },
+  selEpAscoltate: function () {
+    var l = puntateSel(); l.forEach(function (e) { if (e.id !== S.corrente) segnaAscoltata(e, true); });
+    toast(l.length + (l.length === 1 ? ' puntata segnata come ascoltata' : ' puntate segnate come ascoltate')); fineSelEp();
+  },
+  selEpDaAscoltare: function () { var l = puntateSel(); l.forEach(function (e) { segnaAscoltata(e, false); }); toast(l.length + ' da ascoltare'); fineSelEp(); },
+  selEpCoda: function () { var l = puntateSel(); l.forEach(function (e) { inCoda(e.id, 'fondo'); }); toast(l.length + ' in coda'); fineSelEp(); },
+  selEpScarica: function () { var l = puntateSel().filter(function (e) { return !e.file; }); l.forEach(scarica); toast(l.length + ' download avviati'); fineSelEp(); },
+  selEpElimina: function () {
+    var l = puntateSel().filter(function (e) { return e.file || S.dl[e.id]; });
+    if (!l.length) { toast('Nessun file scaricato'); return; }
+    conferma('Eliminare ' + l.length + (l.length === 1 ? ' file scaricato?' : ' file scaricati?'), 'Elimina', true).then(function (si) { if (si) { l.forEach(eliminaFile); fineSelEp(); } });
+  },
+  selMulti: function () { AZ.selInizia({ dataset: {} }); },
+  selDim: function () {
+    var k = Object.keys(V.sel.ids)[0]; if (!k) return;
+    var t = k.slice(0, 1), id = k.slice(2), o = voce(t, id); window._dimId = id;
+    if (t === 'p') apriFoglio('<h2>' + esc(S.podcast[id].titolo) + '</h2><div class="dims" style="grid-template-columns:repeat(3,1fr)">' + dimsPodcast(o ? o.dim : '1') + '</div>');
+    else apriFoglio('<h2>' + esc(S.cartelle[id].nome) + '</h2><div class="dims">' + dimsCartella(o.dim, 'dimCart') + '</div>');
+  },
+  selRinomina: function () { var k = Object.keys(V.sel.ids)[0]; if (k) AZ.rinominaCartId({ dataset: { id: k.slice(2) } }); },
+  selApri: function () { var k = Object.keys(V.sel.ids)[0]; if (!k) return; fineSel(); AZ.apriCart({ dataset: { id: k.slice(2) } }); },
   selOpzioni: function () {
     var k = Object.keys(V.sel.ids)[0]; if (!k) return;
     if (V.sel.dove === 'cartella') AZ.voceCart(k); else AZ.menuVoce(k);
@@ -1157,18 +1258,24 @@ var AZ = {
 /* ---------- clic, pressione lunga e trascinamento ---------- */
 var sopprimi = false, sopprimiFino = 0;
 document.addEventListener('click', function (ev) {
-  if (sopprimi || Date.now() < sopprimiFino) { sopprimi = false; ev.preventDefault(); ev.stopPropagation(); return; }
+  // solo a tempo: il tocco "fantasma" di Android arriva subito dopo il rilascio; i tocchi voluti dopo passano
+  if (Date.now() < sopprimiFino) { ev.preventDefault(); ev.stopPropagation(); return; }
   var tl = ev.target.closest('a.tempo');
   if (tl) { ev.preventDefault(); AZ.tempo(tl); return; }
   var est = ev.target.closest('a[href^="http"]');
   if (est && NATIVO) { ev.preventDefault(); location.href = est.href; return; } // Capacitor la apre nel browser del telefono
   var el = ev.target.closest('[data-a]');
   if (!el) return;
+  if (V.selEp) {
+    var rg = ev.target.closest('#vista .riga[data-ek]');
+    if (rg) { ev.preventDefault(); selezionaPuntata(rg.dataset.ek, false); return; }
+  }
   if (V.sel) {
     var c = contSel(), t = c && ev.target.closest('[data-k]');
     if (t && c.contains(t)) {
       ev.preventDefault();
       var k = t.dataset.k;
+      if (!V.sel.multi) { if (!V.sel.ids[k]) fineSel(); return; } // un solo elemento: toccare altrove esce
       if (V.sel.ids[k]) delete V.sel.ids[k]; else V.sel.ids[k] = 1;
       aggiornaSel();
       return;
@@ -1209,6 +1316,25 @@ document.addEventListener('pointerdown', function (ev) {
     if (ctx.maniglia) ev.preventDefault();
     return;
   }
+  // pressione lunga su una puntata: selezione (se già attiva, seleziona l'intervallo fino a lì)
+  var rgl = ev.target.closest('#vista .riga[data-ek]');
+  if (rgl) {
+    var rx = ev.clientX, ry = ev.clientY, rid = rgl.dataset.ek;
+    clearTimeout(tLungo);
+    var rAnn = function (e2) {
+      if (e2.type === 'pointermove' && Math.hypot(e2.clientX - rx, e2.clientY - ry) < 10) return;
+      clearTimeout(tLungo); tLungo = null; rTogli();
+    };
+    var rTogli = function () { document.removeEventListener('pointermove', rAnn); document.removeEventListener('pointerup', rAnn); document.removeEventListener('pointercancel', rAnn); };
+    tLungo = setTimeout(function () {
+      tLungo = null; rTogli();
+      sopprimiFino = Date.now() + 700;
+      if (navigator.vibrate) navigator.vibrate(12);
+      selezionaPuntata(rid, !!V.selEp);
+    }, 450);
+    document.addEventListener('pointermove', rAnn); document.addEventListener('pointerup', rAnn); document.addEventListener('pointercancel', rAnn);
+    return;
+  }
   // pressione lunga su libreria o cartella: seleziona l'elemento e lo solleva; se il dito si muove prima, è uno scorrimento
   var lp = ev.target.closest('[data-k]'), contLp = lp && lp.closest('#griglia, #cartella .pann');
   if (lp && contLp) {
@@ -1221,7 +1347,7 @@ document.addEventListener('pointerdown', function (ev) {
     var togli = function () { document.removeEventListener('pointermove', annulla); document.removeEventListener('pointerup', annulla); document.removeEventListener('pointercancel', annulla); };
     tLungo = setTimeout(function () {
       tLungo = null; togli();
-      sopprimi = true; sopprimiFino = Date.now() + 60000; // fino al rilascio
+      sopprimiFino = Date.now() + 60000; // fino al rilascio
       if (navigator.vibrate) navigator.vibrate(15);
       var cont = contLp, el = lp;
       if (!document.body.contains(el)) return;
@@ -1269,8 +1395,11 @@ function cercaBersaglio(x, y) {
   if (b === tocco.ultimo) return;                  // già scambiato con questa: si aspetta che il dito esca
   var r = b.getBoundingClientRect(), my = r.height * .2, mx = r.width > r.height * 2 ? -1e4 : r.width * .2; // righe: conta solo l'altezza
   if (x < r.left + mx || x > r.right - mx || y < r.top + my || y > r.bottom - my) return; // solo al centro
-  if (Date.now() - (tocco.quando || 0) < 90) return;
-  tocco.ultimo = b; tocco.quando = Date.now();
+  // dopo uno scambio serve un piccolo movimento: con icone di misure diverse la griglia si risistema e
+  // l'icona grande finirebbe sotto il dito, scambiando avanti e indietro
+  if (Date.now() - (tocco.quando || 0) < 220) return;
+  if (tocco.puntoScambio && Math.hypot(x - tocco.puntoScambio.x, y - tocco.puntoScambio.y) < 18) return;
+  tocco.ultimo = b; tocco.quando = Date.now(); tocco.puntoScambio = { x: x, y: y };
   tocco.ctx.sposta(tocco.k, b.dataset.k);
   conFlip(tocco.el.parentNode, function () {
     var avanti = tocco.el.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
@@ -1280,9 +1409,11 @@ function cercaBersaglio(x, y) {
 function scorriAiBordi() {
   giroScorri = 0;
   if (!tocco || !tocco.via || !ultimoPunto) return;
-  var sc = scorritore(), r = sc.getBoundingClientRect(), zona = 80, v = 0, y = ultimoPunto.y;
+  var sc = scorritore(), r = sc.getBoundingClientRect(), zona = 56, v = 0, y = ultimoPunto.y;
   if (y < r.top + zona) v = -(r.top + zona - y) / zona;
   else if (y > r.bottom - zona) v = (y - (r.bottom - zona)) / zona;
+  // si scorre solo se il dito resta vicino al bordo per un attimo
+  if (v) { tocco.bordoDa = tocco.bordoDa || Date.now(); if (Date.now() - tocco.bordoDa < 280) v = 0; } else tocco.bordoDa = 0;
   if (v) {
     var prima = sc.scrollTop;
     sc.scrollTop += Math.max(-1, Math.min(1, v)) * 16;
@@ -1310,7 +1441,7 @@ function muoviA(x, y) {
     tocco.el.classList.add('trascinato');
     // più elementi selezionati: si spostano tutti insieme (come nei launcher)
     tocco.gruppo = [];
-    if (V.sel && V.sel.ids[tocco.k] && Object.keys(V.sel.ids).length > 1) {
+    if (V.sel && V.sel.multi && V.sel.ids[tocco.k] && Object.keys(V.sel.ids).length > 1) {
       tocco.gruppo = figliTrascinabili(tocco.el.parentNode).filter(function (e) { return e !== tocco.el && V.sel.ids[e.dataset.k]; });
       if (tocco.gruppo.length) {
         conFlip(tocco.el.parentNode, function () { tocco.gruppo.forEach(function (e) { e.style.display = 'none'; }); });
@@ -1333,14 +1464,14 @@ function fineTocco() {
   var su = $('.sollevato'); if (su) su.classList.toggle('sollevato', false);
   if (!t.via) {
     if (t.armato) {
-      sopprimiFino = Date.now() + 450; setTimeout(function () { sopprimi = false; }, 350);
-      if (!V.sel || V.sel.dove !== t.dove) entraSel(t.dove);
-      V.sel.ids[t.k] = 1;
+      sopprimiFino = Date.now() + 250;
+      if (!V.sel || V.sel.dove !== t.dove) entraSel(t.dove, false);
+      if (V.sel.multi) V.sel.ids[t.k] = 1; else { V.sel.ids = {}; V.sel.ids[t.k] = 1; }
       aggiornaSel();
     }
     return;
   }
-  sopprimi = true; sopprimiFino = Date.now() + 450; setTimeout(function () { sopprimi = false; }, 350);
+  sopprimiFino = Date.now() + 250;
   if (navigator.vibrate) navigator.vibrate(8);
   var genitore = t.el.parentNode;
   if (t.gruppo && t.gruppo.length) {
