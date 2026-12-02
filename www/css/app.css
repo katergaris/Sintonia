@@ -377,3 +377,7 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
   animation: spunta .18s cubic-bezier(.3,1.6,.5,1);
 }
 @keyframes spunta { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* un solo elemento (pressione lunga): solo il bordino; la spunta solo nella selezione multipla (Salvo, 2026-12-02) */
+.scelto::after { display: none; }
+.selezione .scelto::after { display: block; }
