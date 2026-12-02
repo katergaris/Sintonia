@@ -547,7 +547,7 @@ function pagDownload() {
     var p = S.podcast[pid];
     h += '<div class="gruppo"><div class="gtesta"><div class="c">' + cop(p) + '</div><b>' + esc(p.titolo) + '</b><button class="regola" data-a="impPod" data-id="' + pid + '">' + regolaTesto(pid) + ' ' + I('giu', 14, 2.2) + '</button></div>' +
       l.sort(function (a, b) { return b.data - a.data; }).map(function (e) {
-        return '<div class="riga' + (e.ascoltata ? ' ascoltata' : '') + '" data-a="ep" data-id="' + e.id + '"><span class="ib ok" style="width:28px">' + I('scaricata', 20) + '</span><div class="t"><b>' + esc(e.titolo) + '</b><span>' + infoEp(e) + ' · ' + byte(e.fileBytes) + '</span></div>' + btnPlay(e) + '</div>';
+        return '<div class="riga' + (e.ascoltata ? ' ascoltata' : '') + '" data-a="ep" data-id="' + e.id + '"><span class="ib ok" style="width:28px">' + I('scaricata', 20) + '</span><div class="t"><b>' + esc(e.titolo) + '</b><span>' + infoEp(e) + ' · ' + byte(e.fileBytes) + '</span></div><button class="ib" data-a="dl" data-id="' + e.id + '">' + I('cestino', 20) + '</button>' + btnPlay(e) + '</div>';
       }).join('') + '</div>';
   });
   return h + regoleSenzaFile(perPod);
@@ -1332,7 +1332,7 @@ var AZ = {
     var e = puntata(el.dataset.id); if (!e) return;
     if (S.dl[e.id]) { Scarichi.annulla(e.id); return; }
     if (e.file) {
-      var f = function () { conferma('Eliminare il file scaricato?', 'Elimina', true).then(function (si) { if (si) { eliminaFile(e); render(); } }); };
+      var f = function () { conferma('Eliminare il file scaricato?', 'Elimina', true).then(function (si) { if (si) { eliminaFile(e); render(); aggiornaSpazio(); toast('File eliminato'); } }); };
       if (foglioAperto) chiudiFoglio().then(function () { setTimeout(f, 30); }); else f();
       return;
     }
