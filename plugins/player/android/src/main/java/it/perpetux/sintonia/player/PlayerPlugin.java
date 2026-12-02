@@ -374,6 +374,25 @@ public class PlayerPlugin extends Plugin {
         });
     }
 
+    /** Voce più forte: alza il volume percepito (LoudnessEnhancer di Android). */
+    @PluginMethod
+    public void voce(PluginCall call) {
+        boolean on = call.getBoolean("on", false);
+        conCtl(c -> { PlaybackService.voceForte(on); call.resolve(); });
+    }
+
+    /** Capitoli scritti nel file audio (ID3 CHAP), disponibili dopo il caricamento. */
+    @PluginMethod
+    public void leggiCapitoli(PluginCall call) {
+        String id = call.getString("id", "");
+        conCtl(c -> {
+            JSObject o = new JSObject();
+            MediaItem m = c.getCurrentMediaItem();
+            o.put("capitoli", m != null && m.mediaId.equals(id) ? PlaybackService.capitoli() : new JSArray());
+            call.resolve(o);
+        });
+    }
+
     @PluginMethod
     public void ferma(PluginCall call) {
         conCtl(c -> { c.stop(); c.clearMediaItems(); call.resolve(); });

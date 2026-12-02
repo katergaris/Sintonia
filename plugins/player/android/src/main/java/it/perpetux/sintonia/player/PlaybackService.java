@@ -2,6 +2,7 @@ package it.perpetux.sintonia.player;
 
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.media.audiofx.LoudnessEnhancer;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,15 +18,21 @@ import androidx.media3.common.Metadata;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.extractor.metadata.icy.IcyInfo;
+import androidx.media3.extractor.metadata.id3.ChapterFrame;
+import androidx.media3.extractor.metadata.id3.Id3Frame;
 import androidx.media3.extractor.metadata.id3.TextInformationFrame;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +47,57 @@ public class PlaybackService extends MediaSessionService {
 
     static ExoPlayer player;
     static MediaSession session;
+
+    // ---------- voce più forte ----------
+    private static final int GUADAGNO_MB = 900; // 9 dB
+    private static LoudnessEnhancer effetto;
+    private static boolean voce;
+
+    static void voceForte(boolean on) { voce = on; applicaVoce(); }
+
+    private static void applicaVoce() {
+        try {
+            if (effetto != null) { effetto.release(); effetto = null; }
+            int s = player != null ? player.getAudioSessionId() : 0;
+            if (!voce || s == 0) return;
+            effetto = new LoudnessEnhancer(s);
+            effetto.setTargetGain(GUADAGNO_MB);
+            effetto.setEnabled(true);
+        } catch (RuntimeException e) {
+            effetto = null; // telefono senza questo effetto
+        }
+    }
+
+    private final Player.Listener ascoltaVoce = new Player.Listener() {
+        @Override public void onAudioSessionIdChanged(int id) { applicaVoce(); }
+    };
+
+    /** Capitoli ID3 (CHAP) del file in riproduzione. */
+    static JSArray capitoli() {
+        JSArray l = new JSArray();
+        if (player == null) return l;
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            for (int i = 0; i < g.length; i++) {
+                Metadata md = g.getTrackFormat(i).metadata;
+                if (md == null) continue;
+                for (int k = 0; k < md.length(); k++) {
+                    if (!(md.get(k) instanceof ChapterFrame)) continue;
+                    ChapterFrame f = (ChapterFrame) md.get(k);
+                    String nome = "";
+                    for (int j = 0; j < f.getSubFrameCount(); j++) {
+                        Id3Frame sf = f.getSubFrame(j);
+                        if (sf instanceof TextInformationFrame && "TIT2".equals(sf.id) && !((TextInformationFrame) sf).values.isEmpty())
+                            nome = ((TextInformationFrame) sf).values.get(0);
+                    }
+                    JSObject o = new JSObject();
+                    o.put("inizio", f.startTimeMs / 1000.0);
+                    o.put("nome", nome);
+                    l.put(o);
+                }
+            }
+        }
+        return l;
+    }
 
     // ---------- radio ----------
     static List<MediaItem> radio = new ArrayList<>(); // preferite, per avanti e indietro
@@ -167,6 +225,7 @@ public class PlaybackService extends MediaSessionService {
                 .build();
 
         player.addListener(ascoltaRadio);
+        player.addListener(ascoltaVoce);
         final ExoPlayer p = player;
         Player conSalti = new ForwardingPlayer(p) {
             @Override public void seekToPrevious() { if (eRadio(p.getCurrentMediaItem())) cambia(p, -1); else p.seekBack(); }
@@ -212,6 +271,7 @@ public class PlaybackService extends MediaSessionService {
     @Override
     public void onDestroy() {
         main.removeCallbacksAndMessages(null);
+        if (effetto != null) { effetto.release(); effetto = null; }
         if (session != null) {
             session.getPlayer().release();
             session.release();

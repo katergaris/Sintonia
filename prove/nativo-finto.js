@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   pg.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errori.push(m.text()); if (m.text().startsWith('NATIVO')) chiamate.push(m.text()); });
   await pg.addInitScript(() => {
     // il minimo che native-bridge.js mette a disposizione su Android
-    const metodi = ['carica', 'play', 'pausa', 'vai', 'salta', 'velocita', 'salti', 'silenzi', 'ferma', 'leggiStato', 'timer', 'scarica', 'annullaDownload', 'elimina', 'spazio', 'salvaFile', 'rete', 'esci', 'copertina', 'leggiAvviso', 'permessoNotifiche', 'impostaAvvisi', 'controllaOra', 'addListener', 'removeAllListeners'];
+    const metodi = ['carica', 'play', 'pausa', 'vai', 'salta', 'velocita', 'salti', 'silenzi', 'voce', 'leggiCapitoli', 'ferma', 'leggiStato', 'timer', 'scarica', 'annullaDownload', 'elimina', 'spazio', 'salvaFile', 'rete', 'esci', 'copertina', 'leggiAvviso', 'permessoNotifiche', 'impostaAvvisi', 'controllaOra', 'addListener', 'removeAllListeners'];
     window.androidBridge = { postMessage: () => {} };
     window.Capacitor = {
       Plugins: {},

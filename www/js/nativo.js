@@ -29,6 +29,8 @@ var Lettore = (function () {
       salta: function (sec) { return Plug.salta({ sec: sec }); },
       velocita: function (v) { return Plug.velocita({ vel: v }); },
       silenzi: function (on) { return Plug.silenzi({ on: on }); },
+      voce: function (on) { return Plug.voce({ on: on }); },
+      capitoli: function (id) { return Plug.leggiCapitoli({ id: id }); },
       salti: function (i, a) { return Plug.salti({ indietro: i, avanti: a }); },
       timer: function (min, fine) { return Plug.timer({ minuti: min || 0, fine: !!fine }); },
       ferma: function () { return Plug.ferma(); },
@@ -61,6 +63,8 @@ var Lettore = (function () {
     salta: function (sec) { a.currentTime = Math.max(0, a.currentTime + sec); return Promise.resolve(); },
     velocita: function (v) { a.playbackRate = v; return Promise.resolve(); },
     silenzi: function () { return Promise.resolve(); },
+    voce: function (on) { window._voce = on; return Promise.resolve(); },
+    capitoli: function () { return Promise.resolve({ capitoli: window._capFile || [] }); },
     salti: function () { return Promise.resolve(); },
     timer: function (min, fine) {
       clearTimeout(tTimer); fineEp = !!fine;

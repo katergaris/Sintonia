@@ -97,7 +97,7 @@ function suonaRadio(r) {
   segnaRecente(r.id);
   var o = perLettore(r);
   o.radio = true; o.pos = 0; o.vel = 1; o.play = true; o.elenco = elencoVicine(r);
-  Lettore.carica(o).then(function () { return Lettore.silenzi(false); }).catch(function (err) { radioErrore(); console.error(err); });
+  Lettore.carica(o).then(function () { voceForte(); return Lettore.silenzi(false); }).catch(function (err) { radioErrore(); console.error(err); });
   render();
 }
 function radioErrore() {

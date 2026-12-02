@@ -572,6 +572,7 @@ function pagAltro() {
   var ult = S.imp.ultimoAgg ? dataBreve(S.imp.ultimoAgg) + ' ' + new Date(S.imp.ultimoAgg).toTimeString().slice(0, 5) : '';
   return testa('Altro') +
     '<h3 class="sez">Libreria</h3><div class="lista">' +
+    '<button class="voce" data-a="segnalibri">' + I('segnalibro', 22) + '<span class="t">Segnalibri</span><span class="v">' + S.segnalibri.filter(function (s) { return puntata(s.eid); }).length + '</span></button>' +
     '<button class="voce" data-a="importaOPML">' + I('importa', 22) + '<span class="t">Importa OPML</span></button>' +
     '<button class="voce" data-a="esportaOPML">' + I('esporta', 22) + '<span class="t">Esporta OPML</span></button>' +
     '<button class="voce" data-a="esportaCopia">' + I('archivia', 22) + '<span class="t">Esporta copia completa</span></button>' +
@@ -586,6 +587,7 @@ function pagAltro() {
     '<div class="voce">' + Isalto(-1, S.imp.indietro, 22) + '<span class="t">Indietro</span>' + seg('saltoInd', [[10, '10'], [15, '15'], [30, '30']], S.imp.indietro) + '</div>' +
     '<div class="voce">' + Isalto(1, S.imp.avanti, 22) + '<span class="t">Avanti</span>' + seg('saltoAv', [[15, '15'], [30, '30'], [45, '45'], [60, '60']], S.imp.avanti) + '</div>' +
     '<button class="voce" data-a="silenzi">' + I('silenzio', 22) + '<span class="t">Togli i silenzi</span><span class="int' + (S.imp.silenzi ? ' on' : '') + '"></span></button>' +
+    voceRiga() +
     '<div class="voce">' + I('coda', 22) + '<span class="t">A fine coda</span>' + seg('fineCoda', [['ferma', 'Fermati'], ['podcast', 'Continua']], S.imp.fineCoda) + '</div></div>' +
     '<h3 class="sez">Aggiornamenti</h3><div class="lista"><button class="voce" data-a="aggiornaTutti">' + I('aggiorna', 22) + '<span class="t">Aggiorna i podcast</span><span class="v">' + (V.aggiornando ? '<div class="carica"></div>' : ult) + '</span></button></div>' +
     '<h3 class="sez">Sintonia</h3><div class="lista"><div class="voce">' + I('mic', 22) + '<span class="t">Versione</span><span class="v">' + VERSIONE + '</span></div>' +
@@ -601,6 +603,7 @@ function render() {
   if (gestoInCorso()) { tRender = setTimeout(render, 150); return; }
   var top = V.pila[V.pila.length - 1], chiave, html;
   if (top && top.tipo === 'podcast') { chiave = 'pod:' + top.id; html = pagPodcast(top.id); }
+  else if (top && top.tipo === 'segnalibri') { chiave = 'segnalibri'; html = pagSegnalibri(); }
   else if (top && top.tipo === 'cerca') { chiave = 'cerca'; html = pagCerca(); }
   else { chiave = V.scheda === 'libreria' && inRadio() ? 'radio:' + VR.f : V.scheda; html = { libreria: pagLibreria, novita: pagNovita, coda: pagCoda, download: pagDownload, altro: pagAltro }[V.scheda](); }
   var sc = vista.scrollTop;
@@ -654,17 +657,21 @@ function renderLettore() {
   if (!e) { el.innerHTML = ''; return; }
   var p = S.podcast[e.pid] || {}, perc = e.dur ? e.pos / e.dur * 100 : 0;
   var tm = V.timerEp ? 'Fine' : V.timerFine ? Math.max(1, Math.ceil((V.timerFine - Date.now()) / 60000)) + '′' : '';
-  el.innerHTML = '<button class="lt-giu" data-a="chiudiLettore">' + I('giu', 30, 2.2) + '</button>' +
-    '<div class="lt-cop">' + cop(p, e.img) + '</div>' +
+  var vc = $('#lt-corpo'), scC = vc && vc.dataset.v === V.lt ? vc.scrollTop : 0, schede = schedeLettore(e), capAtt = e.cap && e.cap[V.capOra = capOra(e)];
+  el.innerHTML = '<button class="lt-giu" data-a="chiudiLettore">' + I('giu', 30, 2.2) + '</button>' + schede +
+    (V.lt === 'ascolto' ? '<div class="lt-cop">' + cop(p, e.img) + '</div>' +
     '<div class="lt-tit">' + esc(e.titolo) + '</div><div class="lt-pod" data-a="vaiPodcast" data-id="' + e.pid + '">' + esc(p.titolo) + '</div>' +
+    (capAtt ? '<button class="lt-cap" data-a="ltScheda" data-v="capitoli">' + I('capitoli', 16, 2) + '<span>' + esc(capAtt.n) + '</span></button>' : '')
+    : '<div class="lt-corpo" id="lt-corpo" data-v="' + V.lt + '">' + corpoLettore(e) + '</div>') +
     '<div class="lt-barra" id="lt-barra"><div class="bg"></div><div class="fg" id="lt-fg" style="width:' + perc + '%"></div><div class="pal" id="lt-pal" style="left:' + perc + '%"></div></div>' +
     '<div class="lt-tempi"><span id="lt-pos">' + durata(e.pos) + '</span><span id="lt-rest">−' + durata(Math.max(0, (e.dur || 0) - e.pos)) + '</span></div>' +
     '<div class="lt-ctrl"><button class="s" data-a="indietroS">' + Isalto(-1, S.imp.indietro, 42) + '</button><button class="g" data-a="pp" id="lt-pp">' + I(playing ? 'pausa' : 'play', 36) + '</button><button class="s" data-a="avantiS">' + Isalto(1, S.imp.avanti, 42) + '</button></div>' +
-    '<div class="lt-extra"><button class="' + (velAttuale(e) !== 1 ? 'on' : '') + '" data-a="fVel"><b>' + fmtVel(velAttuale(e)) + '</b>Velocità</button>' +
+    (V.lt !== 'ascolto' ? '' : '<div class="lt-extra"><button class="' + (velAttuale(e) !== 1 ? 'on' : '') + '" data-a="fVel"><b>' + fmtVel(velAttuale(e)) + '</b>Velocità</button>' +
     '<button class="' + (tm ? 'on' : '') + '" data-a="fTimer"><b id="lt-timer">' + (tm || I('luna', 22)) + '</b>Timer</button>' +
     '<button class="' + (S.imp.silenzi ? 'on' : '') + '" data-a="silenzi"><b>' + I('silenzio', 22) + '</b>Silenzi</button>' +
     '<button data-a="segnalibro"><b>' + I('segnalibro', 22) + '</b>Segna</button>' +
-    '<button data-a="vaiCoda"><b>' + I('coda', 22) + '</b>Coda</button></div>';
+    '<button data-a="vaiCoda"><b>' + I('coda', 22) + '</b>Coda</button></div>');
+  if (scC && $('#lt-corpo')) $('#lt-corpo').scrollTop = scC;
   var barra = $('#lt-barra');
   barra.addEventListener('pointerdown', function (ev) {
     barra.setPointerCapture(ev.pointerId);
@@ -687,6 +694,7 @@ function aggiornaTempo() {
   if (!trascinaBarra && $('#lt-fg')) {
     $('#lt-fg').style.width = $('#lt-pal').style.left = perc + '%';
     $('#lt-pos').textContent = durata(e.pos);
+    if (e.cap && capOra(e) !== V.capOra && lettoreAperto()) { renderLettore(); return; }
     $('#lt-rest').textContent = '−' + durata(Math.max(0, (e.dur || 0) - e.pos));
   }
   if (V.timerFine && $('#lt-timer')) $('#lt-timer').textContent = Math.max(1, Math.ceil((V.timerFine - Date.now()) / 60000)) + '′';
@@ -699,7 +707,7 @@ function prepara(e, play, pos) {
   if (!start && imp.inizio) start = imp.inizio;
   inCarica = play;
   return Lettore.carica({ id: e.id, url: e.file || e.url, titolo: e.titolo, autore: p.titolo || '', img: e.img || p.img || '', pos: start, vel: velAttuale(e), play: play })
-    .then(function () { return Lettore.silenzi(!!S.imp.silenzi); })
+    .then(function () { voceForte(); return Lettore.silenzi(!!S.imp.silenzi); })
     .catch(function (err) { toast('Riproduzione non riuscita'); console.error(err); });
 }
 function ascolta(eid, pos) {
@@ -736,7 +744,8 @@ Lettore.on('stato', function (d) {
   var cambiato = d.playing !== playing || !!d.caricamento !== inCarica;
   playing = !!d.playing; inCarica = !!d.caricamento;
   if (d.pos != null && (d.playing || d.pos > 0)) e.pos = d.pos;
-  if (d.dur) e.dur = d.dur;
+  if (d.dur) { e.dur = d.dur; assicuraCapitoli(e); }
+  if (d.playing && saltaCapitoli(e)) return;
   var imp = impPod(e.pid);
   if (imp.fine && e.dur && d.playing && e.pos >= e.dur - imp.fine) { finita(); return; }
   if (Date.now() - ultimoSalvataggio > 15000 || cambiato && !playing) { ultimoSalvataggio = Date.now(); salvaPuntata(e); }
@@ -918,12 +927,13 @@ function foglioImpPod(pid) {
     '<h3 class="sez">Salta l\'inizio</h3>' + sc('inizio', [[0, 'No'], [10, '10 s'], [20, '20 s'], [30, '30 s'], [60, '1 min'], [90, '1,5 min']]) +
     '<h3 class="sez">Salta la fine</h3>' + sc('fine', [[0, 'No'], [10, '10 s'], [20, '20 s'], [30, '30 s'], [60, '1 min']]));
 }
+function voceRiga() { return '<button class="voce" data-a="voce">' + I('volume', 22) + '<span class="t">Voce più forte</span><span class="int' + (S.imp.voce ? ' on' : '') + '"></span></button>'; }
 function foglioVel() {
   var e = puntata(S.corrente); if (!e) return;
   var v = velAttuale(e), pp = impPod(e.pid).vel > 0;
   apriFoglio('<h2>Velocità</h2><div class="griglia-scelte">' + [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2, 2.5, 3].map(function (x) {
     return '<button class="' + (Math.abs(x - v) < .01 ? 'on' : '') + '" data-a="velV" data-v="' + x + '">' + fmtVel(x) + '</button>';
-  }).join('') + '</div><div class="lista"><button class="voce" data-a="velSoloPod">' + I('mic', 22) + '<span class="t">Solo per questo podcast</span><span class="int' + (pp ? ' on' : '') + '"></span></button></div>');
+  }).join('') + '</div><div class="lista"><button class="voce" data-a="velSoloPod">' + I('mic', 22) + '<span class="t">Solo per questo podcast</span><span class="int' + (pp ? ' on' : '') + '"></span></button>' + voceRiga() + '</div>');
 }
 function foglioTimer() {
   var att = V.timerEp ? 'ep' : V.timerFine ? 'min' : '';
@@ -1377,14 +1387,14 @@ var AZ = {
   colonne: function (el) { S.imp.colonne = +el.dataset.v; salvaStato(); render(); },
   saltoInd: function (el) { S.imp.indietro = +el.dataset.v; salvaStato(); Lettore.salti(S.imp.indietro, S.imp.avanti); render(); },
   saltoAv: function (el) { S.imp.avanti = +el.dataset.v; salvaStato(); Lettore.salti(S.imp.indietro, S.imp.avanti); render(); },
-  silenzi: function () { S.imp.silenzi = !S.imp.silenzi; salvaStato(); Lettore.silenzi(S.imp.silenzi); render(); if ($('#lettore').classList.contains('aperto')) renderLettore(); },
+  silenzi: function () { S.imp.silenzi = !S.imp.silenzi; salvaStato(); Lettore.silenzi(S.imp.silenzi && !S.radioOra); render(); if ($('#lettore').classList.contains('aperto')) renderLettore(); },
   pp: function () {
     if (S.radioOra) { ppRadio(); return; }
     var e = S.corrente && puntata(S.corrente); if (!e) return;
     if (playing) Lettore.pausa();
     else Lettore.stato().then(function (st) { if (st && st.id === e.id) Lettore.play(); else prepara(e, true); });
   },
-  apriLettore: function () { renderLettore(); $('#lettore').classList.add('aperto'); apriStrato('lettore'); },
+  apriLettore: function () { V.lt = 'ascolto'; renderLettore(); $('#lettore').classList.add('aperto'); apriStrato('lettore'); },
   chiudiLettore: function () { chiudiStrato('lettore'); },
   indietroS: function () { Lettore.salta(-S.imp.indietro); },
   avantiS: function () { Lettore.salta(S.imp.avanti); },
@@ -1410,11 +1420,12 @@ var AZ = {
   segnalibro: function () {
     var e = puntata(S.corrente); if (!e) return;
     S.segnalibri.push({ eid: e.id, pos: Math.round(e.pos), quando: Date.now() });
-    salvaStato(); toast('Segnalibro a ' + durata(e.pos));
+    salvaStato(); if (V.lt === 'segnalibri') renderLettore();
+    toastAzione('Segnalibro a ' + durata(e.pos), 'Nome', function () { AZ.segnNome({ dataset: { i: S.segnalibri.length - 1 } }); });
   },
   vaiCoda: function () { chiudiStrato('lettore').then(function () { vaiScheda('coda'); }); }
 };
-Object.assign(AZ, AZR);
+Object.assign(AZ, AZR, AZC);
 
 /* ---------- clic, pressione lunga e trascinamento ---------- */
 var sopprimi = false, sopprimiFino = 0, clickGestito = 0;

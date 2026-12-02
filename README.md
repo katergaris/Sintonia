@@ -11,7 +11,8 @@ Tutto resta sul telefono.
 - Novità, coda riordinabile con "mischia", download con schermata unica e regole per podcast
   (scarica le nuove, tieni le ultime N, elimina dopo l'ascolto)
 - Lettore in background con notifica, schermata di blocco e cuffie; velocità 0,8–3×, salti configurabili,
-  togli i silenzi, timer di spegnimento, segnalibri, salto di inizio e fine per podcast
+  togli i silenzi, voce più forte, timer di spegnimento, capitoli (dal feed o dal file) con scelta di quelli da saltare,
+  note, segnalibri con nome, salto di inizio e fine per podcast
 - **Radio**: catalogo libero [radio-browser.info](https://www.radio-browser.info) (nome, Italia, generi, paesi),
   preferite nella griglia con cartelle e dimensioni, brano in onda ed elenco dei brani, recenti, timer, riconnessione
   automatica, aggiunta da indirizzo (anche M3U e PLS)
