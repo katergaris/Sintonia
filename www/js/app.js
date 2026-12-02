@@ -1466,6 +1466,8 @@ document.addEventListener('click', function (ev) {
   var est = ev.target.closest('a[href^="http"]');
   if (est && NATIVO) { ev.preventDefault(); location.href = est.href; return; } // Capacitor la apre nel browser del telefono
   var el = ev.target.closest('[data-a]');
+  // cartella aperta: un tocco nel vuoto la chiude, come nei launcher (durante la selezione no)
+  if (!el && V.cartella && !V.sel && !foglioAperto && ev.target.closest('#cartella') && !ev.target.closest('[data-k], button, .piede')) { AZ.chiudiCart(); return; }
   if (!el) return;
   if ((V.selEp || V.sel) && toccoInSelezione(ev.target)) { ev.preventDefault(); return; }
   if (V.riordina && el.closest('#griglia') && el.dataset.a !== 'fineRiordina') return;

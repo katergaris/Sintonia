@@ -59,6 +59,23 @@ const { chromium } = require('playwright'); const path = require('path');
     const r = await st(); v('cartella: l\'icona segue il dito', r.via && vicino(r, x + 120, y + 48));
     await T('touchEnd'); await pg.waitForTimeout(700);
     v('cartella: tutto rilasciato', await pg.evaluate(() => !document.querySelector('.bloccato, .fantasma')));
+    // tocco nel vuoto: chiude; trascinando o in selezione resta aperta
+    const aperta = () => pg.evaluate(() => !!V.cartella && document.querySelector('#cartella').classList.contains('aperto'));
+    v('cartella: dopo il trascinamento resta aperta', await aperta());
+    const cid = await pg.evaluate(() => V.cartella);
+    const pn = await (await pg.$('#cartella .pann')).boundingBox(), sotto = { x: 195, y: pn.y + pn.height + 30 };
+    await pg.evaluate(() => { entraSel('cartella', true); aggiornaSel(); }); await pg.touchscreen.tap(sotto.x, sotto.y); await pg.waitForTimeout(400);
+    v('cartella: in selezione il tocco nel vuoto non chiude', await aperta() && await pg.evaluate(() => !!V.sel));
+    await pg.evaluate(() => fineSel()); await pg.waitForTimeout(700);
+    await pg.touchscreen.tap(sotto.x, sotto.y); await pg.waitForTimeout(500);
+    v('cartella: tocco sotto il riquadro, si chiude', !(await aperta()) && await pg.evaluate(() => !STRATI.length));
+    await pg.evaluate(c => AZ.apriCart({ dataset: { id: c } }), cid); await pg.waitForTimeout(400);
+    const ult = await (await pg.$('#cartella .pann .cel:last-child')).boundingBox();
+    await pg.touchscreen.tap(pn.x + pn.width - 50, ult.y + ult.height / 2); await pg.waitForTimeout(500);
+    v('cartella: tocco nello spazio libero del riquadro, si chiude', !(await aperta()));
+    await pg.evaluate(c => AZ.apriCart({ dataset: { id: c } }), cid); await pg.waitForTimeout(400);
+    await pg.tap('#cartella .pann .cel'); await pg.waitForTimeout(600);
+    v('cartella: tocco su un\'icona apre il podcast', await pg.evaluate(() => V.pila.length === 1 && V.pila[0].tipo === 'podcast'));
     await ctx.close();
   }
   console.log('ERRORI:', err.length ? err.join('\n') : 'nessuno');
