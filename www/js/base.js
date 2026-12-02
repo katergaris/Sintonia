@@ -91,6 +91,13 @@ function aggiustaXml(t) {
     .replace(/&([a-zA-Z]+);/g, function (m, n) { return /^(amp|lt|gt|quot|apos)$/.test(n) ? m : ENTITA[n] ? '&#' + ENTITA[n] + ';' : '&amp;' + n + ';'; })
     .replace(/&(?!#?\w+;)/g, '&amp;');
 }
+/* entità HTML rimaste nel testo ("&amp;" scritto due volte, "&nbsp;"): diventano i caratteri veri */
+function senzaEntita(s) {
+  if (!s || !/&#?\w+;/.test(s)) return s || '';
+  var t = document.createElement('textarea'); t.innerHTML = s;
+  return t.value.replace(/ /g, ' ');
+}
+function testoPiano(html) { return senzaEntita(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/ {2,}/g, ' ').trim(); }
 function parseFeed(xml, feedUrl) {
   var doc = new DOMParser().parseFromString(xml.replace(/^\uFEFF/, '').replace(/^\s+</, '<'), 'text/xml');
   if (doc.getElementsByTagName('parsererror').length) doc = new DOMParser().parseFromString(aggiustaXml(xml), 'text/xml');
@@ -104,7 +111,7 @@ function parseFeed(xml, feedUrl) {
   if (!img) { var im = figlio(ch, 'image'); if (im) img = testoDi(im, 'url'); }
   var nuovoUrl = testoDi(ch, 'itunes:new-feed-url');
   var pod = {
-    titolo: testoDi(ch, 'title') || feedUrl,
+    titolo: senzaEntita(testoDi(ch, 'title')) || feedUrl,
     autore: testoDi(ch, 'itunes:author') || testoDi(ch, 'managingEditor') || '',
     descr: testoDi(ch, 'description') || testoDi(ch, 'itunes:summary'),
     img: img || '',
@@ -120,7 +127,7 @@ function parseFeed(xml, feedUrl) {
     var iim = figlio(it, 'itunes:image'), cap = figlio(it, 'podcast:chapters');
     ep.push({
       guid: guid,
-      titolo: testoDi(it, 'title') || T('Puntata'),
+      titolo: senzaEntita(testoDi(it, 'title')) || T('Puntata'),
       data: Date.parse(testoDi(it, 'pubDate')) || 0,
       dur: secondi(testoDi(it, 'itunes:duration')),
       url: url,

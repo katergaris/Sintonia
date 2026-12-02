@@ -100,7 +100,8 @@ public class ControlloWorker extends Worker {
                 } else if (ev == XmlPullParser.TEXT && cor != null && tag != null) {
                     String t = x.getText().trim();
                     if (t.isEmpty()) continue;
-                    if ("title".equals(tag) && cor.titolo == null) cor.titolo = t;
+                    if ("title".equals(tag) && cor.titolo == null)
+                        cor.titolo = t.contains("&") ? androidx.core.text.HtmlCompat.fromHtml(t, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString() : t;
                     else if ("guid".equals(tag)) cor.guid = t;
                     else if ("pubDate".equals(tag)) cor.data = data(t);
                 } else if (ev == XmlPullParser.END_TAG) {

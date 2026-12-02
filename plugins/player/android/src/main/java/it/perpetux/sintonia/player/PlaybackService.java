@@ -28,6 +28,7 @@ import androidx.media3.extractor.metadata.icy.IcyInfo;
 import androidx.media3.extractor.metadata.id3.ChapterFrame;
 import androidx.media3.extractor.metadata.id3.Id3Frame;
 import androidx.media3.extractor.metadata.id3.TextInformationFrame;
+import androidx.media3.session.DefaultMediaNotificationProvider;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
@@ -206,6 +207,9 @@ public class PlaybackService extends MediaSessionService {
     @Override
     public void onCreate() {
         super.onCreate();
+        DefaultMediaNotificationProvider avviso = new DefaultMediaNotificationProvider(this);
+        avviso.setSmallIcon(R.drawable.ic_sintonia_notifica);
+        setMediaNotificationProvider(avviso);
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
                 .setUserAgent("Sintonia/0.1 (Android)")
