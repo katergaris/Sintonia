@@ -406,7 +406,7 @@ function pagPodcast(pid) {
   var h = '<div class="testa"><button class="indietro" data-a="indietro">' + I('indietroFreccia', 24, 2.2) + '</button><span class="spazio"></span>' +
     (p ? '<button class="tb' + (p.imp && p.imp.avvisi ? ' on' : '') + '" data-a="campanello" data-id="' + pid + '">' + I('novita', 22) + '</button><button class="tb' + (V.cercaEp != null ? ' on' : '') + '" data-a="cercaEp">' + I('cerca', 22) + '</button><button class="tb" data-a="aggiornaPod" data-id="' + pid + '">' + I('aggiorna', 22) + '</button><button class="tb" data-a="impPod" data-id="' + pid + '">' + I('impost', 22) + '</button><button class="tb" data-a="menuPod" data-id="' + pid + '">' + I('altro', 22) + '</button>' : '') + '</div>' +
     '<div class="scheda-p"><div class="c">' + cop(info) + '</div><div><h2>' + esc(info.titolo) + '</h2><div class="aut">' + esc(info.autore) + '</div></div></div>' +
-    (info.descr ? '<div class="descr" data-a="espandi">' + esc(info.descr.replace(/<[^>]+>/g, ' ')) + '</div>' : '');
+    (info.descr ? '<div class="descr" data-a="espandi">' + esc(testoPiano(info.descr)) + '</div>' : '');
   if (!p) {
     return h + '<button class="btn" style="width:100%;margin-bottom:8px" data-a="iscriviAnteprima">' + I('piu', 20, 2.2) + ' ' + T('Iscriviti') + '</button>' +
       '<h3 class="sez">' + lista.length + ' ' + T('puntate') + '</h3>' + lista.slice(0, 50).map(function (e) {
