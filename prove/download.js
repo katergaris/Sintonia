@@ -3,8 +3,8 @@
 const { chromium } = require('playwright'); const path = require('path');
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox'] });
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  const pg = await ctx.newPage(); const err = []; pg.on('pageerror', e => err.push(e.message));
+  const ctx = await b.newContext({ locale: 'it-IT', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const pg = await ctx.newPage(); await pg.addInitScript(() => localStorage.setItem('sintonia-avvio', '1')); const err = []; pg.on('pageerror', e => err.push(e.message));
   let ok = true; const v = (n, c) => { console.log((c ? 'OK   ' : 'NO   ') + n); ok = ok && c; };
   await pg.goto('http://127.0.0.1:8765/www/index.html');
   await pg.setInputFiles('#file', path.resolve(__dirname, 'dati/prova.opml'));

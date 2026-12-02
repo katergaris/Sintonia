@@ -16,6 +16,7 @@ Tutto resta sul telefono.
 - **Radio**: catalogo libero [radio-browser.info](https://www.radio-browser.info) (nome, Italia, generi, paesi),
   preferite nella griglia con cartelle e dimensioni, brano in onda ed elenco dei brani, recenti, timer, riconnessione
   automatica, aggiunta da indirizzo (anche M3U e PLS)
+- Tema chiaro, scuro o automatico; italiano, inglese, spagnolo, francese e tedesco (scelti al primo avvio)
 - Copia completa della libreria su file e ripristino
 
 In arrivo: audiolibri (anche da Audiobookshelf), musica.

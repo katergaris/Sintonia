@@ -31,7 +31,7 @@ function rb(percorso) {
   });
 }
 function rbStazione(x) {
-  return { id: 'r' + hash(x.stationuuid), uuid: x.stationuuid, titolo: (x.name || '').trim() || 'Radio', url: x.url_resolved || x.url, img: x.favicon || '', sito: x.homepage || '',
+  return { id: 'r' + hash(x.stationuuid), uuid: x.stationuuid, titolo: (x.name || '').trim() || T('Radio'), url: x.url_resolved || x.url, img: x.favicon || '', sito: x.homepage || '',
     genere: (x.tags || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean).slice(0, 2).join(', '), paese: x.countrycode || '', codec: x.codec || '', bit: x.bitrate || 0, hls: !!x.hls };
 }
 var R_QUANTE = 60;
@@ -41,9 +41,9 @@ function rbCerca(filtri, da) {
     return { piene: l.length >= R_QUANTE, r: l.filter(function (x) { return /^https?:/i.test(x.url_resolved || x.url || ''); }).map(rbStazione) };
   });
 }
-var GENERI = [['Pop', 'pop'], ['Rock', 'rock'], ['Dance', 'dance'], ['Elettronica', 'electronic'], ['House', 'house'], ['Hip hop', 'hip hop'], ['R&B', 'rnb'], ['Jazz', 'jazz'], ['Blues', 'blues'], ['Soul', 'soul'], ['Classica', 'classical'], ['Lounge', 'lounge'], ['Chillout', 'chillout'], ['Ambient', 'ambient'], ['Metal', 'metal'], ['Indie', 'indie'], ['Reggae', 'reggae'], ['Country', 'country'], ['Latina', 'latin'], ['Anni 60', '60s'], ['Anni 70', '70s'], ['Anni 80', '80s'], ['Anni 90', '90s'], ['Oldies', 'oldies'], ['Notizie', 'news'], ['Parlato', 'talk'], ['Sport', 'sports'], ['Cultura', 'culture'], ['Religione', 'christian']];
+var GENERI = [['Pop', 'pop'], ['Rock', 'rock'], ['Dance', 'dance'], [T('Elettronica'), 'electronic'], ['House', 'house'], ['Hip hop', 'hip hop'], ['R&B', 'rnb'], ['Jazz', 'jazz'], ['Blues', 'blues'], ['Soul', 'soul'], [T('Classica'), 'classical'], ['Lounge', 'lounge'], ['Chillout', 'chillout'], ['Ambient', 'ambient'], ['Metal', 'metal'], ['Indie', 'indie'], ['Reggae', 'reggae'], ['Country', 'country'], [T('Latina'), 'latin'], [T('Anni 60'), '60s'], [T('Anni 70'), '70s'], [T('Anni 80'), '80s'], [T('Anni 90'), '90s'], ['Oldies', 'oldies'], [T('Notizie'), 'news'], [T('Parlato'), 'talk'], ['Sport', 'sports'], [T('Cultura'), 'culture'], [T('Religione'), 'christian']];
 function nomePaese(cc) {
-  try { return new Intl.DisplayNames(['it'], { type: 'region' }).of(cc) || cc; } catch (e) { return cc; }
+  try { return new Intl.DisplayNames([LINGUA], { type: 'region' }).of(cc) || cc; } catch (e) { return cc; }
 }
 function bandiera(cc) { return /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(127397 + cc.charCodeAt(0), 127397 + cc.charCodeAt(1)) : ''; }
 
@@ -102,7 +102,7 @@ function suonaRadio(r) {
 }
 function radioErrore() {
   playing = false; inCarica = false; radioKo = true;
-  aggiornaRadio(); toast('Radio non raggiungibile');
+  aggiornaRadio(); toast(T('Radio non raggiungibile'));
 }
 function ppRadio() {
   var r = radioOra(); if (!r) return;
@@ -148,11 +148,11 @@ function aggiornaRadio() {
   document.querySelectorAll('[data-radio]').forEach(function (el) { el.classList.toggle('inonda', el.dataset.radio === S.radioOra && playing); });
   document.querySelectorAll('[data-brano]').forEach(function (el) { el.textContent = el.dataset.brano === S.radioOra ? brano : ''; });
 }
-function sottoRadio() { return inCarica && playing ? 'Connessione…' : radioKo ? 'Non raggiungibile' : brano || 'In diretta'; }
+function sottoRadio() { return inCarica && playing ? T('Connessione…') : radioKo ? T('Non raggiungibile') : brano || T('In diretta'); }
 function tastoPP(misura) { return inCarica && playing ? '<div class="carica" style="border-color:#ffffff55;border-top-color:#fff"></div>' : I(playing ? 'pausa' : 'play', misura); }
 function miniRadio(el) {
   var r = radioOra(), nuovo = !el.firstChild, b = brano && !inCarica && !radioKo;
-  el.innerHTML = '<div class="mini' + (nuovo ? ' entra' : '') + '" data-a="apriLettore"><div class="c">' + copR(r) + '</div><div class="t"><b>' + esc(b ? brano : r.titolo) + '</b><span>' + esc(b ? r.titolo + ' · in diretta' : sottoRadio()) + '</span></div>' +
+  el.innerHTML = '<div class="mini' + (nuovo ? ' entra' : '') + '" data-a="apriLettore"><div class="c">' + copR(r) + '</div><div class="t"><b>' + esc(b ? brano : r.titolo) + '</b><span>' + esc(b ? r.titolo + ' · ' + T('in diretta') : sottoRadio()) + '</span></div>' +
     '<button class="pp" data-a="pp" id="mini-pp">' + tastoPP(22) + '</button></div>';
 }
 function lettoreRadio(el) {
@@ -163,9 +163,9 @@ function lettoreRadio(el) {
     '<div class="lt-tit">' + esc(r.titolo) + '</div><div class="lt-pod">' + esc(sottoRadio()) + '</div>' +
     '<div class="lt-diretta">' + [r.genere, r.paese && nomePaese(r.paese), infoBit(r)].filter(Boolean).map(esc).join(' · ') + '</div>' +
     '<div class="lt-ctrl"><button class="s" data-a="radioPrec"' + dis + '>' + I('radioPrec', 34) + '</button><button class="g" data-a="pp" id="lt-pp">' + tastoPP(36) + '</button><button class="s" data-a="radioSucc"' + dis + '>' + I('radioSucc', 34) + '</button></div>' +
-    '<div class="lt-extra"><button class="' + (pref ? 'on' : '') + '" data-a="radioCuore" data-id="' + r.id + '"><b>' + I(pref ? 'cuorePieno' : 'cuore', 22) + '</b>Preferita</button>' +
-    '<button class="' + (tm ? 'on' : '') + '" data-a="fTimer"><b id="lt-timer">' + (tm || I('luna', 22)) + '</b>Timer</button>' +
-    '<button data-a="radioBrani"><b>' + I('nota', 22) + '</b>Brani</button></div>';
+    '<div class="lt-extra"><button class="' + (pref ? 'on' : '') + '" data-a="radioCuore" data-id="' + r.id + '"><b>' + I(pref ? 'cuorePieno' : 'cuore', 22) + '</b>' + T('Preferita') + '</button>' +
+    '<button class="' + (tm ? 'on' : '') + '" data-a="fTimer"><b id="lt-timer">' + (tm || I('luna', 22)) + '</b>' + T('Timer') + '</button>' +
+    '<button data-a="radioBrani"><b>' + I('nota', 22) + '</b>' + T('Brani') + '</button></div>';
 }
 
 /* ---------- viste ---------- */
@@ -186,7 +186,7 @@ function titoloEl(id) { var x = S.podcast[id] || S.radio[id]; return x ? x.titol
 function attrRadio(id) { return S.radio[id] ? ' data-radio="' + id + '"' : ''; }
 function celRadio(o, m, k) {
   var r = S.radio[o.id], on = r.id === S.radioOra && playing, fs = 'font-size:' + Math.round(m.cw / 5) + 'px';
-  var base = '" data-k="' + k + '" data-lp="voce" data-a="radioTocco" data-radio="' + r.id + '" data-id="' + r.id + '">', live = '<span class="live"><i></i>IN ONDA</span>';
+  var base = '" data-k="' + k + '" data-lp="voce" data-a="radioTocco" data-radio="' + r.id + '" data-id="' + r.id + '">', live = '<span class="live"><i></i>' + T('IN ONDA') + '</span>';
   if (o.dim === '2' && m.n > 2) return '<div class="cel pod2 radio2' + (on ? ' inonda' : '') + '" style="grid-column:span 2;grid-row:span 2;' + fs + base + copR(r) + '<div class="vel"></div>' + live +
     '<div class="tx"><b>' + esc(r.titolo) + '</b><span data-brano="' + r.id + '">' + esc(on ? brano : '') + '</span></div>' + ONDE + '</div>';
   if (o.dim === '21' && m.n > 2) return '<div class="cel' + (on ? ' inonda' : '') + '" style="grid-column:span 2;' + fs + base + '<div class="pod21">' + copR(r) + '<div class="tx"><b>' + esc(r.titolo) + '</b><span>' + esc(r.genere || '') + '</span></div></div>' + live + '</div>';
@@ -194,7 +194,7 @@ function celRadio(o, m, k) {
 }
 var VR = { f: 'pref', sotto: null, q: '', liste: {} }; // sezione Radio: filtro, genere o paese aperto, ricerca, risultati
 function chipsRadio() {
-  return '<div class="chips" id="chips-r">' + [['pref', 'Preferite'], ['cerca', I('cerca', 15, 2.2) + ' Cerca'], ['italia', 'Italia'], ['generi', 'Generi'], ['paesi', 'Paesi'], ['recenti', 'Recenti'], ['brani', 'Brani']].map(function (c) {
+  return '<div class="chips" id="chips-r">' + [['pref', T('Preferite')], ['cerca', I('cerca', 15, 2.2) + ' ' + T('Cerca')], ['italia', nomePaese(paeseLocale())], ['generi', T('Generi')], ['paesi', T('Paesi')], ['recenti', T('Recenti')], ['brani', T('Brani')]].map(function (c) {
     return '<button class="chip' + (VR.f === c[0] ? ' on' : '') + '" data-a="radioFiltro" data-v="' + c[0] + '">' + c[1] + '</button>';
   }).join('') + '</div>';
 }
@@ -205,11 +205,11 @@ function pagRadio(m) {
       S.ordineR.map(function (o) { return celVoce(o, m); }).join('') +
       (V.sel ? '' : '<div class="cel"><button class="nuova-cel" style="width:100%" data-a="radioFiltro" data-v="cerca">' + I('piu', 26) + '</button></div>') + '</div>';
   }
-  if (VR.f === 'cerca') return h + '<input class="campo" id="campo-radio" type="search" enterkeyhint="search" placeholder="Nome della radio" value="' + esc(VR.q) + '"><div id="ris-r" style="margin-top:8px">' + listaRadio() + '</div>';
+  if (VR.f === 'cerca') return h + '<input class="campo" id="campo-radio" type="search" enterkeyhint="search" placeholder="' + T('Nome della radio') + '" value="' + esc(VR.q) + '"><div id="ris-r" style="margin-top:8px">' + listaRadio() + '</div>';
   if (VR.f === 'recenti') return h + righeRadio(S.recentiR.map(function (id) { return S.radio[id]; }).filter(Boolean));
   if (VR.f === 'brani') return h + (S.brani.length ? S.brani.map(function (b, i) {
     return '<div class="riga" data-a="branoCopia" data-i="' + i + '"><div class="t"><b>' + esc(b.t) + '</b><span>' + esc(b.nome) + ' · ' + dataBreve(b.quando) + ' ' + new Date(b.quando).toTimeString().slice(0, 5) + '</span></div></div>';
-  }).join('') + '<button class="btn l" style="width:100%;margin-top:12px" data-a="braniSvuota">Svuota</button>' : '<div class="vuoto">' + I('nota', 48, 1.4) + '<span>Nessun brano</span></div>');
+  }).join('') + '<button class="btn l" style="width:100%;margin-top:12px" data-a="braniSvuota">' + T('Svuota') + '</button>' : '<div class="vuoto">' + I('nota', 48, 1.4) + '<span>' + T('Nessun brano') + '</span></div>');
   if (VR.f === 'generi' && !VR.sotto) return h + '<div class="menu-v">' + GENERI.map(function (g) { return '<button data-a="radioSotto" data-v="' + g[1] + '" data-n="' + esc(g[0]) + '">' + esc(g[0]) + '</button>'; }).join('') + '</div>';
   if (VR.f === 'paesi' && !VR.sotto) {
     if (VR.paesi) return h + '<div class="menu-v">' + VR.paesi.map(function (p) { return '<button data-a="radioSotto" data-v="' + p.cc + '" data-n="' + esc(p.nome) + '"><span>' + bandiera(p.cc) + '</span>' + esc(p.nome) + '<span class="dx" style="color:var(--ink2);font-weight:500">' + p.n + '</span></button>'; }).join('') + '</div>';
@@ -218,17 +218,17 @@ function pagRadio(m) {
       VR.paesiCar = true;
       rb('countries?order=stationcount&reverse=true&hidebroken=true').then(function (l) {
         VR.paesi = l.filter(function (x) { return /^[A-Z]{2}$/.test(x.iso_3166_1 || '') && +x.stationcount > 0; }).map(function (x) { return { cc: x.iso_3166_1, n: +x.stationcount, nome: nomePaese(x.iso_3166_1) }; })
-          .sort(function (a, b) { return a.nome.localeCompare(b.nome, 'it'); });
+          .sort(function (a, b) { return a.nome.localeCompare(b.nome, LINGUA); });
       }, function () { VR.paesiKo = true; }).then(function () { VR.paesiCar = false; if (inRadio() && VR.f === 'paesi') render(); });
     }
     return h + '<div class="vuoto"><div class="carica"></div></div>';
   }
   return h + (VR.sotto ? '<h3 class="sez" style="margin-top:4px"><button data-a="radioSu" style="display:flex;align-items:center;gap:6px;min-height:36px">' + I('indietroFreccia', 18, 2.2) + esc(VR.sotto.nome) + '</button></h3>' : '') + '<div id="ris-r">' + listaRadio() + '</div>';
 }
-function nonRiuscita() { return '<div class="vuoto">' + I('radio', 48, 1.4) + '<span>Catalogo non raggiungibile</span><button class="btn l" data-a="radioRiprova">Riprova</button></div>'; }
+function nonRiuscita() { return '<div class="vuoto">' + I('radio', 48, 1.4) + '<span>' + T('Catalogo non raggiungibile') + '</span><button class="btn l" data-a="radioRiprova">' + T('Riprova') + '</button></div>'; }
 function chiaveLista() {
   if (VR.f === 'cerca') return VR.q.trim() ? 'q:' + VR.q.trim().toLowerCase() : '';
-  if (VR.f === 'italia') return 'cc:IT';
+  if (VR.f === 'italia') return 'cc:' + paeseLocale();
   return VR.sotto ? (VR.f === 'generi' ? 'tag:' : 'cc:') + VR.sotto.v : '';
 }
 function filtriLista(k) {
@@ -241,7 +241,7 @@ function listaRadio() {
   var l = VR.liste[k];
   if (l.ko && !l.r.length) return nonRiuscita();
   if (l.car && !l.r.length) return '<div class="vuoto"><div class="carica"></div></div>';
-  return righeRadio(l.r) + (l.altre ? '<button class="btn l" style="width:100%;margin-top:12px" data-a="radioAltre">' + (l.car ? '<div class="carica"></div>' : 'Altre') + '</button>' : '');
+  return righeRadio(l.r) + (l.altre ? '<button class="btn l" style="width:100%;margin-top:12px" data-a="radioAltre">' + (l.car ? '<div class="carica"></div>' : T('Altre')) + '</button>' : '');
 }
 function caricaLista(k) {
   var l = VR.liste[k] || (VR.liste[k] = { r: [], da: 0, altre: false });
@@ -251,14 +251,14 @@ function caricaLista(k) {
     var gia = {}; l.r.forEach(function (s) { gia[s.id] = 1; });
     l.r = l.r.concat(x.r.filter(function (s) { return !gia[s.id]; }));
     l.da += R_QUANTE; l.altre = x.piene;
-  }, function () { l.ko = true; if (l.r.length) toast('Catalogo non raggiungibile'); }).then(function () {
+  }, function () { l.ko = true; if (l.r.length) toast(T('Catalogo non raggiungibile')); }).then(function () {
     l.car = false;
     var c = $('#ris-r'); if (c && chiaveLista() === k) c.innerHTML = listaRadio();
   });
 }
 var righeR = {}; // stazioni mostrate, per id
 function righeRadio(l) {
-  if (!l.length) return '<div class="vuoto">' + I('radio', 48, 1.4) + '<span>Nessuna radio</span></div>';
+  if (!l.length) return '<div class="vuoto">' + I('radio', 48, 1.4) + '<span>' + T('Nessuna radio') + '</span></div>';
   return l.map(function (r) {
     righeR[r.id] = r;
     var p = preferita(r.id);
@@ -291,9 +291,9 @@ function indirizzoRadio(u) { // i file .pls e .m3u contengono l'indirizzo vero
 }
 function foglioRadio(r, nuova) {
   window._radioMod = r; window._radioNuova = !!nuova;
-  apriFoglio('<h2>' + (nuova ? 'Nuova radio' : 'Modifica') + '</h2><input class="campo" id="campo-rn" placeholder="Nome" value="' + esc(r.titolo) + '" style="margin:12px 0 10px">' +
-    '<input class="campo" id="campo-ru" type="url" placeholder="Indirizzo (http, m3u, pls)" value="' + esc(r.url) + '" style="margin-bottom:10px">' +
-    '<input class="campo" id="campo-ri" type="url" placeholder="Immagine" value="' + esc(r.img || '') + '" style="margin-bottom:12px"><button class="btn" style="width:100%" data-a="radioSalva">Salva</button>');
+  apriFoglio('<h2>' + (nuova ? T('Nuova radio') : T('Modifica')) + '</h2><input class="campo" id="campo-rn" placeholder="' + T('Nome') + '" value="' + esc(r.titolo) + '" style="margin:12px 0 10px">' +
+    '<input class="campo" id="campo-ru" type="url" placeholder="' + T('Indirizzo (http, m3u, pls)') + '" value="' + esc(r.url) + '" style="margin-bottom:10px">' +
+    '<input class="campo" id="campo-ri" type="url" placeholder="' + T('Immagine') + '" value="' + esc(r.img || '') + '" style="margin-bottom:12px"><button class="btn" style="width:100%" data-a="radioSalva">' + T('Salva') + '</button>');
 }
 
 /* ---------- azioni (aggiunte ad AZ da app.js) ---------- */
@@ -326,8 +326,8 @@ var AZR = {
     if (preferita(id)) {
       var o = S.ordineR.find(function (x) { return x.t === 'p' && x.id === id; }), cid = cartellaDi(id);
       togliPreferita(id);
-      toastAzione('Tolta dalle preferite', 'Annulla', function () { aggiungiPreferita(r); if (o) voce('p', id).dim = o.dim; if (cid && S.cartelle[cid]) spostaIn(id, cid); salvaStato(); render(); });
-    } else { aggiungiPreferita(r); toast('Aggiunta alle preferite'); }
+      toastAzione(T('Tolta dalle preferite'), T('Annulla'), function () { aggiungiPreferita(r); if (o) voce('p', id).dim = o.dim; if (cid && S.cartelle[cid]) spostaIn(id, cid); salvaStato(); render(); });
+    } else { aggiungiPreferita(r); toast(T('Aggiunta alle preferite')); }
     render();
   },
   radioPrec: function () { cambiaRadio(-1); },
@@ -335,14 +335,14 @@ var AZR = {
   radioBrani: function () { chiudiStrato('lettore').then(function () { S.imp.sezione = 'radio'; VR.f = 'brani'; VR.sotto = null; salvaStato(); vaiScheda('libreria'); }); },
   branoCopia: function (el) {
     var b = S.brani[+el.dataset.i]; if (!b || !navigator.clipboard) return;
-    navigator.clipboard.writeText(b.t).then(function () { toast('Copiato'); }, function () {});
+    navigator.clipboard.writeText(b.t).then(function () { toast(T('Copiato')); }, function () {});
   },
-  braniSvuota: function () { conferma('Svuotare i brani?', 'Svuota', true).then(function (si) { if (si) { S.brani = []; salvaStato(); render(); } }); },
+  braniSvuota: function () { conferma(T('Svuotare i brani?'), T('Svuota'), true).then(function (si) { if (si) { S.brani = []; salvaStato(); render(); } }); },
   radioNuova: function () { foglioRadio({ titolo: '', url: '', img: '' }, true); },
   selModificaR: function () { var k = Object.keys(V.sel.ids)[0], r = k && S.radio[k.slice(2)]; if (r) foglioRadio(r); },
   radioSalva: function () {
     var n = $('#campo-rn').value.trim(), u = $('#campo-ru').value.trim(), im = $('#campo-ri').value.trim(), r = window._radioMod, nuova = window._radioNuova;
-    if (!/^https?:\/\/.+/i.test(u)) { toast('Indirizzo non valido'); return; }
+    if (!/^https?:\/\/.+/i.test(u)) { toast(T('Indirizzo non valido')); return; }
     indirizzoRadio(u).then(function (vero) {
       var hls = /\.m3u8(\?|$)/i.test(vero);
       if (nuova) aggiungiPreferita({ id: 'r' + hash(vero), titolo: n || vero.replace(/^https?:\/\//i, '').split('/')[0], url: vero, img: im, genere: '', paese: '', hls: hls });
@@ -352,6 +352,6 @@ var AZR = {
         salvaStato();
       }
       chiudiFoglio().then(function () { if (V.sel) fineSel(); else render(); });
-    }, function () { toast('Indirizzo non leggibile'); });
+    }, function () { toast(T('Indirizzo non leggibile')); });
   }
 };

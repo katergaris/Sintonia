@@ -7,8 +7,8 @@ const OUT = process.argv[2] || '/tmp/sint-shot';
 fs.mkdirSync(OUT, { recursive: true });
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
-  const pg = await ctx.newPage();
+  const ctx = await b.newContext({ locale: 'it-IT', viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const pg = await ctx.newPage(); await pg.addInitScript(() => localStorage.setItem('sintonia-avvio', '1'));
   const errori = [];
   pg.on('console', m => { if (m.type() === 'error') errori.push(m.text()); });
   pg.on('pageerror', e => errori.push('PAGEERROR ' + e.message));

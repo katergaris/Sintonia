@@ -121,10 +121,13 @@ public class ControlloWorker extends Worker {
         return 0;
     }
 
+    /** Testo nella lingua dell'app (scritto dall'interfaccia). */
+    static String testo(Context c, String k, String italiano) { return c.getSharedPreferences("sintonia-testi", 0).getString(k, italiano); }
+
     static void creaCanale(Context c) {
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(CANALE, "Puntate nuove", NotificationManager.IMPORTANCE_DEFAULT);
-            ch.setDescription("Avvisi quando esce una puntata dei podcast con il campanello acceso");
+            NotificationChannel ch = new NotificationChannel(CANALE, testo(c, "canale", "Puntate nuove"), NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setDescription(testo(c, "descrizione", "Avvisi quando esce una puntata dei podcast con il campanello acceso"));
             c.getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
     }
@@ -173,14 +176,14 @@ public class ControlloWorker extends Worker {
                         int id = (pid + u.guid).hashCode();
                         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANALE)
                                 .setSmallIcon(R.drawable.ic_sintonia_notifica)
-                                .setContentTitle(p.optString("titolo", "Puntata nuova"))
-                                .setContentText(u.titolo != null ? u.titolo : "Puntata nuova")
+                                .setContentTitle(p.optString("titolo", testo(c, "nuova", "Puntata nuova")))
+                                .setContentText(u.titolo != null ? u.titolo : testo(c, "nuova", "Puntata nuova"))
                                 .setStyle(new NotificationCompat.BigTextStyle().bigText(u.titolo))
                                 .setColor(0xFFE2531F)
                                 .setAutoCancel(true)
                                 .setGroup("sintonia_nuove")
                                 .setContentIntent(intento(c, pid, u.guid, "apri", id))
-                                .addAction(0, "Ascolta", intento(c, pid, u.guid, "ascolta", id + 1));
+                                .addAction(0, testo(c, "ascolta", "Ascolta"), intento(c, pid, u.guid, "ascolta", id + 1));
                         String cop = p.optString("cop", "");
                         if (!cop.isEmpty() && new File(cop).exists()) {
                             Bitmap bm = BitmapFactory.decodeFile(cop);

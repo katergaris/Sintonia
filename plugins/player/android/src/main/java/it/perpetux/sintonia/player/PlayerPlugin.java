@@ -150,6 +150,43 @@ public class PlayerPlugin extends Plugin {
         }
     }
 
+    // ---------- tema e lingua ----------
+
+    /** Il telefono è in tema scuro? */
+    @PluginMethod
+    public void temaSistema(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("scuro", (getActivity().getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        call.resolve(o);
+    }
+
+    /** Icone chiare o scure nelle barre di stato e di navigazione, e fondo dietro la pagina. */
+    @PluginMethod
+    public void barre(PluginCall call) {
+        boolean scuro = call.getBoolean("scuro", false);
+        getActivity().runOnUiThread(() -> {
+            android.view.Window w = getActivity().getWindow();
+            androidx.core.view.WindowInsetsControllerCompat c = androidx.core.view.WindowCompat.getInsetsController(w, w.getDecorView());
+            c.setAppearanceLightStatusBars(!scuro);
+            c.setAppearanceLightNavigationBars(!scuro);
+            int fondo = scuro ? 0xFF171512 : 0xFFF4EFE6;
+            w.getDecorView().setBackgroundColor(fondo);
+            getBridge().getWebView().setBackgroundColor(fondo);
+            call.resolve();
+        });
+    }
+
+    /** Testi delle notifiche nella lingua dell'app. */
+    @PluginMethod
+    public void testi(PluginCall call) {
+        android.content.SharedPreferences.Editor e = getContext().getSharedPreferences("sintonia-testi", 0).edit();
+        for (String k : new String[]{"canale", "descrizione", "nuova", "ascolta", "download"})
+            if (call.getString(k) != null) e.putString(k, call.getString(k));
+        e.apply();
+        call.resolve();
+    }
+
     /** Controllo immediato (per provare le notifiche). */
     @PluginMethod
     public void controllaOra(PluginCall call) {

@@ -6,8 +6,8 @@ const { chromium } = require('playwright'); const path = require('path');
   let ok = true; const v = (n, c) => { console.log((c ? 'OK   ' : 'NO   ') + n); ok = ok && c; };
   const err = [];
   async function apri() {
-    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-    const pg = await ctx.newPage(); pg.on('pageerror', e => err.push(e.message)); const cdp = await ctx.newCDPSession(pg);
+    const ctx = await b.newContext({ locale: 'it-IT', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const pg = await ctx.newPage(); await pg.addInitScript(() => localStorage.setItem('sintonia-avvio', '1')); pg.on('pageerror', e => err.push(e.message)); const cdp = await ctx.newCDPSession(pg);
     const T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
     await pg.goto('http://127.0.0.1:8765/www/index.html');
     await pg.setInputFiles('#file', path.resolve(__dirname, 'dati/prova.opml'));

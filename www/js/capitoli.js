@@ -7,7 +7,7 @@ var capProvati = {}, capSaltato = 0;
 function ordinaCapitoli(l, dur) {
   l = l.filter(function (c) { return c.t >= 0 && isFinite(c.t); }).sort(function (a, b) { return a.t - b.t; });
   l = l.filter(function (c, i) { return !i || c.t - l[i - 1].t > .5; });
-  l.forEach(function (c, i) { c.f = i + 1 < l.length ? l[i + 1].t : dur || c.f || 0; c.n = c.n || 'Capitolo ' + (i + 1); });
+  l.forEach(function (c, i) { c.f = i + 1 < l.length ? l[i + 1].t : dur || c.f || 0; c.n = c.n || T('Capitolo') + ' ' + (i + 1); });
   return l.length > 1 ? l : [];
 }
 function capitoliDaFeed(url) { // Podcasting 2.0 (podcast:chapters)
@@ -49,9 +49,9 @@ function saltaCapitoli(e) {
 function lettoreAperto() { return $('#lettore').classList.contains('aperto'); }
 function segnalibriDi(eid) { return S.segnalibri.filter(function (s) { return s.eid === eid && puntata(s.eid); }).sort(function (a, b) { return a.pos - b.pos; }); }
 function schedeLettore(e) {
-  var l = [['ascolto', 'Ascolto'], ['note', 'Note']];
-  if (e.cap && e.cap.length) l.push(['capitoli', 'Capitoli']);
-  l.push(['segnalibri', 'Segnalibri']);
+  var l = [['ascolto', T('Ascolto')], ['note', T('Note')]];
+  if (e.cap && e.cap.length) l.push(['capitoli', T('Capitoli')]);
+  l.push(['segnalibri', T('Segnalibri')]);
   if (!l.some(function (x) { return x[0] === V.lt; })) V.lt = 'ascolto';
   return '<div class="lt-schede">' + l.map(function (x) { return '<button class="' + (V.lt === x[0] ? 'on' : '') + '" data-a="ltScheda" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
 }
@@ -65,7 +65,7 @@ function corpoLettore(e) {
   if (V.lt === 'note') return '<div class="note" data-id="' + e.id + '">' + noteSicure(e.note) + '</div>';
   if (V.lt === 'segnalibri') {
     var l = segnalibriDi(e.id);
-    return l.length ? l.map(function (s) { return rigaSegnalibro(s, false); }).join('') : '<div class="vuoto">' + I('segnalibro', 44, 1.4) + '<span>Nessun segnalibro</span></div>';
+    return l.length ? l.map(function (s) { return rigaSegnalibro(s, false); }).join('') : '<div class="vuoto">' + I('segnalibro', 44, 1.4) + '<span>' + T('Nessun segnalibro') + '</span></div>';
   }
   var ora = capOra(e);
   return e.cap.map(function (c, i) {
@@ -76,7 +76,7 @@ function corpoLettore(e) {
 }
 function pagSegnalibri() {
   var l = S.segnalibri.filter(function (s) { return puntata(s.eid); }).sort(function (a, b) { return b.quando - a.quando; });
-  return testa('Segnalibri', '', true) + (l.length ? l.map(function (s) { return rigaSegnalibro(s, true); }).join('') : '<div class="vuoto">' + I('segnalibro', 48, 1.4) + '<span>Nessun segnalibro</span></div>');
+  return testa(T('Segnalibri'), '', true) + (l.length ? l.map(function (s) { return rigaSegnalibro(s, true); }).join('') : '<div class="vuoto">' + I('segnalibro', 48, 1.4) + '<span>' + T('Nessun segnalibro') + '</span></div>');
 }
 function voceForte() { return Lettore.voce(!!S.imp.voce && !S.radioOra); }
 function dopoSegnalibri() { render(); if (lettoreAperto()) renderLettore(); }
@@ -92,18 +92,18 @@ var AZC = {
     var e = puntata(S.corrente), c = e && e.cap && e.cap[+el.dataset.i]; if (!c) return;
     var v = (e.capVia || []).slice(), k = v.indexOf(c.t);
     if (k >= 0) v.splice(k, 1);
-    else if (v.length >= e.cap.length - 1) { toast('Almeno un capitolo'); return; }
+    else if (v.length >= e.cap.length - 1) { toast(T('Almeno un capitolo')); return; }
     else v.push(c.t);
     e.capVia = v; capSaltato = 0; salvaPuntata(e); renderLettore();
   },
   segnNome: function (el) {
     var s = S.segnalibri[+el.dataset.i]; if (!s) return;
-    chiediTesto('Nome del segnalibro', s.nome || '', 'Salva').then(function (n) { s.nome = n; salvaStato(); dopoSegnalibri(); });
+    chiediTesto(T('Nome del segnalibro'), s.nome || '', T('Salva')).then(function (n) { s.nome = n; salvaStato(); dopoSegnalibri(); });
   },
   segnVia: function (el) {
     var i = +el.dataset.i, s = S.segnalibri[i]; if (!s) return;
     S.segnalibri.splice(i, 1); salvaStato(); dopoSegnalibri();
-    toastAzione('Segnalibro eliminato', 'Annulla', function () { S.segnalibri.splice(i, 0, s); salvaStato(); dopoSegnalibri(); });
+    toastAzione(T('Segnalibro eliminato'), T('Annulla'), function () { S.segnalibri.splice(i, 0, s); salvaStato(); dopoSegnalibri(); });
   },
   segnalibri: function () { apri({ tipo: 'segnalibri' }); },
   voce: function () { S.imp.voce = !S.imp.voce; salvaStato(); voceForte(); render(); if (foglioAperto && $('#foglio [data-a="velV"]')) foglioVel(); }

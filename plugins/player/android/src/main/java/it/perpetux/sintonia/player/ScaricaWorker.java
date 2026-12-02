@@ -116,7 +116,7 @@ public class ScaricaWorker extends Worker {
         Context c = getApplicationContext();
         if (Build.VERSION.SDK_INT >= 26) {
             c.getSystemService(NotificationManager.class).createNotificationChannel(
-                    new NotificationChannel(CANALE, "Download", NotificationManager.IMPORTANCE_LOW));
+                    new NotificationChannel(CANALE, ControlloWorker.testo(c, "download", "Download"), NotificationManager.IMPORTANCE_LOW));
         }
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CANALE)
                 .setSmallIcon(R.drawable.ic_sintonia_notifica)

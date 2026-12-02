@@ -3,8 +3,8 @@
 const { chromium } = require('playwright'); const path = require('path');
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  const pg = await ctx.newPage(); const err = []; pg.on('pageerror', e => err.push(e.message));
+  const ctx = await b.newContext({ locale: 'it-IT', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const pg = await ctx.newPage(); await pg.addInitScript(() => localStorage.setItem('sintonia-avvio', '1')); const err = []; pg.on('pageerror', e => err.push(e.message));
   let ok = true; const v = (n, c) => { console.log((c ? 'OK   ' : 'NO   ') + n); ok = ok && c; };
   const foto = n => process.argv[2] ? pg.screenshot({ path: path.join(process.argv[2], n + '.png') }) : null;
   await pg.route(/capitoli-finti/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ version: '1.2.0', chapters: [{ startTime: 0, title: 'Sigla' }, { startTime: 4, title: 'Sponsor' }, { startTime: 8, title: 'Nascosto', toc: false }, { startTime: 10, title: 'Intervista' }, { startTime: 14, title: 'Saluti' }] }) }));

@@ -3,13 +3,13 @@
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox'] });
-  const pg = await b.newPage({ viewport: { width: 390, height: 844 } });
+  const pg = await b.newPage({ locale: 'it-IT', viewport: { width: 390, height: 844 } }); await pg.addInitScript(() => localStorage.setItem('sintonia-avvio', '1'));
   const errori = [], chiamate = [];
   pg.on('pageerror', e => errori.push(e.message));
   pg.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errori.push(m.text()); if (m.text().startsWith('NATIVO')) chiamate.push(m.text()); });
   await pg.addInitScript(() => {
     // il minimo che native-bridge.js mette a disposizione su Android
-    const metodi = ['carica', 'play', 'pausa', 'vai', 'salta', 'velocita', 'salti', 'silenzi', 'voce', 'leggiCapitoli', 'ferma', 'leggiStato', 'timer', 'scarica', 'annullaDownload', 'statoDownload', 'downloadRegistrato', 'elimina', 'spazio', 'salvaFile', 'rete', 'esci', 'copertina', 'leggiAvviso', 'permessoNotifiche', 'impostaAvvisi', 'controllaOra', 'addListener', 'removeAllListeners'];
+    const metodi = ['carica', 'play', 'pausa', 'vai', 'salta', 'velocita', 'salti', 'silenzi', 'voce', 'leggiCapitoli', 'ferma', 'leggiStato', 'timer', 'scarica', 'annullaDownload', 'statoDownload', 'downloadRegistrato', 'elimina', 'spazio', 'salvaFile', 'rete', 'esci', 'copertina', 'leggiAvviso', 'permessoNotifiche', 'impostaAvvisi', 'controllaOra', 'temaSistema', 'barre', 'testi', 'addListener', 'removeAllListeners'];
     window.androidBridge = { postMessage: () => {} };
     window.Capacitor = {
       Plugins: {},
