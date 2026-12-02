@@ -84,7 +84,8 @@ var Scarichi = (function () {
       annulla: function (id) { return Plug.annullaDownload({ id: id }); },
       elimina: function (file) { return Plug.elimina({ file: file }); },
       spazio: function () { return Plug.spazio(); },
-      salvaFile: function (nome, mime, testo) { return Plug.salvaFile({ nome: nome, mime: mime, testo: testo }); }
+      salvaFile: function (nome, mime, testo) { return Plug.salvaFile({ nome: nome, mime: mime, testo: testo }); },
+      rete: function () { return Plug.rete(); }
     };
   }
   // browser: download simulato (il file resta l'indirizzo originale)
@@ -103,6 +104,7 @@ var Scarichi = (function () {
     annulla: function (id) { clearInterval(attivi[id]); delete attivi[id]; emetti({ id: id, annullato: true }); return Promise.resolve(); },
     elimina: function () { return Promise.resolve({ ok: true }); },
     spazio: function () { return Promise.resolve({ usati: 0, liberi: 20e9 }); },
+    rete: function () { return Promise.resolve({ wifi: true }); },
     salvaFile: function (nome, mime, testo) {
       var a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([testo], { type: mime }));
@@ -110,4 +112,14 @@ var Scarichi = (function () {
       return Promise.resolve({ salvato: true });
     }
   };
+})();
+
+/* tasto indietro di Android e uscita in secondo piano */
+var Sistema = (function () {
+  var asc = [];
+  if (Plug) {
+    try { Promise.resolve(Plug.addListener('indietro', function () { asc.forEach(function (f) { f(); }); })).catch(function () {}); } catch (e) {}
+    return { onIndietro: function (f) { asc.push(f); }, esci: function () { return Plug.esci(); } };
+  }
+  return { onIndietro: function (f) { asc.push(f); window._indietro = function () { asc.forEach(function (g) { g(); }); }; }, esci: function () { return Promise.resolve(); } };
 })();

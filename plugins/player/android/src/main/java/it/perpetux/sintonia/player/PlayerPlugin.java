@@ -2,6 +2,10 @@ package it.perpetux.sintonia.player;
 
 import android.app.Activity;
 import android.content.ComponentName;
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Environment;
@@ -9,6 +13,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.StatFs;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
 import androidx.annotation.OptIn;
 import androidx.core.content.ContextCompat;
@@ -63,6 +68,42 @@ public class PlayerPlugin extends Plugin {
     private final ExecutorService pool = Executors.newFixedThreadPool(2);
     private final Map<String, Future<?>> scarichi = new ConcurrentHashMap<>();
     private final Map<String, Boolean> annullati = new ConcurrentHashMap<>();
+
+    // ---------- tasto indietro di Android: lo gestisce l'interfaccia ----------
+
+    @Override
+    public void load() {
+        getActivity().runOnUiThread(() -> getActivity().getOnBackPressedDispatcher().addCallback(getActivity(),
+                new OnBackPressedCallback(true) {
+                    @Override public void handleOnBackPressed() { notifyListeners("indietro", new JSObject()); }
+                }));
+    }
+
+    /** Manda l'app in secondo piano (la riproduzione continua). */
+    @PluginMethod
+    public void esci(PluginCall call) {
+        getActivity().runOnUiThread(() -> getActivity().moveTaskToBack(true));
+        call.resolve();
+    }
+
+    /** Wi-Fi (o rete non a consumo) per i download automatici. */
+    @PluginMethod
+    public void rete(PluginCall call) {
+        JSObject o = new JSObject();
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            Network n = cm.getActiveNetwork();
+            NetworkCapabilities c = n != null ? cm.getNetworkCapabilities(n) : null;
+            boolean wifi = c != null && (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    || c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
+            o.put("connesso", c != null);
+            o.put("wifi", wifi || (c != null && !cm.isActiveNetworkMetered()));
+        } catch (Exception e) {
+            o.put("connesso", true);
+            o.put("wifi", true);
+        }
+        call.resolve(o);
+    }
 
     // ---------- collegamento al servizio ----------
 

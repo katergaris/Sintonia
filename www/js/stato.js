@@ -9,16 +9,21 @@ var S = {
   coda: [],             // [eid]
   corrente: null,       // eid
   segnalibri: [],       // [{eid, pos, quando, nome}]
-  imp: { colonne: 3, indietro: 15, avanti: 30, silenzi: false, vel: 1, soloWifi: true, sezione: 'podcast' },
+  imp: { colonne: 3, indietro: 15, avanti: 30, silenzi: false, vel: 1, sezione: 'podcast',
+         // download: valori generali, ogni podcast può cambiarli
+         autoDl: false, soloWifi: true, tieni: 0, dopoAscolto: 24, nonAscoltate: 0, limiteGB: 0 },
   dl: {}                // eid -> {letti, totale}  (solo in memoria)
 };
 var idx = {};           // eid -> puntata
 
-var IMP_POD = { auto: false, tieni: 0, cancella: false, vel: 0, inizio: 0, fine: 0 };
+// null = usa il valore generale. dopoAscolto: ore dopo l'ascolto (0 subito, -1 mai)
+var IMP_POD = { auto: null, tieni: null, dopoAscolto: null, vel: 0, inizio: 0, fine: 0 };
+var GENERALE = { auto: 'autoDl', tieni: 'tieni', dopoAscolto: 'dopoAscolto' };
 
 function impPod(pid) {
-  var p = S.podcast[pid], o = {};
-  for (var k in IMP_POD) o[k] = p && p.imp && p.imp[k] != null ? p.imp[k] : IMP_POD[k];
+  var p = S.podcast[pid], o = {}, pi = (p && p.imp) || {};
+  if (pi.cancella === true && pi.dopoAscolto == null) pi.dopoAscolto = 0; // impostazione della 0.1
+  for (var k in IMP_POD) o[k] = pi[k] != null ? pi[k] : GENERALE[k] ? S.imp[GENERALE[k]] : IMP_POD[k];
   return o;
 }
 function rifaiIndice() {
@@ -197,7 +202,7 @@ function voce(t, id) { return S.ordine.find(function (o) { return o.t === t && o
 /* ---------- puntate ---------- */
 function nuoveDi(pid) { return (S.ep[pid] || []).filter(function (e) { return e.nuova && !e.ascoltata; }).length; }
 function segnaAscoltata(e, si) {
-  e.ascoltata = si; e.nuova = false;
+  e.ascoltata = si; e.nuova = false; e.ascoltataIl = si ? Date.now() : 0;
   if (si) { e.pos = 0; S.coda = S.coda.filter(function (x) { return x !== e.id; }); salvaStato(); }
   salvaPuntata(e);
 }
@@ -221,13 +226,47 @@ function eliminaFile(e) {
   e.file = ''; e.fileBytes = 0;
   salvaPuntata(e);
 }
+var reteWifi = true;
+function aggiornaRete() { return Scarichi.rete().then(function (r) { reteWifi = !!(r && r.wifi); return reteWifi; }, function () { return reteWifi; }); }
 function applicaRegole(pid, nuove) {
   var imp = impPod(pid);
-  if (imp.auto) nuove.forEach(scarica);
-  if (imp.tieni > 0) {
-    var conFile = (S.ep[pid] || []).filter(function (e) { return e.file; }).sort(function (a, b) { return b.data - a.data; });
-    conFile.slice(imp.tieni).forEach(function (e) { if (e.id !== S.corrente) eliminaFile(e); });
+  if (imp.auto) nuove.forEach(function (e) {
+    if (S.imp.soloWifi && !reteWifi) { e.daScaricare = true; salvaPuntata(e); } else scarica(e);
+  });
+  applicaTieni(pid);
+}
+function applicaTieni(pid) {
+  var imp = impPod(pid);
+  if (!(imp.tieni > 0)) return;
+  var conFile = (S.ep[pid] || []).filter(function (e) { return e.file; }).sort(function (a, b) { return b.data - a.data; });
+  conFile.slice(imp.tieni).forEach(function (e) { if (e.id !== S.corrente && S.coda.indexOf(e.id) < 0) eliminaFile(e); });
+}
+/* download automatici rimasti in attesa del Wi-Fi */
+function scaricaInAttesa() {
+  if (S.imp.soloWifi && !reteWifi) return 0;
+  var n = 0;
+  Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { if (e.daScaricare) { e.daScaricare = false; if (!e.file && !e.ascoltata) { scarica(e); n++; } salvaPuntata(e); } }); });
+  return n;
+}
+/* pulizia: dopo l'ascolto, non ascoltate vecchie, quante tenerne, limite di spazio */
+function pulizia() {
+  var ora = Date.now(), tolte = 0;
+  scaricate().forEach(function (e) {
+    if (e.id === S.corrente) return;
+    var imp = impPod(e.pid);
+    if (e.ascoltata) {
+      if (imp.dopoAscolto >= 0 && ora - (e.ascoltataIl || 0) >= imp.dopoAscolto * 36e5) { eliminaFile(e); tolte++; }
+    } else if (S.imp.nonAscoltate > 0 && e.fileData && ora - e.fileData >= S.imp.nonAscoltate * 864e5 && S.coda.indexOf(e.id) < 0) { eliminaFile(e); tolte++; }
+  });
+  Object.keys(S.podcast).forEach(applicaTieni);
+  if (S.imp.limiteGB > 0) {
+    var lim = S.imp.limiteGB * 1e9, resto = scaricate().filter(function (e) { return e.id !== S.corrente; });
+    var tot = resto.reduce(function (a, e) { return a + (e.fileBytes || 0); }, 0);
+    // prima le ascoltate, poi le più vecchie; la coda per ultima
+    resto.sort(function (a, b) { return (b.ascoltata - a.ascoltata) || ((S.coda.indexOf(a.id) >= 0) - (S.coda.indexOf(b.id) >= 0)) || ((a.fileData || 0) - (b.fileData || 0)); });
+    for (var i = 0; i < resto.length && tot > lim; i++) { tot -= resto[i].fileBytes || 0; eliminaFile(resto[i]); tolte++; }
   }
+  return tolte;
 }
 function scaricate() {
   var l = [];

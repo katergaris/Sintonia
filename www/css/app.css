@@ -255,3 +255,6 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 .azsel button.rosso, .azsel button.rosso .ic { color: #b3261e; }
 .azsel button:disabled { opacity: .35; }
 #cartella .azsel { margin: 0; }
+
+/* trascinamento col dito: il browser non deve scorrere la pagina sotto il riquadro */
+.riordina .cel, .riordina .cel * { touch-action: none; -webkit-touch-callout: none; }
