@@ -7,6 +7,7 @@ ffmpeg -v error -y -i dati/lungo.mp3 -i dati/cap.txt -map_metadata 1 -map_chapte
 mkdir -p dati/hls && ffmpeg -v error -y -stream_loop -1 -t 900 -i dati/lungo.mp3 -c:a aac -b:a 64k -f hls -hls_time 4 -hls_list_size 0 dati/hls/r.m3u8
 node server.mjs > uscita/server.log 2>&1 & SRV=$!
 adb wait-for-device; adb reverse tcp:8765 tcp:8765
+adb shell settings put global hide_error_dialogs 1; sleep 25; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 adb install -r -g ../../android/app/build/outputs/apk/debug/app-debug.apk
 adb logcat -c; adb logcat -v time > uscita/logcat.txt & LOG=$!
 node prova.mjs 2>&1 | tee uscita/esito.txt; R=${PIPESTATUS[0]}
