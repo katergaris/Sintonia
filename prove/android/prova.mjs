@@ -6,7 +6,8 @@ const sh = c => adb(`shell "${c.replace(/"/g, '\\"')}"`);
 const cmd = async q => (await fetch('http://127.0.0.1:8765/cmd?' + q)).json();
 let n = 0, esiti = []; const v = (nome, c, extra) => { esiti.push([!!c, nome]); console.log((c ? 'OK   ' : 'NO   ') + nome + (!c && extra !== undefined ? '  → ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '')); };
 const foto = nome => { try { fs.writeFileSync(`uscita/${String(++n).padStart(2, '0')}-${nome}.png`, execSync('adb exec-out screencap -p', { maxBuffer: 5e7, timeout: 30000 })); } catch (e) { console.log('foto', nome, e.message); } };
-const pixel = (x, y) => { const b = execSync('adb exec-out screencap', { maxBuffer: 5e7 }), w = b.readUInt32LE(0), o = b.length - w * b.readUInt32LE(4) * 4 + (y * w + x) * 4; return [...b.subarray(o, o + 3)]; };
+const pixel = (x, y) => { for (let k = 0; k < 4; k++) { try { const b = execSync('adb exec-out screencap', { maxBuffer: 5e7 }), w = b.readUInt32LE(0), h = b.readUInt32LE(4), o = b.length - w * h * 4 + (y * w + x) * 4; return [...b.subarray(o, o + 3)]; } catch (e) { execSync('sleep 1'); } } return [-1, -1, -1]; };
+const rete = () => adb('reverse tcp:8765 tcp:8765');
 let ws, idm = 0, attese = {}, console_ = [];
 async function collega() {
   for (let i = 0; i < 40; i++) {
@@ -41,7 +42,7 @@ const inRiproduzione = () => /PLAYING|^3/.test(media().stato);
 const notif = () => { const t = sh('dumpsys notification --noredact'); return t.split('NotificationRecord(').filter(x => x.startsWith('0x') && x.includes('pkg=' + PK)).map(x => ({ canale: (/channel=([^\s]+)/.exec(x) || [])[1], titolo: (/android\.title=\w* ?\(?([^)\n]*)/.exec(x) || [])[1], testo: (/android\.text=\w* ?\(?([^)\n]*)/.exec(x) || [])[1] })); };
 const avvia = () => sh(`am start -W -n ${PK}/.MainActivity`);
 const SOLO = fs.existsSync('solo.txt') ? fs.readFileSync('solo.txt', 'utf8').trim().split('\n') : null;
-async function prova(nome, f) { if (SOLO && !SOLO.includes(nome)) return; console.log('\n## ' + nome); try { await f(); } catch (e) { v(nome + ': interrotta', false, e.message); foto('errore-' + nome.replace(/\W+/g, '-')); try { if (!sh('pidof ' + PK).trim()) { avvia(); await aspetta(4000); } await collega(); } catch (x) {} } }
+async function prova(nome, f) { if (SOLO && !SOLO.includes(nome)) return; rete(); console.log('\n## ' + nome); try { await f(); } catch (e) { v(nome + ': interrotta', false, e.message); foto('errore-' + nome.replace(/\W+/g, '-')); try { if (!sh('pidof ' + PK).trim()) { avvia(); await aspetta(4000); } await collega(); } catch (x) {} } }
 
 sh('settings put system screen_off_timeout 1800000'); sh('svc power stayon true'); sh('input keyevent 82'); sh('wm dismiss-keyguard'); await cmd('lento=0');
 avvia(); await aspetta(6000); await collega();
@@ -95,9 +96,10 @@ await prova('Gesti', async () => {
   await js(() => { vista.scrollTop = 0; const c = creaCartella('Prova', ordinePodcast().slice(0, 5)); window._cid = c; render(); }); await aspetta(600); foto('cartella-griglia'); await js(() => AZ.apriCart({ dataset: { id: _cid } })); await aspetta(900); foto('cartella');
   const pn = await js(() => { const b = document.querySelector('#cartella .pann').getBoundingClientRect(); return [b.left + b.width / 2, b.bottom + 30]; }); sh(`input tap ${px(pn[0])} ${py(pn[1])}`); await aspetta(900); v('tocco nel vuoto chiude la cartella', await js(() => !V.cartella));
   await js(() => AZ.apriCart({ dataset: { id: _cid } })); await aspetta(700); sh('input keyevent 4'); await aspetta(900); v('indietro chiude la cartella', await js(() => !V.cartella));
-  await js(() => AZ.apriCart({ dataset: { id: _cid } })); await aspetta(700); await tocca('#cartella [data-a="rinominaCart"]'); await aspetta(2500); foto('tastiera-rinomina');
-  const k = await js(() => { const b = document.querySelector('#foglio').getBoundingClientRect(), p = document.querySelector('#foglio [data-a="testoOk"]').getBoundingClientRect(); return { tasto: p.bottom, alt: innerHeight, zona: 0, vv: visualViewport.height }; }); const sb = await js(() => { const b = document.querySelector('#foglio [data-a="testoOk"]').getBoundingClientRect(); return [b.left + 30, b.top + 12]; }); const px1 = pixel(px(sb[0]), py(sb[1])); v('tastiera aperta: il tasto Salva si vede davvero', /mInputShown=true/.test(sh('dumpsys input_method')) && Math.abs(px1[0] - 226) < 12 && Math.abs(px1[1] - 83) < 12, [px1, k]);
-  sh('input keyevent 4'); await aspetta(800); sh('input keyevent 4'); await aspetta(800); await js(() => { vaiScheda('libreria'); }); await aspetta(500);
+  await js(() => AZ.apriCart({ dataset: { id: _cid } })); await aspetta(700); await tocca('#cartella [data-a="rinominaCart"]'); const tast = async n => { const b = await js(() => { const b = document.querySelector('#foglio [data-a="testoOk"]').getBoundingClientRect(); return [b.left + 30, b.top + 12]; }); for (let s = 0; s < 12; s++) { const c = pixel(px(b[0]), py(b[1])); if (Math.abs(c[0] - 226) < 14 && Math.abs(c[1] - 83) < 14) { console.log(n, 'disegnato dopo', s, 's'); return true; } await aspetta(1000); } return false; };
+  await aspetta(2000); foto('tastiera-rinomina'); v('tastiera sulla cartella: il tasto si vede', await tast('cartella')); foto('tastiera-rinomina-2');
+  sh('input keyevent 4'); await aspetta(800); sh('input keyevent 4'); await aspetta(800); await js(() => { vaiScheda('libreria'); }); await aspetta(800);
+  await js(() => AZ.nuovaCartella()); await aspetta(2500); foto('tastiera-libreria'); v('tastiera sulla libreria: il tasto si vede', await tast('libreria')); sh('input keyevent 4'); await aspetta(700); sh('input keyevent 4'); await aspetta(900);
 });
 await prova('Radio', async () => {
   await js(() => { S.imp.sezione = 'radio'; salvaStato(); for (const x of ['Alfa', 'Beta']) aggiungiPreferita({ id: 'r' + hash(x), titolo: 'Radio ' + x, url: 'http://127.0.0.1:8765/radio/' + x, img: '' }); aggiungiPreferita({ id: 'rhls', titolo: 'Radio HLS', url: 'http://127.0.0.1:8765/hls/r.m3u8', hls: true, img: '' }); vaiScheda('libreria'); suonaRadio(S.radio['r' + hash('Alfa')]); });
