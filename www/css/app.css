@@ -411,3 +411,6 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 .lt-cop .cop-r .nr { font-size: 30px; }
 @media (prefers-reduced-motion: reduce) { .onde i { animation: none; } }
 .azsel.tre { grid-template-columns: repeat(3, 1fr); }
+
+/* icona sollevata: niente scorrimento col dito */
+#vista.bloccato, #cartella .pann.bloccato { overflow: hidden; }

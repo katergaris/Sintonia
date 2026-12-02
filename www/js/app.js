@@ -593,7 +593,12 @@ function pagAltro() {
 }
 
 /* ---------- render ---------- */
+var tRender = null;
+/* durante un gesto col dito non si ridisegna (il telefono perderebbe il dito): si aspetta la fine */
+function gestoInCorso() { return !!(tLungo || tocco && (tocco.armato || tocco.via) || riga && riga.via); }
 function render() {
+  clearTimeout(tRender); tRender = null;
+  if (gestoInCorso()) { tRender = setTimeout(render, 150); return; }
   var top = V.pila[V.pila.length - 1], chiave, html;
   if (top && top.tipo === 'podcast') { chiave = 'pod:' + top.id; html = pagPodcast(top.id); }
   else if (top && top.tipo === 'cerca') { chiave = 'cerca'; html = pagCerca(); }
@@ -1473,7 +1478,7 @@ document.addEventListener('pointerup', function (ev) {
 }, true);
 document.addEventListener('pointerdown', function (ev) {
   if (ev.button > 0) return;
-  if (!ev.isPrimary) { clearTimeout(tLungo); tLungo = null; tap = null; if (tocco && !tocco.via) { var su0 = $('.sollevato'); if (su0) su0.classList.remove('sollevato'); tocco = null; } return; }
+  if (!ev.isPrimary) { clearTimeout(tLungo); tLungo = null; tap = null; if (tocco && !tocco.via) { var su0 = $('.sollevato'); if (su0) su0.classList.remove('sollevato'); tocco = null; sbloccaScorrimento(); } return; }
   tap = { x: ev.clientX, y: ev.clientY, t: Date.now(), id: ev.pointerId, el: ev.target };
   if (tocco && !tocco.via && !tocco.armato) tocco = null; // gesto precedente rimasto a metà
   var el = ev.target.closest('[data-k]');
@@ -1524,6 +1529,7 @@ document.addEventListener('pointerdown', function (ev) {
       if (!document.body.contains(el)) return;
       el.classList.add('sollevato');
       tocco = { el: el, k: k, ctx: TRASC[dove], cont: cont, x: x0, y: y0, via: false, armato: true, dove: dove };
+      bloccaScorrimento();
       try { document.documentElement.setPointerCapture(pid0); } catch (e) {}
     }, 420);
     document.addEventListener('pointermove', annulla); document.addEventListener('pointerup', annulla); document.addEventListener('pointercancel', annulla);
@@ -1543,7 +1549,8 @@ document.addEventListener('touchstart', function (e) {
   if (e.touches.length !== 2) return;
   var c = e.target.closest && e.target.closest('#griglia, #cartella .pann, #vista .pagina');
   if (!c) return;
-  clearTimeout(tLungo); tLungo = null; tocco = null; tap = null;
+  if (tocco && tocco.via) return; // un'icona è già in mano: il secondo dito non conta
+  clearTimeout(tLungo); tLungo = null; tocco = null; tap = null; sbloccaScorrimento();
   pizzico = { d0: distTocchi(e.touches), dove: e.target.closest('#cartella') ? 'cartella' : 'libreria' };
 }, { passive: true });
 document.addEventListener('touchmove', function (e) {
@@ -1615,6 +1622,11 @@ function conFlip(cont, muta) {
   cont.getBoundingClientRect(); // applica le posizioni di partenza prima dell'animazione
   els.forEach(function (e) { if (e.style.transform) { e.style.transition = MORBIDO; e.style.transform = ''; } });
 }
+/* icona sollevata: la pagina non scorre più col dito, neanche se era ancora in movimento quando è stata toccata
+   (in quel caso Android ignora preventDefault finché c'è qualcosa da scorrere) */
+var bloccato = null;
+function bloccaScorrimento() { sbloccaScorrimento(); bloccato = scorritore(); bloccato.classList.add('bloccato'); }
+function sbloccaScorrimento() { if (bloccato) bloccato.classList.remove('bloccato'); bloccato = null; }
 function scorritore() { return tocco.cont.closest('#cartella') ? $('#cartella .pann') : vista; }
 function posFantasma(x, y) { fantasma.style.transform = 'translate3d(' + (x - tocco.dx) + 'px,' + (y - tocco.dy) + 'px,0) scale(1.06)'; }
 function cercaBersaglio(x, y) {
@@ -1687,7 +1699,7 @@ function muoviA(x, y) {
 function fineTocco() {
   if (!tocco) return;
   var t = tocco;
-  tocco = null; ultimoPunto = null;
+  tocco = null; ultimoPunto = null; sbloccaScorrimento();
   if (giroScorri) { cancelAnimationFrame(giroScorri); giroScorri = 0; }
   var su = $('.sollevato'); if (su) su.classList.toggle('sollevato', false);
   if (!t.via) {
