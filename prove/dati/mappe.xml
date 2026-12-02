@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>Mappe</title><itunes:author>Studio Atlante</itunes:author>
+<description>Podcast di prova Mappe, inventato per le prove di Sintonia.</description><item><title>Mappe: puntata 11</title><guid>mappe-11</guid><pubDate>Wed, 02 Dec 2026 09:02:01 -0000</pubDate>
+<itunes:duration>00:20</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a1.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 11 di <b>Mappe</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Mappe: puntata 10</title><guid>mappe-10</guid><pubDate>Sun, 29 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>12</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a2.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 10 di <b>Mappe</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Mappe: puntata 9</title><guid>mappe-9</guid><pubDate>Thu, 26 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>00:20</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a1.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 9 di <b>Mappe</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Mappe: puntata 8</title><guid>mappe-8</guid><pubDate>Mon, 23 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>12</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a2.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 8 di <b>Mappe</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Mappe: puntata 7</title><guid>mappe-7</guid><pubDate>Fri, 20 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>00:20</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a1.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 7 di <b>Mappe</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Mappe: puntata 6</title><guid>mappe-6</guid><pubDate>Tue, 17 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>12</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a2.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 6 di <b>Mappe</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Mappe: puntata 5</title><guid>mappe-5</guid><pubDate>Sat, 14 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>00:20</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a1.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 5 di <b>Mappe</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Mappe: puntata 4</title><guid>mappe-4</guid><pubDate>Wed, 11 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>12</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a2.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 4 di <b>Mappe</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Mappe: puntata 3</title><guid>mappe-3</guid><pubDate>Sun, 08 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>00:20</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a1.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 3 di <b>Mappe</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Mappe: puntata 2</title><guid>mappe-2</guid><pubDate>Thu, 05 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>12</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a2.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 2 di <b>Mappe</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Mappe: puntata 1</title><guid>mappe-1</guid><pubDate>Mon, 02 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>00:20</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a1.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 1 di <b>Mappe</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item></channel></rss>

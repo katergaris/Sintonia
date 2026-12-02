@@ -1,0 +1,1047 @@
+/* Interfaccia di Sintonia: viste, fogli, lettore, trascinamento. */
+'use strict';
+
+var VERSIONE = '0.1.0';
+var V = { scheda: 'libreria', pila: [], riordina: false, riordinaCart: false, cartella: null, filtroNov: 'tutte', filtroEp: 'tutte', quanteEp: 80, cerca: { q: '', ris: null }, anteprima: null, liberi: 0, aggiornando: false, timerFine: 0, timerEp: false };
+var playing = false, inCarica = false, ultimoSalvataggio = 0, chiaveVista = '';
+function $(s, r) { return (r || document).querySelector(s); }
+var vista = $('#vista');
+
+/* ---------- strati (pagine, fogli, lettore, cartella) e tasto indietro ---------- */
+var STRATI = [], attesaPop = [], ignoraPop = 0;
+function apriStrato(nome) { STRATI.push(nome); history.pushState({ s: STRATI.length }, ''); }
+function chiudiStrato(nome) {
+  return new Promise(function (ok) {
+    if (STRATI[STRATI.length - 1] !== nome) { ok(); return; }
+    attesaPop.push(ok); history.back();
+  });
+}
+window.addEventListener('popstate', function () {
+  if (ignoraPop) { ignoraPop--; return; }
+  var n = STRATI.pop();
+  if (n === 'foglio') nascondiFoglio();
+  else if (n === 'lettore') $('#lettore').classList.remove('aperto');
+  else if (n === 'cartella') { $('#cartella').classList.remove('aperto'); V.cartella = null; V.riordinaCart = false; render(); }
+  else if (n === 'pagina') { V.pila.pop(); render(); }
+  var f = attesaPop.shift();
+  if (f) setTimeout(f, 0);
+});
+history.replaceState({ s: 0 }, '');
+
+function apri(p) { V.pila.push(p); apriStrato('pagina'); render(); vista.scrollTop = 0; }
+function vaiScheda(s) {
+  var n = STRATI.length;
+  if (n) { STRATI = []; ignoraPop = 1; history.go(-n); nascondiFoglio(); $('#lettore').classList.remove('aperto'); $('#cartella').classList.remove('aperto'); V.cartella = null; }
+  V.pila = []; V.scheda = s; V.riordina = false;
+  render(); vista.scrollTop = 0;
+}
+
+/* ---------- fogli ---------- */
+var foglioAperto = false, suFoglio = null;
+function apriFoglio(html, dopo) {
+  var f = $('#foglio');
+  f.innerHTML = '<div class="maniglia-f"></div>' + html;
+  suFoglio = dopo || null;
+  if (!foglioAperto) { foglioAperto = true; apriStrato('foglio'); f.scrollTop = 0; }
+  f.classList.add('aperto'); $('#velo').classList.add('aperto');
+  if (suFoglio) suFoglio(f);
+}
+function nascondiFoglio() { foglioAperto = false; $('#foglio').classList.remove('aperto'); $('#velo').classList.remove('aperto'); }
+function chiudiFoglio() { return foglioAperto ? chiudiStrato('foglio') : Promise.resolve(); }
+$('#velo').addEventListener('click', function () { chiudiFoglio(); });
+function conferma(titolo, testoSi, rosso) {
+  return new Promise(function (ok) {
+    window._conferma = ok;
+    apriFoglio('<h2>' + esc(titolo) + '</h2><div class="due" style="margin-top:16px"><button class="btn l" data-a="confNo">Annulla</button><button class="btn' + (rosso ? '' : ' n') + '" ' + (rosso ? 'style="background:#b3261e"' : '') + ' data-a="confSi">' + esc(testoSi) + '</button></div>');
+  });
+}
+function chiediTesto(titolo, valore, testoSi) {
+  return new Promise(function (ok) {
+    window._testo = ok;
+    apriFoglio('<h2>' + esc(titolo) + '</h2><input class="campo" id="campo-t" value="' + esc(valore || '') + '" style="margin:12px 0"><button class="btn" style="width:100%" data-a="testoOk">' + esc(testoSi || 'OK') + '</button>', function (f) {
+      var c = $('#campo-t', f); setTimeout(function () { c.focus(); c.select(); }, 250);
+      c.addEventListener('keydown', function (e) { if (e.key === 'Enter') AZ.testoOk(); });
+    });
+  });
+}
+var tToast;
+function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tToast); tToast = setTimeout(function () { el.classList.remove('on'); }, 2600); }
+
+/* ---------- pezzi comuni ---------- */
+function colore(s) { return 'hsl(' + (parseInt(hash(s || '?'), 36) % 360) + ',36%,40%)'; }
+function iniziali(t) {
+  var p = String(t || '?').split(/\s+/).filter(function (w) { return w.length > 2; });
+  return (p.length ? p.slice(0, 2).map(function (w) { return w[0]; }).join('') : String(t || '?')[0]).toUpperCase();
+}
+function cop(p, img) {
+  img = img || (p && p.img);
+  return '<div class="cop" style="--c:' + colore(p && (p.titolo || p.id)) + '"><span class="ini">' + esc(iniziali(p && p.titolo)) + '</span>' +
+    (img ? '<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="' + esc(img) + '" onerror="this.className=\'rotta\'" alt="">' : '') + '</div>';
+}
+function anello(perc, r) {
+  r = r || 17; var c = 2 * Math.PI * r, d = 2 * (r + 3);
+  return '<svg class="anello" viewBox="0 0 ' + d + ' ' + d + '"><circle cx="' + d / 2 + '" cy="' + d / 2 + '" r="' + r + '" fill="none" stroke="#ddd3c2" stroke-width="3"/><circle cx="' + d / 2 + '" cy="' + d / 2 + '" r="' + r + '" fill="none" stroke="#e2531f" stroke-width="3" stroke-linecap="round" stroke-dasharray="' + (c * perc / 100) + ' ' + c + '" transform="rotate(-90 ' + d / 2 + ' ' + d / 2 + ')"/></svg>';
+}
+function percDl(e) { var d = S.dl[e.id]; if (!d) return 0; var t = d.totale > 0 ? d.totale : e.bytes; return t ? Math.min(99, Math.round(d.letti / t * 100)) : 0; }
+function btnDl(e) {
+  if (S.dl[e.id]) return '<button class="ib" data-a="dl" data-id="' + e.id + '" data-dl="' + e.id + '">' + anello(percDl(e)) + I('x', 14, 2.4) + '</button>';
+  if (e.file) return '<button class="ib ok" data-a="dl" data-id="' + e.id + '">' + I('scaricata', 22) + '</button>';
+  return '<button class="ib" data-a="dl" data-id="' + e.id + '">' + I('scarica', 22) + '</button>';
+}
+function btnPlay(e) {
+  var ora = e.id === S.corrente && playing;
+  return '<button class="ib play" data-a="playEp" data-id="' + e.id + '">' + I(ora ? 'pausa' : 'play', 18) + '</button>';
+}
+function infoEp(e) {
+  var s = [dataBreve(e.data)];
+  if (e.pos > 5 && e.dur) s.push('<span class="ar">−' + durataBreve(e.dur - e.pos) + '</span>');
+  else if (e.dur) s.push(durataBreve(e.dur));
+  if (e.ascoltata) s.push('ascoltata');
+  return s.filter(Boolean).join(' · ');
+}
+function rigaEp(e, conCop) {
+  var p = S.podcast[e.pid] || {};
+  return '<div class="riga' + (e.ascoltata ? ' ascoltata' : '') + '" data-a="ep" data-id="' + e.id + '">' +
+    (conCop ? '<div class="c">' + cop(p, e.img) + '</div>' : '') +
+    '<div class="t">' + (conCop ? '<small>' + esc(p.titolo) + '</small>' : '') + '<b>' + esc(e.titolo) + '</b><span>' + infoEp(e) + '</span>' +
+    (e.pos > 5 && e.dur && !e.ascoltata ? '<div class="prog"><i style="width:' + Math.min(100, e.pos / e.dur * 100) + '%"></i></div>' : '') +
+    '</div>' + btnDl(e) + btnPlay(e) + '</div>';
+}
+function testa(titolo, destra, indietro) {
+  return '<div class="testa">' + (indietro ? '<button class="indietro" data-a="indietro">' + I('indietroFreccia', 24, 2.2) + '</button>' : '') +
+    '<h1>' + esc(titolo) + '</h1><span class="spazio"></span>' + (destra || '') + '</div>';
+}
+
+/* ---------- libreria ---------- */
+function misure() {
+  var n = S.imp.colonne || 3, W = Math.min(window.innerWidth, 640) - 32, gap = 12;
+  return { n: n, W: W, gap: gap, rgap: 22, cw: (W - gap * (n - 1)) / n };
+}
+function pagLibreria() {
+  var m = misure();
+  var t = '<div class="testa"><button class="sw" data-a="sezioni"><span class="q">' + I('mic', 20, 2) + '</span><h1>Podcast</h1><span class="fr">' + I('giu', 22, 2.4) + '</span></button><span class="spazio"></span>' +
+    '<button class="tb" data-a="cerca">' + I('cerca', 22) + '</button><button class="tb" data-a="menuPiu">' + I('piu', 22) + '</button></div>';
+  if (!S.ordine.length) {
+    return t + '<div class="vuoto">' + I('mic', 48, 1.4) + '<span>Libreria vuota</span></div>' +
+      '<div style="display:grid;gap:10px"><button class="btn" data-a="cerca">' + I('cerca', 20, 2.2) + ' Cerca un podcast</button>' +
+      '<button class="btn l" data-a="importaOPML">' + I('importa', 20) + ' Importa da un\'altra app</button></div>';
+  }
+  return t + (V.riordina ? '<div class="barra-riordina"><span>Riordina</span><button data-a="fineRiordina">Fatto</button></div>' : '') +
+    '<div class="griglia' + (V.riordina ? ' riordina' : '') + '" id="griglia" data-trascina="libreria" style="grid-template-columns:repeat(' + m.n + ',1fr);grid-auto-rows:' + m.cw + 'px">' +
+    S.ordine.map(function (o) { return celVoce(o, m); }).join('') +
+    (V.riordina ? '' : '<div class="cel"><button class="nuova-cel" style="width:100%" data-a="cerca">' + I('piu', 26) + '</button></div>') + '</div>';
+}
+function ultimaDaAscoltare(pid) { return (S.ep[pid] || []).find(function (e) { return !e.ascoltata; }); }
+function celVoce(o, m) {
+  var k = o.t + ':' + o.id;
+  if (o.t === 'p') {
+    var p = S.podcast[o.id], n = nuoveDi(o.id), b = n ? '<span class="badge">' + n + '</span>' : '';
+    var fs = 'font-size:' + Math.round(m.cw / 5) + 'px';
+    if (o.dim === '2' && m.n > 2) {
+      var u = ultimaDaAscoltare(o.id);
+      return '<div class="cel pod2" style="grid-column:span 2;grid-row:span 2;' + fs + '" data-k="' + k + '" data-lp="voce" data-a="apriPod" data-id="' + o.id + '">' + cop(p) + '<div class="vel"></div>' + b +
+        (u ? '<div class="tx"><small>' + (u.nuova ? 'NUOVA' : dataBreve(u.data).toUpperCase()) + '</small><b>' + esc(u.titolo) + '</b></div><button class="play-t" data-a="playEp" data-id="' + u.id + '">' + I(u.id === S.corrente && playing ? 'pausa' : 'play', 22) + '</button>' : '') + '</div>';
+    }
+    if (o.dim === '21' && m.n > 2) {
+      var u2 = ultimaDaAscoltare(o.id);
+      return '<div class="cel" style="grid-column:span 2;' + fs + '" data-k="' + k + '" data-lp="voce" data-a="apriPod" data-id="' + o.id + '"><div class="pod21">' + cop(p) +
+        '<div class="tx"><b>' + esc(p.titolo) + '</b><span>' + (u2 ? esc(u2.titolo) : '') + '</span></div></div>' + b + '</div>';
+    }
+    return '<div class="cel" style="' + fs + '" data-k="' + k + '" data-lp="voce" data-a="apriPod" data-id="' + o.id + '">' + cop(p) + b + '</div>';
+  }
+  var c = S.cartelle[o.id], tot = c.pids.reduce(function (s, pid) { return s + nuoveDi(pid); }, 0);
+  var bc = tot ? '<span class="badge">' + tot + '</span>' : '';
+  if (o.dim === 'piccola' || m.n < 3 && o.dim !== 'larga') {
+    return '<div class="cel" data-k="' + k + '" data-lp="voce" data-a="apriCart" data-id="' + o.id + '"><div class="cart p">' +
+      c.pids.slice(0, 4).map(function (pid) { return cop(S.podcast[pid]); }).join('') + '</div>' + bc + '<div class="nome">' + esc(c.nome) + '</div></div>';
+  }
+  var testaC = '<div class="cart-t" data-a="apriCart" data-id="' + o.id + '">' + I('cartella', 15, 2.2) + '<span>' + esc(c.nome) + '</span>' + (tot ? '<em>' + tot + '</em>' : '') + '</div>';
+  function copIn(pid, s) {
+    var nn = nuoveDi(pid);
+    return '<div class="cel" style="font-size:' + Math.round(s / 4.5) + 'px" data-a="apriPod" data-id="' + pid + '">' + cop(S.podcast[pid]) + (nn ? '<span class="badge' + (s < 56 ? ' s' : '') + '">' + nn + '</span>' : '') + '</div>';
+  }
+  function grappolo(pids) { return '<div class="grappolo" data-a="apriCart" data-id="' + o.id + '">' + pids.slice(0, 4).map(function (pid) { return cop(S.podcast[pid]); }).join('') + '</div>'; }
+  if (o.dim === 'larga') {
+    var righe = m.cw < 90 ? 2 : 1, h = righe * m.cw + (righe - 1) * m.rgap, s = Math.floor(h - 40);
+    var quanti = Math.max(1, Math.floor((m.W - 20 + 10) / (s + 10)));
+    var vis = c.pids.length > quanti ? c.pids.slice(0, quanti - 1) : c.pids;
+    return '<div class="cel" style="grid-column:1/-1;grid-row:span ' + righe + '" data-k="' + k + '" data-lp="voce"><div class="cart l">' + testaC +
+      '<div class="in l" style="height:' + s + 'px">' + vis.map(function (pid) { return '<div style="width:' + s + 'px;height:' + s + 'px;flex:none">' + copIn(pid, s) + '</div>'; }).join('') +
+      (c.pids.length > quanti ? '<div style="width:' + s + 'px;height:' + s + 'px;flex:none">' + grappolo(c.pids.slice(quanti - 1)) + '</div>' : '') + '</div></div></div>';
+  }
+  var w = 2 * m.cw + m.gap, hh = 2 * m.cw + m.rgap, lato = Math.min(w - 20, hh - 42);
+  var d = 2, sz = (lato - 8) / 2;
+  if (o.dim === 'grande' && (lato - 12) / 3 >= 44) { d = 3; sz = (lato - 12) / 3; }
+  var posti = d * d, mostra = c.pids.length > posti ? c.pids.slice(0, posti - 1) : c.pids;
+  return '<div class="cel" style="grid-column:span 2;grid-row:span 2" data-k="' + k + '" data-lp="voce"><div class="cart">' + testaC +
+    '<div class="in" style="grid-template-columns:repeat(' + d + ',' + sz + 'px);grid-auto-rows:' + sz + 'px;gap:' + (d === 3 ? 6 : 8) + 'px">' +
+    mostra.map(function (pid) { return copIn(pid, sz); }).join('') + (c.pids.length > posti ? grappolo(c.pids.slice(posti - 1)) : '') + '</div></div></div>';
+}
+
+/* ---------- cartella aperta ---------- */
+function renderCartella() {
+  var cid = V.cartella, c = S.cartelle[cid], el = $('#cartella');
+  if (!c) return;
+  var o = voce('c', cid), nuove = c.pids.reduce(function (s, pid) { return s + nuoveDi(pid); }, 0);
+  el.innerHTML = '<div style="display:flex;justify-content:flex-end"><button class="tb" data-a="chiudiCart">' + I('x', 22) + '</button></div>' +
+    '<button class="tit" data-a="rinominaCart">' + esc(c.nome) + ' ' + I('matita', 18) + '</button>' +
+    '<div class="sotto">' + c.pids.length + ' podcast' + (nuove ? ' · ' + nuove + ' nuove' : '') + '</div>' +
+    '<div class="pann' + (V.riordinaCart ? ' riordina' : '') + '" data-trascina="cartella">' + c.pids.map(function (pid) {
+      var n = nuoveDi(pid);
+      return '<div class="cel" data-k="p:' + pid + '" data-a="apriPod" data-id="' + pid + '" data-lp="voceCart">' + cop(S.podcast[pid]) + (n ? '<span class="badge">' + n + '</span>' : '') + '</div>';
+    }).join('') + '</div>' +
+    '<div class="piede"><div class="dims" style="background:var(--bianco);padding:8px;border-radius:20px;margin:0">' + dimsCartella(o.dim, 'dimCartAperta') + '</div>' +
+    '<div class="due" style="margin:0"><button class="btn l" data-a="aggiungiACart">' + I('piu', 20) + ' Aggiungi</button><button class="btn ' + (V.riordinaCart ? '' : 'n') + '" data-a="riordinaCart">' + (V.riordinaCart ? 'Fatto' : I('ordina', 20) + ' Riordina') + '</button></div></div>';
+}
+function dimsCartella(att, az) {
+  function ic(c, n, s) { return '<i style="grid-template-columns:repeat(' + c + ',' + s + 'px)">' + ('<s style="height:' + s + 'px"></s>').repeat(n) + '</i>'; }
+  return [['piccola', 'Piccola', ic(2, 4, 8)], ['media', 'Media', ic(2, 4, 12)], ['grande', 'Grande', ic(3, 9, 7)], ['larga', 'Larga', ic(4, 4, 6)]].map(function (d) {
+    return '<button class="' + (att === d[0] ? 'on' : '') + '" data-a="' + az + '" data-v="' + d[0] + '">' + d[2] + d[1] + '</button>';
+  }).join('');
+}
+function dimsPodcast(att) {
+  function ic(c, r, s) { return '<i style="grid-template-columns:repeat(' + c + ',' + s + 'px)">' + ('<s style="height:' + s + 'px"></s>').repeat(c * r) + '</i>'; }
+  return [['1', '1×1', ic(1, 1, 14)], ['21', '2×1', ic(2, 1, 12)], ['2', '2×2', ic(2, 2, 12)]].map(function (d) {
+    return '<button class="' + (att === d[0] ? 'on' : '') + '" data-a="dimPod" data-v="' + d[0] + '">' + d[2] + d[1] + '</button>';
+  }).join('');
+}
+
+/* ---------- scheda podcast ---------- */
+function pagPodcast(pid) {
+  var p = S.podcast[pid], an = !p && V.anteprima;
+  if (!p && !an) return testa('', '', true);
+  var info = p || an.pod, lista = p ? S.ep[pid] || [] : an.ep;
+  var f = V.filtroEp;
+  var vis = !p ? lista : lista.filter(function (e) { return f === 'tutte' || f === 'da' && !e.ascoltata || f === 'scaricate' && e.file; });
+  var h = '<div class="testa"><button class="indietro" data-a="indietro">' + I('indietroFreccia', 24, 2.2) + '</button><span class="spazio"></span>' +
+    (p ? '<button class="tb" data-a="aggiornaPod" data-id="' + pid + '">' + I('aggiorna', 22) + '</button><button class="tb" data-a="impPod" data-id="' + pid + '">' + I('impost', 22) + '</button><button class="tb" data-a="menuPod" data-id="' + pid + '">' + I('altro', 22) + '</button>' : '') + '</div>' +
+    '<div class="scheda-p"><div class="c">' + cop(info) + '</div><div><h2>' + esc(info.titolo) + '</h2><div class="aut">' + esc(info.autore) + '</div></div></div>' +
+    (info.descr ? '<div class="descr" data-a="espandi">' + esc(info.descr.replace(/<[^>]+>/g, ' ')) + '</div>' : '');
+  if (!p) {
+    return h + '<button class="btn" style="width:100%;margin-bottom:8px" data-a="iscriviAnteprima">' + I('piu', 20, 2.2) + ' Iscriviti</button>' +
+      '<h3 class="sez">' + lista.length + ' puntate</h3>' + lista.slice(0, 50).map(function (e) {
+        return '<div class="riga"><div class="t"><b>' + esc(e.titolo) + '</b><span>' + dataBreve(e.data) + (e.dur ? ' · ' + durataBreve(e.dur) : '') + '</span></div></div>';
+      }).join('');
+  }
+  return h + '<div class="chips">' + [['tutte', 'Tutte'], ['da', 'Da ascoltare'], ['scaricate', 'Scaricate']].map(function (c) {
+    return '<button class="chip' + (f === c[0] ? ' on' : '') + '" data-a="filtroEp" data-v="' + c[0] + '">' + c[1] + '</button>';
+  }).join('') + '</div>' +
+    (vis.length ? vis.slice(0, V.quanteEp).map(function (e) { return rigaEp(e, false); }).join('') : '<div class="vuoto">' + I('mic', 40, 1.4) + '<span>Nessuna puntata</span></div>') +
+    (vis.length > V.quanteEp ? '<button class="btn l" style="width:100%;margin-top:12px" data-a="altreEp">Altre ' + Math.min(80, vis.length - V.quanteEp) + '</button>' : '');
+}
+
+/* ---------- ricerca ---------- */
+function pagCerca() {
+  return testa('Cerca', '', true) + '<input class="campo" id="campo-cerca" type="search" enterkeyhint="search" placeholder="Nome del podcast o indirizzo RSS" value="' + esc(V.cerca.q) + '">' +
+    '<div id="ris" style="margin-top:8px">' + risCerca() + '</div>';
+}
+function risCerca() {
+  var q = V.cerca.q.trim();
+  if (/^https?:\/\//i.test(q)) return '<button class="btn" style="width:100%;margin-top:6px" data-a="aggiungiUrl">' + I('link', 20) + ' Aggiungi questo feed</button>';
+  if (V.cerca.car) return '<div class="vuoto"><div class="carica"></div></div>';
+  if (!V.cerca.ris) return '';
+  if (!V.cerca.ris.length) return '<div class="vuoto">' + I('cerca', 40, 1.4) + '<span>Nessun risultato</span></div>';
+  return V.cerca.ris.map(function (r, i) {
+    var gia = S.podcast['p' + hash(r.url)];
+    return '<div class="riga" data-a="anteprima" data-i="' + i + '"><div class="c">' + cop(r) + '</div><div class="t"><b>' + esc(r.titolo) + '</b><span>' + esc(r.autore) + '</span></div>' +
+      (gia ? '<span class="ib ok">' + I('scaricata', 24) + '</span>' : '<button class="ib bordo" data-a="iscriviRis" data-i="' + i + '">' + I('piu', 20, 2.2) + '</button>') + '</div>';
+  }).join('');
+}
+var cercaRimbalzo = rimbalzo(function () { faiRicerca(); }, 550);
+function faiRicerca() {
+  var q = V.cerca.q.trim();
+  if (!q || /^https?:\/\//i.test(q)) { $('#ris') && ($('#ris').innerHTML = risCerca()); return; }
+  V.cerca.car = true; $('#ris') && ($('#ris').innerHTML = risCerca());
+  var mia = q;
+  cercaPodcast(q).then(function (r) { if (V.cerca.q.trim() !== mia) return; V.cerca.ris = r; }, function () { V.cerca.ris = []; toast('Ricerca non riuscita'); })
+    .then(function () { V.cerca.car = false; if ($('#ris')) $('#ris').innerHTML = risCerca(); });
+}
+
+/* ---------- novità, coda, download, altro ---------- */
+function tutteNuove() {
+  var l = [];
+  Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { if (e.nuova && !e.ascoltata) l.push(e); }); });
+  return l.sort(function (a, b) { return b.data - a.data; });
+}
+function pagNovita() {
+  var tutte = tutteNuove(), f = V.filtroNov;
+  var cids = S.ordine.filter(function (o) { return o.t === 'c'; }).map(function (o) { return o.id; });
+  var vis = f === 'tutte' ? tutte : tutte.filter(function (e) { return S.cartelle[f] && S.cartelle[f].pids.indexOf(e.pid) >= 0; });
+  return testa('Novità', '<button class="tb" data-a="aggiornaTutti">' + (V.aggiornando ? '<div class="carica"></div>' : I('aggiorna', 22)) + '</button>' +
+    (vis.length ? '<button class="tb" data-a="archiviaTutte">' + I('archivia', 22) + '</button>' : '')) +
+    (cids.length ? '<div class="chips"><button class="chip' + (f === 'tutte' ? ' on' : '') + '" data-a="filtroNov" data-v="tutte">Tutte</button>' + cids.map(function (cid) {
+      var n = tutte.filter(function (e) { return S.cartelle[cid].pids.indexOf(e.pid) >= 0; }).length;
+      return '<button class="chip' + (f === cid ? ' on' : '') + '" data-a="filtroNov" data-v="' + cid + '">' + esc(S.cartelle[cid].nome) + (n ? ' <em>' + n + '</em>' : '') + '</button>';
+    }).join('') + '</div>' : '') +
+    (vis.length ? vis.map(function (e) { return rigaEp(e, true); }).join('') : '<div class="vuoto">' + I('novita', 48, 1.4) + '<span>Niente di nuovo</span></div>');
+}
+function pagCoda() {
+  var cor = S.corrente && puntata(S.corrente);
+  return testa('Coda', S.coda.length > 1 ? '<button class="tb" data-a="mischia">' + I('mischia', 22) + '</button>' : '') +
+    (cor ? '<h3 class="sez">In ascolto</h3>' + rigaEp(cor, true) : '') +
+    (S.coda.length ? '<h3 class="sez"><span>Prossime · ' + S.coda.length + '</span><button data-a="svuotaCoda">Svuota</button></h3><div data-trascina="coda">' + S.coda.map(function (eid) {
+      var e = puntata(eid), p = S.podcast[e.pid] || {};
+      return '<div class="riga" data-k="e:' + eid + '" data-a="ep" data-id="' + eid + '"><span class="maniglia ib">' + I('maniglia', 22) + '</span><div class="c">' + cop(p, e.img) + '</div><div class="t"><small>' + esc(p.titolo) + '</small><b>' + esc(e.titolo) + '</b><span>' + infoEp(e) + '</span></div>' +
+        '<button class="ib" data-a="togliCoda" data-id="' + eid + '">' + I('x', 18) + '</button></div>';
+    }).join('') + '</div>' : (cor ? '' : '<div class="vuoto">' + I('coda', 48, 1.4) + '<span>Coda vuota</span></div>'));
+}
+function regolaTesto(pid) {
+  var i = impPod(pid);
+  if (i.auto) return i.tieni ? 'Auto · ultime ' + i.tieni : 'Auto';
+  return i.tieni ? 'Ultime ' + i.tieni : 'Manuale';
+}
+function pagDownload() {
+  var sc = scaricate(), usati = sc.reduce(function (s, e) { return s + (e.fileBytes || 0); }, 0);
+  var inCorso = Object.keys(S.dl).map(puntata).filter(Boolean);
+  var daScaricare = S.coda.map(puntata).filter(function (e) { return e && !e.file && !S.dl[e.id]; });
+  var ascoltate = sc.filter(function (e) { return e.ascoltata && e.id !== S.corrente; });
+  var liberabili = ascoltate.reduce(function (s, e) { return s + (e.fileBytes || 0); }, 0);
+  var perc = V.liberi ? Math.min(100, usati / (usati + V.liberi) * 100) : 0;
+  var h = testa('Download') + '<div class="spazio-c"><div class="r"><b>' + byte(usati) + '</b><small>' + sc.length + ' puntate</small></div><div class="bar"><i style="width:' + Math.max(perc, usati ? 1 : 0) + '%"></i></div><small>' + (V.liberi ? byte(V.liberi) + ' liberi sul telefono' : '') + '</small></div>' +
+    '<div class="due"><button class="btn" data-a="scaricaCoda"' + (daScaricare.length ? '' : ' disabled') + '>' + I('scarica', 18, 2.2) + ' Scarica la coda' + (daScaricare.length ? ' (' + daScaricare.length + ')' : '') + '</button>' +
+    '<button class="btn l" data-a="liberaSpazio"' + (ascoltate.length ? '' : ' disabled') + '>' + I('cestino', 18) + ' Libera ' + byte(liberabili) + '</button></div>';
+  if (inCorso.length) {
+    h += '<h3 class="sez"><span>In corso · ' + inCorso.length + '</span><button data-a="annullaTutti">Annulla tutti</button></h3>' + inCorso.map(function (e) {
+      var p = S.podcast[e.pid] || {};
+      return '<div class="riga" data-a="ep" data-id="' + e.id + '"><div class="c">' + cop(p, e.img) + '</div><div class="t"><b>' + esc(e.titolo) + '</b><span data-dlt="' + e.id + '">' + percDl(e) + '%</span><div class="prog"><i data-dlb="' + e.id + '" style="width:' + percDl(e) + '%"></i></div></div><button class="ib bordo" data-a="dl" data-id="' + e.id + '">' + I('x', 16) + '</button></div>';
+    }).join('');
+  }
+  h += '<h3 class="sez">Scaricate</h3>';
+  if (!sc.length) return h + '<div class="vuoto">' + I('scarica', 44, 1.4) + '<span>Nessuna puntata scaricata</span></div>' + regoleSenzaFile();
+  var perPod = {};
+  sc.forEach(function (e) { (perPod[e.pid] = perPod[e.pid] || []).push(e); });
+  ordinePodcast().forEach(function (pid) {
+    var l = perPod[pid]; if (!l) return;
+    var p = S.podcast[pid];
+    h += '<div class="gruppo"><div class="gtesta"><div class="c">' + cop(p) + '</div><b>' + esc(p.titolo) + '</b><button class="regola" data-a="impPod" data-id="' + pid + '">' + regolaTesto(pid) + ' ' + I('giu', 14, 2.2) + '</button></div>' +
+      l.sort(function (a, b) { return b.data - a.data; }).map(function (e) {
+        return '<div class="riga' + (e.ascoltata ? ' ascoltata' : '') + '" data-a="ep" data-id="' + e.id + '"><span class="ib ok" style="width:28px">' + I('scaricata', 20) + '</span><div class="t"><b>' + esc(e.titolo) + '</b><span>' + infoEp(e) + ' · ' + byte(e.fileBytes) + '</span></div>' + btnPlay(e) + '</div>';
+      }).join('') + '</div>';
+  });
+  return h + regoleSenzaFile(perPod);
+}
+function regoleSenzaFile(perPod) {
+  var auto = ordinePodcast().filter(function (pid) { return impPod(pid).auto && !(perPod && perPod[pid]); });
+  if (!auto.length) return '';
+  return '<h3 class="sez">Download automatico</h3><div class="lista">' + auto.map(function (pid) {
+    return '<button class="voce" data-a="impPod" data-id="' + pid + '"><span class="t">' + esc(S.podcast[pid].titolo) + '</span><span class="v">' + regolaTesto(pid) + '</span></button>';
+  }).join('') + '</div>';
+}
+function ordinePodcast() {
+  var l = [];
+  S.ordine.forEach(function (o) { if (o.t === 'p') l.push(o.id); else if (S.cartelle[o.id]) l = l.concat(S.cartelle[o.id].pids); });
+  return l.filter(function (pid) { return S.podcast[pid]; });
+}
+function seg(az, valori, att) {
+  return '<div class="seg">' + valori.map(function (v) { return '<button class="' + (String(v[0]) === String(att) ? 'on' : '') + '" data-a="' + az + '" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>';
+}
+function pagAltro() {
+  var ult = S.imp.ultimoAgg ? dataBreve(S.imp.ultimoAgg) + ' ' + new Date(S.imp.ultimoAgg).toTimeString().slice(0, 5) : '';
+  return testa('Altro') +
+    '<h3 class="sez">Libreria</h3><div class="lista">' +
+    '<button class="voce" data-a="importaOPML">' + I('importa', 22) + '<span class="t">Importa OPML</span></button>' +
+    '<button class="voce" data-a="esportaOPML">' + I('esporta', 22) + '<span class="t">Esporta OPML</span></button>' +
+    '<button class="voce" data-a="esportaCopia">' + I('archivia', 22) + '<span class="t">Esporta copia completa</span></button>' +
+    '<button class="voce" data-a="ripristina">' + I('aggiorna', 22) + '<span class="t">Ripristina una copia</span></button></div>' +
+    '<h3 class="sez">Aspetto</h3><div class="lista"><div class="voce">' + I('griglia', 22) + '<span class="t">Colonne</span>' + seg('colonne', [[3, '3'], [4, '4'], [5, '5']], S.imp.colonne) + '</div></div>' +
+    '<h3 class="sez">Lettore</h3><div class="lista">' +
+    '<div class="voce">' + Isalto(-1, S.imp.indietro, 22) + '<span class="t">Indietro</span>' + seg('saltoInd', [[10, '10'], [15, '15'], [30, '30']], S.imp.indietro) + '</div>' +
+    '<div class="voce">' + Isalto(1, S.imp.avanti, 22) + '<span class="t">Avanti</span>' + seg('saltoAv', [[15, '15'], [30, '30'], [45, '45'], [60, '60']], S.imp.avanti) + '</div>' +
+    '<button class="voce" data-a="silenzi">' + I('silenzio', 22) + '<span class="t">Togli i silenzi</span><span class="int' + (S.imp.silenzi ? ' on' : '') + '"></span></button></div>' +
+    '<h3 class="sez">Aggiornamenti</h3><div class="lista"><button class="voce" data-a="aggiornaTutti">' + I('aggiorna', 22) + '<span class="t">Aggiorna i podcast</span><span class="v">' + (V.aggiornando ? '<div class="carica"></div>' : ult) + '</span></button></div>' +
+    '<h3 class="sez">Sintonia</h3><div class="lista"><div class="voce">' + I('mic', 22) + '<span class="t">Versione</span><span class="v">' + VERSIONE + '</span></div>' +
+    '<a class="voce" href="https://github.com/katergaris/Sintonia" target="_blank" style="color:inherit;text-decoration:none">' + I('link', 22) + '<span class="t">Codice sorgente</span><span class="v">MIT</span></a></div>';
+}
+
+/* ---------- render ---------- */
+function render() {
+  var top = V.pila[V.pila.length - 1], chiave, html;
+  if (top && top.tipo === 'podcast') { chiave = 'pod:' + top.id; html = pagPodcast(top.id); }
+  else if (top && top.tipo === 'cerca') { chiave = 'cerca'; html = pagCerca(); }
+  else { chiave = V.scheda; html = { libreria: pagLibreria, novita: pagNovita, coda: pagCoda, download: pagDownload, altro: pagAltro }[V.scheda](); }
+  var sc = vista.scrollTop;
+  var foc = document.activeElement && document.activeElement.id === 'campo-cerca';
+  vista.innerHTML = '<div class="pagina">' + html + '</div>';
+  if (chiave === chiaveVista) vista.scrollTop = sc;
+  chiaveVista = chiave;
+  if (chiave === 'cerca') {
+    var c = $('#campo-cerca');
+    c.addEventListener('input', function () { V.cerca.q = c.value; if (/^https?:/i.test(c.value.trim())) $('#ris').innerHTML = risCerca(); else cercaRimbalzo(); });
+    c.addEventListener('keydown', function (e) { if (e.key === 'Enter') { c.blur(); faiRicerca(); } });
+    if (foc || !V.cerca.q) setTimeout(function () { c.focus(); }, 60);
+  }
+  renderSchede(); renderMini();
+  if (V.cartella) renderCartella();
+  if ($('#lettore').classList.contains('aperto')) renderLettore();
+}
+function renderSchede() {
+  var n = tutteNuove().length;
+  $('#schede').innerHTML = [['libreria', 'podcast', 'Libreria'], ['novita', 'novita', 'Novità'], ['coda', 'coda', 'Coda'], ['download', 'scarica', 'Download'], ['altro', 'altro', 'Altro']].map(function (t) {
+    var badge = t[0] === 'novita' && n ? '<em>' + (n > 99 ? '99+' : n) + '</em>' : t[0] === 'download' && Object.keys(S.dl).length ? '<em>' + Object.keys(S.dl).length + '</em>' : '';
+    return '<button class="' + (V.scheda === t[0] && !V.pila.length ? 'on' : '') + '" data-a="scheda" data-v="' + t[0] + '">' + I(t[1], 22) + '<span>' + t[2] + '</span>' + badge + '</button>';
+  }).join('');
+}
+function renderMini() {
+  var e = S.corrente && puntata(S.corrente), el = $('#mini');
+  if (!e) { el.innerHTML = ''; return; }
+  var p = S.podcast[e.pid] || {};
+  el.innerHTML = '<div class="mini" data-a="apriLettore"><div class="c">' + cop(p, e.img) + '</div><div class="t"><b>' + esc(e.titolo) + '</b><span>' + esc(p.titolo) + '</span></div>' +
+    '<button class="pp" data-a="pp" id="mini-pp">' + (inCarica && playing ? '<div class="carica" style="border-color:#ffffff55;border-top-color:#fff"></div>' : I(playing ? 'pausa' : 'play', 22)) + '</button><i class="p" id="mini-p" style="width:' + (e.dur ? e.pos / e.dur * 100 : 0) + '%"></i></div>';
+}
+
+/* ---------- lettore a tutto schermo ---------- */
+function velAttuale(e) { var i = impPod(e.pid); return i.vel || S.imp.vel || 1; }
+function fmtVel(v) { return String(Math.round(v * 100) / 100).replace('.', ',') + '×'; }
+function renderLettore() {
+  var e = S.corrente && puntata(S.corrente), el = $('#lettore');
+  if (!e) { el.innerHTML = ''; return; }
+  var p = S.podcast[e.pid] || {}, perc = e.dur ? e.pos / e.dur * 100 : 0;
+  var tm = V.timerEp ? 'Fine' : V.timerFine ? Math.max(1, Math.ceil((V.timerFine - Date.now()) / 60000)) + '′' : '';
+  el.innerHTML = '<button class="lt-giu" data-a="chiudiLettore">' + I('giu', 30, 2.2) + '</button>' +
+    '<div class="lt-cop">' + cop(p, e.img) + '</div>' +
+    '<div class="lt-tit">' + esc(e.titolo) + '</div><div class="lt-pod" data-a="vaiPodcast" data-id="' + e.pid + '">' + esc(p.titolo) + '</div>' +
+    '<div class="lt-barra" id="lt-barra"><div class="bg"></div><div class="fg" id="lt-fg" style="width:' + perc + '%"></div><div class="pal" id="lt-pal" style="left:' + perc + '%"></div></div>' +
+    '<div class="lt-tempi"><span id="lt-pos">' + durata(e.pos) + '</span><span id="lt-rest">−' + durata(Math.max(0, (e.dur || 0) - e.pos)) + '</span></div>' +
+    '<div class="lt-ctrl"><button class="s" data-a="indietroS">' + Isalto(-1, S.imp.indietro, 42) + '</button><button class="g" data-a="pp" id="lt-pp">' + I(playing ? 'pausa' : 'play', 36) + '</button><button class="s" data-a="avantiS">' + Isalto(1, S.imp.avanti, 42) + '</button></div>' +
+    '<div class="lt-extra"><button class="' + (velAttuale(e) !== 1 ? 'on' : '') + '" data-a="fVel"><b>' + fmtVel(velAttuale(e)) + '</b>Velocità</button>' +
+    '<button class="' + (tm ? 'on' : '') + '" data-a="fTimer"><b id="lt-timer">' + (tm || I('luna', 22)) + '</b>Timer</button>' +
+    '<button class="' + (S.imp.silenzi ? 'on' : '') + '" data-a="silenzi"><b>' + I('silenzio', 22) + '</b>Silenzi</button>' +
+    '<button data-a="segnalibro"><b>' + I('segnalibro', 22) + '</b>Segna</button>' +
+    '<button data-a="vaiCoda"><b>' + I('coda', 22) + '</b>Coda</button></div>';
+  var barra = $('#lt-barra');
+  barra.addEventListener('pointerdown', function (ev) {
+    barra.setPointerCapture(ev.pointerId);
+    var r = barra.getBoundingClientRect();
+    function a(x) { var f = Math.max(0, Math.min(1, (x - r.left) / r.width)); $('#lt-fg').style.width = $('#lt-pal').style.left = f * 100 + '%'; $('#lt-pos').textContent = durata(f * (e.dur || 0)); return f; }
+    var f = a(ev.clientX);
+    function mv(ev2) { f = a(ev2.clientX); }
+    function su() { barra.removeEventListener('pointermove', mv); barra.removeEventListener('pointerup', su); if (e.dur) { e.pos = f * e.dur; Lettore.vai(e.pos); } trascinaBarra = false; }
+    trascinaBarra = true;
+    barra.addEventListener('pointermove', mv); barra.addEventListener('pointerup', su);
+  });
+}
+var trascinaBarra = false;
+function aggiornaTempo() {
+  var e = S.corrente && puntata(S.corrente);
+  if (!e) return;
+  var perc = e.dur ? Math.min(100, e.pos / e.dur * 100) : 0;
+  var mp = $('#mini-p'); if (mp) mp.style.width = perc + '%';
+  if (!trascinaBarra && $('#lt-fg')) {
+    $('#lt-fg').style.width = $('#lt-pal').style.left = perc + '%';
+    $('#lt-pos').textContent = durata(e.pos);
+    $('#lt-rest').textContent = '−' + durata(Math.max(0, (e.dur || 0) - e.pos));
+  }
+  if (V.timerFine && $('#lt-timer')) $('#lt-timer').textContent = Math.max(1, Math.ceil((V.timerFine - Date.now()) / 60000)) + '′';
+}
+
+/* ---------- riproduzione ---------- */
+function prepara(e, play, pos) {
+  var p = S.podcast[e.pid] || {}, imp = impPod(e.pid);
+  var start = pos != null ? pos : e.pos || 0;
+  if (!start && imp.inizio) start = imp.inizio;
+  inCarica = play;
+  return Lettore.carica({ id: e.id, url: e.file || e.url, titolo: e.titolo, autore: p.titolo || '', img: e.img || p.img || '', pos: start, vel: velAttuale(e), play: play })
+    .then(function () { return Lettore.silenzi(!!S.imp.silenzi); })
+    .catch(function (err) { toast('Riproduzione non riuscita'); console.error(err); });
+}
+function ascolta(eid, pos) {
+  var e = puntata(eid);
+  if (!e) return;
+  if (S.corrente && S.corrente !== eid) { var vec = puntata(S.corrente); if (vec) salvaPuntata(vec); }
+  S.corrente = eid;
+  S.coda = S.coda.filter(function (x) { return x !== eid; });
+  if (e.ascoltata) { e.ascoltata = false; e.pos = 0; }
+  e.nuova = false;
+  playing = true;
+  salvaPuntata(e); salvaStato();
+  prepara(e, true, pos);
+  render();
+}
+function finita() {
+  var e = S.corrente && puntata(S.corrente);
+  if (!e) return;
+  segnaAscoltata(e, true);
+  if (impPod(e.pid).cancella && e.file) eliminaFile(e);
+  var dopo = S.coda.shift();
+  if (dopo && puntata(dopo) && !V.timerEp) ascolta(dopo);
+  else { playing = false; if (V.timerEp) { V.timerEp = false; Lettore.timer(0, false); } salvaStato(); render(); }
+}
+Lettore.on('stato', function (d) {
+  var e = S.corrente && puntata(S.corrente);
+  if (!e || (d.id && d.id !== e.id)) return;
+  var cambiato = d.playing !== playing || !!d.caricamento !== inCarica;
+  playing = !!d.playing; inCarica = !!d.caricamento;
+  if (d.pos != null && (d.playing || d.pos > 0)) e.pos = d.pos;
+  if (d.dur) e.dur = d.dur;
+  var imp = impPod(e.pid);
+  if (imp.fine && e.dur && d.playing && e.pos >= e.dur - imp.fine) { finita(); return; }
+  if (Date.now() - ultimoSalvataggio > 15000 || cambiato && !playing) { ultimoSalvataggio = Date.now(); salvaPuntata(e); }
+  if (cambiato) aggiornaPlay(); else aggiornaTempo();
+});
+Lettore.on('fine', function () { finita(); });
+Lettore.on('errore', function (d) { playing = false; inCarica = false; aggiornaPlay(); toast('Impossibile riprodurre la puntata'); console.warn(d); });
+Lettore.on('timer', function () { V.timerFine = 0; playing = false; aggiornaPlay(); });
+function aggiornaPlay() {
+  renderMini();
+  if ($('#lettore').classList.contains('aperto')) { var b = $('#lt-pp'); if (b) b.innerHTML = I(playing ? 'pausa' : 'play', 36); aggiornaTempo(); }
+  document.querySelectorAll('[data-a="playEp"]').forEach(function (b) {
+    var ora = b.dataset.id === S.corrente && playing;
+    b.innerHTML = I(ora ? 'pausa' : 'play', b.classList.contains('play-t') ? 22 : 18);
+  });
+}
+
+/* ---------- download ---------- */
+Scarichi.on(function (d) {
+  var e = puntata(d.id);
+  if (!e) return;
+  if (d.fatto) {
+    delete S.dl[d.id]; e.file = d.file; e.fileBytes = d.bytes || 0; salvaPuntata(e);
+    applicaRegole(e.pid, []);
+    render();
+  } else if (d.errore || d.annullato) {
+    delete S.dl[d.id];
+    if (d.errore) toast('Download non riuscito: ' + e.titolo.slice(0, 40));
+    render();
+  } else {
+    S.dl[d.id] = { letti: d.letti, totale: d.totale };
+    var p = percDl(e);
+    document.querySelectorAll('[data-dl="' + d.id + '"]').forEach(function (b) { b.innerHTML = anello(p) + I('x', 14, 2.4); });
+    var t = $('[data-dlt="' + d.id + '"]'); if (t) t.textContent = p + '% · ' + byte(d.letti);
+    var bb = $('[data-dlb="' + d.id + '"]'); if (bb) bb.style.width = p + '%';
+  }
+});
+
+/* ---------- importazione ed esportazione ---------- */
+var modoFile = '';
+$('#file').addEventListener('change', function () {
+  var f = this.files[0]; this.value = '';
+  if (!f) return;
+  f.text().then(function (t) {
+    if (modoFile === 'copia') ripristinaCopia(t); else importaOPML(t);
+  });
+});
+function importaOPML(testo) {
+  var feed;
+  try { feed = leggiOPML(testo); } catch (e) { toast(e.message); return; }
+  if (!feed.length) { toast('Nessun podcast nel file'); return; }
+  var agg = 0, gia = 0, ko = [], fatti = 0, i = 0;
+  function mostra() {
+    apriFoglio('<h2>Importazione</h2><div class="sotto">' + fatti + ' / ' + feed.length + '</div><div class="prog" style="height:8px"><i style="width:' + fatti / feed.length * 100 + '%"></i></div>');
+  }
+  mostra();
+  var cartellePerNome = {};
+  Object.keys(S.cartelle).forEach(function (c) { cartellePerNome[S.cartelle[c].nome] = c; });
+  return new Promise(function (ok) {
+    function prossimo() {
+      if (i >= feed.length) return;
+      var f = feed[i++];
+      var pid = 'p' + hash(f.url);
+      var pr = S.podcast[pid] ? (gia++, Promise.resolve(null)) : iscrivi(f.url).then(function (id) { agg++; return id; }, function () { ko.push(f); return null; });
+      pr.then(function (id) {
+        if (id && f.cartella) {
+          var cid = cartellePerNome[f.cartella] || (cartellePerNome[f.cartella] = creaCartella(f.cartella, []));
+          spostaIn(id, cid);
+        }
+        fatti++;
+        if (foglioAperto) mostra();
+        if (fatti === feed.length) ok(); else prossimo();
+      });
+    }
+    for (var k = 0; k < 4; k++) prossimo();
+  }).then(function () {
+    window._falliti = ko;
+    apriFoglio('<h2>Importazione finita</h2><div class="lista" style="margin-top:12px"><div class="voce"><span class="t">Aggiunti</span><span class="v">' + agg + '</span></div>' +
+      '<div class="voce"><span class="t">Già presenti</span><span class="v">' + gia + '</span></div><div class="voce"><span class="t">Non riusciti</span><span class="v">' + ko.length + '</span></div></div>' +
+      (ko.length ? '<div class="note" style="font-size:13px;color:var(--ink2);margin-bottom:12px">' + ko.map(function (f) { return esc(f.titolo); }).join(' · ') + '</div>' : '') +
+      '<div style="display:grid;gap:10px">' + (ko.length ? '<button class="btn l" data-a="riprovaFalliti">' + I('aggiorna', 20) + ' Riprova i non riusciti</button>' : '') +
+      (agg ? '<button class="btn l" data-a="nuovaCartella">' + I('cartella', 20) + ' Sistema nelle cartelle</button>' : '') + '<button class="btn" data-a="chiudiFoglio">Fatto</button></div>');
+    salvaStato(); render();
+  });
+}
+function esportaOPML() {
+  var gruppi = [{ nome: null, podcast: [] }];
+  S.ordine.forEach(function (o) {
+    if (o.t === 'p') gruppi[0].podcast.push(S.podcast[o.id]);
+    else gruppi.push({ nome: S.cartelle[o.id].nome, podcast: S.cartelle[o.id].pids.map(function (pid) { return S.podcast[pid]; }) });
+  });
+  Scarichi.salvaFile('sintonia.opml', 'text/x-opml', scriviOPML(gruppi)).then(function (r) { if (r && r.salvato) toast('OPML salvato'); });
+}
+function esportaCopia() {
+  var ep = {};
+  Object.keys(S.ep).forEach(function (pid) {
+    ep[pid] = S.ep[pid].map(function (e) { var c = {}; for (var k in e) if (k !== 'note' && k !== 'file' && k !== 'fileBytes') c[k] = e[k]; return c; });
+  });
+  var copia = { app: 'sintonia', formato: 1, data: new Date().toISOString(), podcast: S.podcast, ep: ep,
+    stato: { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp } };
+  var d = new Date(), nome = 'sintonia-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
+  Scarichi.salvaFile(nome, 'application/json', JSON.stringify(copia)).then(function (r) { if (r && r.salvato) toast('Copia salvata'); });
+}
+function ripristinaCopia(testo) {
+  var c;
+  try { c = JSON.parse(testo); } catch (e) { toast('File non valido'); return; }
+  if (!c || c.app !== 'sintonia') { toast('Non è una copia di Sintonia'); return; }
+  conferma('Sostituire la libreria con la copia?', 'Ripristina', true).then(function (si) {
+    if (!si) return;
+    scaricate().forEach(function (e) { Scarichi.elimina(e.file); });
+    Lettore.ferma();
+    S.podcast = c.podcast || {}; S.ep = c.ep || {};
+    Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { e.file = ''; e.fileBytes = 0; e.note = e.note || ''; }); });
+    var st = c.stato || {};
+    S.ordine = st.ordine || []; S.cartelle = st.cartelle || {}; S.coda = st.coda || []; S.corrente = st.corrente || null; S.segnalibri = st.segnalibri || [];
+    if (st.imp) for (var k in st.imp) S.imp[k] = st.imp[k];
+    rifaiIndice();
+    DB.scrivi('podcast', S.podcast);
+    Object.keys(S.ep).forEach(function (pid) { DB.scrivi('ep:' + pid, S.ep[pid]); });
+    salvaStato(); playing = false;
+    if (S.corrente && puntata(S.corrente)) prepara(puntata(S.corrente), false);
+    vaiScheda('libreria');
+    toast('Copia ripristinata');
+    aggiornaTuttiUI();
+  });
+}
+function aggiornaTuttiUI(silenzioso) {
+  if (V.aggiornando) return;
+  V.aggiornando = true; render();
+  aggiornaTutti().then(function (r) {
+    V.aggiornando = false; S.imp.ultimoAgg = Date.now(); salvaStato(); render();
+    if (!silenzioso) toast(r.nuove ? r.nuove + (r.nuove === 1 ? ' puntata nuova' : ' puntate nuove') : 'Nessuna puntata nuova');
+  });
+}
+
+/* ---------- fogli specifici ---------- */
+function foglioEp(eid) {
+  var e = puntata(eid); if (!e) return;
+  var p = S.podcast[e.pid] || {}, ora = e.id === S.corrente && playing;
+  var sb = S.segnalibri.filter(function (s) { return s.eid === eid; });
+  apriFoglio('<h2>' + esc(e.titolo) + '</h2><div class="sotto">' + esc(p.titolo) + ' · ' + infoEp(e) + '</div>' +
+    '<div class="azioni">' +
+    '<button data-a="playEp" data-id="' + eid + '" data-chiudi="1">' + I(ora ? 'pausa' : 'play', 24) + (ora ? 'Pausa' : 'Ascolta') + '</button>' +
+    '<button data-a="codaDopo" data-id="' + eid + '">' + I('coda', 24) + 'Dopo questa</button>' +
+    '<button data-a="codaFondo" data-id="' + eid + '">' + I('coda', 24) + 'In fondo</button>' +
+    '<button data-a="dl" data-id="' + eid + '" data-chiudi="1">' + I(e.file ? 'cestino' : 'scarica', 24) + (e.file ? 'Elimina file' : S.dl[eid] ? 'Annulla' : 'Scarica') + '</button>' +
+    '<button data-a="ascoltata" data-id="' + eid + '">' + I(e.ascoltata ? 'aggiorna' : 'spunta', 24) + (e.ascoltata ? 'Da ascoltare' : 'Ascoltata') + '</button>' +
+    (e.nuova ? '<button data-a="archivia" data-id="' + eid + '">' + I('archivia', 24) + 'Archivia</button>' : '<button data-a="vaiPodcast" data-id="' + e.pid + '">' + I('podcast', 24) + 'Podcast</button>') +
+    '</div>' +
+    (sb.length ? '<h3 class="sez">Segnalibri</h3><div class="lista">' + sb.map(function (s) {
+      return '<button class="voce" data-a="tempo" data-id="' + eid + '" data-t="' + s.pos + '">' + I('segnalibro', 20) + '<span class="t">' + durata(s.pos) + '</span><span class="v">' + dataBreve(s.quando) + '</span></button>';
+    }).join('') + '</div>' : '') +
+    '<div class="note" data-id="' + eid + '">' + noteSicure(e.note) + '</div>');
+}
+function foglioImpPod(pid) {
+  var i = impPod(pid), p = S.podcast[pid];
+  function sc(chiave, valori) {
+    return '<div class="griglia-scelte">' + valori.map(function (v) { return '<button class="' + (i[chiave] === v[0] ? 'on' : '') + '" data-a="impPodV" data-id="' + pid + '" data-k="' + chiave + '" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>';
+  }
+  apriFoglio('<h2>' + esc(p.titolo) + '</h2>' +
+    '<div class="lista" style="margin-top:12px"><button class="voce" data-a="impPodB" data-id="' + pid + '" data-k="auto">' + I('scarica', 22) + '<span class="t">Scarica le nuove puntate</span><span class="int' + (i.auto ? ' on' : '') + '"></span></button>' +
+    '<button class="voce" data-a="impPodB" data-id="' + pid + '" data-k="cancella">' + I('cestino', 22) + '<span class="t">Elimina dopo l\'ascolto</span><span class="int' + (i.cancella ? ' on' : '') + '"></span></button></div>' +
+    '<h3 class="sez">Tieni scaricate</h3>' + sc('tieni', [[0, 'Tutte'], [1, '1'], [3, '3'], [5, '5'], [10, '10']]) +
+    '<h3 class="sez">Velocità</h3>' + sc('vel', [[0, 'Generale'], [1, '1×'], [1.2, '1,2×'], [1.4, '1,4×'], [1.6, '1,6×'], [2, '2×']]) +
+    '<h3 class="sez">Salta l\'inizio</h3>' + sc('inizio', [[0, 'No'], [10, '10 s'], [20, '20 s'], [30, '30 s'], [60, '1 min'], [90, '1,5 min']]) +
+    '<h3 class="sez">Salta la fine</h3>' + sc('fine', [[0, 'No'], [10, '10 s'], [20, '20 s'], [30, '30 s'], [60, '1 min']]));
+}
+function foglioVel() {
+  var e = puntata(S.corrente); if (!e) return;
+  var v = velAttuale(e), pp = impPod(e.pid).vel > 0;
+  apriFoglio('<h2>Velocità</h2><div class="griglia-scelte">' + [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2, 2.5, 3].map(function (x) {
+    return '<button class="' + (Math.abs(x - v) < .01 ? 'on' : '') + '" data-a="velV" data-v="' + x + '">' + fmtVel(x) + '</button>';
+  }).join('') + '</div><div class="lista"><button class="voce" data-a="velSoloPod">' + I('mic', 22) + '<span class="t">Solo per questo podcast</span><span class="int' + (pp ? ' on' : '') + '"></span></button></div>');
+}
+function foglioTimer() {
+  var att = V.timerEp ? 'ep' : V.timerFine ? 'min' : '';
+  apriFoglio('<h2>Timer</h2><div class="griglia-scelte">' + [5, 10, 15, 30, 45, 60, 90].map(function (m) {
+    return '<button data-a="timerV" data-v="' + m + '">' + m + ' min</button>';
+  }).join('') + '<button class="' + (att === 'ep' ? 'on' : '') + '" data-a="timerV" data-v="ep">Fine puntata</button></div>' +
+    (att ? '<button class="btn l" style="width:100%" data-a="timerV" data-v="0">Spegni il timer</button>' : ''));
+}
+function foglioSposta(pid) {
+  var da = cartellaDi(pid);
+  apriFoglio('<h2>Sposta in</h2><div class="menu-v">' +
+    S.ordine.filter(function (o) { return o.t === 'c'; }).map(function (o) {
+      return '<button data-a="spostaV" data-id="' + pid + '" data-v="' + o.id + '">' + I('cartella', 22) + esc(S.cartelle[o.id].nome) + (da === o.id ? '<span class="dx">' + I('spunta', 20, 2.4) + '</span>' : '') + '</button>';
+    }).join('') +
+    '<button data-a="spostaNuova" data-id="' + pid + '">' + I('piu', 22) + 'Nuova cartella</button>' +
+    (da ? '<button data-a="spostaV" data-id="' + pid + '" data-v="">' + I('podcast', 22) + 'Fuori dalle cartelle</button>' : '') + '</div>');
+}
+var selezione = {};
+function foglioSeleziona(titolo, pre, fatto) {
+  selezione = {}; (pre || []).forEach(function (p) { selezione[p] = 1; });
+  window._selFatto = fatto;
+  apriFoglio('<h2>' + esc(titolo) + '</h2><div id="sel-lista">' + ordinePodcast().map(function (pid) {
+    var p = S.podcast[pid];
+    return '<button class="sel' + (selezione[pid] ? ' on' : '') + '" data-a="selToggle" data-id="' + pid + '"><div class="c">' + cop(p) + '</div><b>' + esc(p.titolo) + '</b><span class="box">' + I('spunta', 16, 3) + '</span></button>';
+  }).join('') + '</div><button class="btn" style="width:100%;margin-top:14px;position:sticky;bottom:0" data-a="selFatto">Conferma</button>');
+}
+
+/* ---------- azioni ---------- */
+var AZ = {
+  scheda: function (el) { vaiScheda(el.dataset.v); },
+  indietro: function () { chiudiStrato('pagina'); },
+  chiudiFoglio: function () { chiudiFoglio(); },
+  confSi: function () { chiudiFoglio().then(function () { if (window._conferma) window._conferma(true); }); },
+  confNo: function () { chiudiFoglio().then(function () { if (window._conferma) window._conferma(false); }); },
+  testoOk: function () { var v = $('#campo-t').value.trim(); chiudiFoglio().then(function () { if (window._testo) window._testo(v); }); },
+  sezioni: function () {
+    apriFoglio('<h2>Sezioni</h2><div class="menu-v">' +
+      '<button data-a="chiudiFoglio"><span class="q" style="background:#e2531f">' + I('mic', 22, 2) + '</span><span>Podcast<small>' + Object.keys(S.podcast).length + ' podcast</small></span><span class="dx">' + I('spunta', 22, 2.4) + '</span></button>' +
+      [['libro', 'Audiolibri', '#3d5a80'], ['radio', 'Radio', '#8a5a44'], ['nota', 'Musica', '#6d597a']].map(function (s) {
+        return '<button class="spento" data-a="presto"><span class="q" style="background:' + s[2] + ';opacity:.45">' + I(s[0], 22, 2) + '</span><span>' + s[1] + '<small>Presto</small></span></button>';
+      }).join('') + '</div>');
+  },
+  presto: function () { toast('In arrivo nelle prossime versioni'); },
+  cerca: function () { chiudiFoglio().then(function () { apri({ tipo: 'cerca' }); }); },
+  menuPiu: function () {
+    apriFoglio('<div class="menu-v">' +
+      '<button data-a="cerca">' + I('cerca', 22) + 'Cerca un podcast</button>' +
+      '<button data-a="aggiungiRss">' + I('link', 22) + 'Aggiungi da indirizzo RSS</button>' +
+      '<button data-a="importaOPML">' + I('importa', 22) + 'Importa OPML</button>' +
+      '<button data-a="nuovaCartella">' + I('cartella', 22) + 'Nuova cartella</button>' +
+      '<button data-a="avviaRiordina">' + I('ordina', 22) + 'Riordina</button>' +
+      '<button data-a="aggiornaTutti" data-chiudi="1">' + I('aggiorna', 22) + 'Aggiorna i podcast</button></div>');
+  },
+  aggiungiRss: function () {
+    chiediTesto('Indirizzo RSS', 'https://', 'Aggiungi').then(function (u) {
+      if (!u || !/^https?:\/\/.+/.test(u)) return;
+      toast('Aggiunta in corso…');
+      iscrivi(u).then(function (pid) { render(); apri({ tipo: 'podcast', id: pid }); }, function (e) { toast('Feed non valido: ' + e.message); });
+    });
+  },
+  aggiungiUrl: function () {
+    var u = V.cerca.q.trim(); toast('Aggiunta in corso…');
+    iscrivi(u).then(function (pid) { V.pila.pop(); V.pila.push({ tipo: 'podcast', id: pid }); render(); }, function (e) { toast('Feed non valido: ' + e.message); });
+  },
+  importaOPML: function () { chiudiFoglio().then(function () { modoFile = 'opml'; $('#file').click(); }); },
+  esportaOPML: esportaOPML,
+  esportaCopia: esportaCopia,
+  ripristina: function () { modoFile = 'copia'; $('#file').click(); },
+  riprovaFalliti: function () {
+    var ko = window._falliti || [];
+    importaOPML(scriviOPML([{ nome: null, podcast: ko.map(function (f) { return { titolo: f.titolo, url: f.url }; }) }]));
+  },
+  nuovaCartella: function () {
+    chiediTesto('Nuova cartella', '', 'Avanti').then(function (nome) {
+      if (!nome) return;
+      setTimeout(function () {
+        foglioSeleziona(nome, [], function (pids) { creaCartella(nome, pids); render(); });
+      }, 50);
+    });
+  },
+  avviaRiordina: function () { chiudiFoglio().then(function () { if (V.pila.length || V.scheda !== 'libreria') vaiScheda('libreria'); V.riordina = true; render(); }); },
+  fineRiordina: function () { V.riordina = false; salvaStato(); render(); },
+  aggiornaTutti: function (el) { if (el && el.dataset.chiudi) chiudiFoglio(); aggiornaTuttiUI(); },
+  apriPod: function (el) { V.filtroEp = 'tutte'; V.quanteEp = 80; var go = function () { apri({ tipo: 'podcast', id: el.dataset.id }); }; if (V.cartella) chiudiStrato('cartella').then(go); else go(); },
+  apriCart: function (el) {
+    V.cartella = el.dataset.id; V.riordinaCart = false;
+    renderCartella(); $('#cartella').classList.add('aperto'); apriStrato('cartella');
+  },
+  chiudiCart: function () { chiudiStrato('cartella'); },
+  rinominaCart: function () {
+    var c = S.cartelle[V.cartella];
+    chiediTesto('Nome della cartella', c.nome, 'Salva').then(function (n) { if (n) { c.nome = n; salvaStato(); render(); } });
+  },
+  dimCartAperta: function (el) { voce('c', V.cartella).dim = el.dataset.v; salvaStato(); render(); },
+  riordinaCart: function () { V.riordinaCart = !V.riordinaCart; salvaStato(); renderCartella(); },
+  aggiungiACart: function () {
+    var cid = V.cartella;
+    foglioSeleziona('Aggiungi a ' + S.cartelle[cid].nome, S.cartelle[cid].pids, function (pids) {
+      S.cartelle[cid].pids.slice().forEach(function (pid) { if (pids.indexOf(pid) < 0) spostaIn(pid, null); });
+      pids.forEach(function (pid) { if (S.cartelle[cid].pids.indexOf(pid) < 0) spostaIn(pid, cid); });
+      render();
+    });
+  },
+  selToggle: function (el) { var id = el.dataset.id; if (selezione[id]) delete selezione[id]; else selezione[id] = 1; el.classList.toggle('on', !!selezione[id]); },
+  selFatto: function () {
+    var pids = ordinePodcast().filter(function (p) { return selezione[p]; });
+    chiudiFoglio().then(function () { if (window._selFatto) window._selFatto(pids); });
+  },
+  menuVoce: function (k) {
+    var t = k.split(':')[0], id = k.split(':')[1], o = voce(t, id);
+    if (t === 'p') {
+      var p = S.podcast[id];
+      apriFoglio('<h2>' + esc(p.titolo) + '</h2><div class="dims" style="grid-template-columns:repeat(3,1fr)" data-id="' + id + '">' + dimsPodcast(o ? o.dim : '1') + '</div><div class="menu-v">' +
+        '<button data-a="apriPod" data-id="' + id + '" data-chiudi="1">' + I('podcast', 22) + 'Apri</button>' +
+        '<button data-a="sposta" data-id="' + id + '">' + I('cartella', 22) + 'Sposta in cartella</button>' +
+        '<button data-a="avviaRiordina">' + I('ordina', 22) + 'Riordina</button>' +
+        '<button class="rosso" data-a="disiscrivi" data-id="' + id + '">' + I('cestino', 22) + 'Annulla iscrizione</button></div>');
+      window._dimId = id;
+    } else {
+      var c = S.cartelle[id];
+      apriFoglio('<h2>' + esc(c.nome) + '</h2><div class="dims">' + dimsCartella(o.dim, 'dimCart') + '</div><div class="menu-v">' +
+        '<button data-a="apriCartDaMenu" data-id="' + id + '">' + I('cartella', 22) + 'Apri</button>' +
+        '<button data-a="rinominaCartId" data-id="' + id + '">' + I('matita', 22) + 'Rinomina</button>' +
+        '<button data-a="avviaRiordina">' + I('ordina', 22) + 'Riordina</button>' +
+        '<button class="rosso" data-a="eliminaCart" data-id="' + id + '">' + I('cestino', 22) + 'Elimina cartella</button></div>');
+      window._dimId = id;
+    }
+  },
+  voceCart: function (k) {
+    var id = k.split(':')[1], p = S.podcast[id];
+    apriFoglio('<h2>' + esc(p.titolo) + '</h2><div class="menu-v">' +
+      '<button data-a="apriPod" data-id="' + id + '" data-chiudi="1">' + I('podcast', 22) + 'Apri</button>' +
+      '<button data-a="togliDaCart" data-id="' + id + '">' + I('esporta', 22) + 'Togli dalla cartella</button>' +
+      '<button data-a="sposta" data-id="' + id + '">' + I('cartella', 22) + 'Sposta in altra cartella</button>' +
+      '<button class="rosso" data-a="disiscrivi" data-id="' + id + '">' + I('cestino', 22) + 'Annulla iscrizione</button></div>');
+  },
+  dimPod: function (el) { var o = voce('p', window._dimId); if (o) { o.dim = el.dataset.v; salvaStato(); render(); el.parentNode.innerHTML = dimsPodcast(o.dim); } },
+  dimCart: function (el) { var o = voce('c', window._dimId); o.dim = el.dataset.v; salvaStato(); render(); el.parentNode.innerHTML = dimsCartella(o.dim, 'dimCart'); },
+  apriCartDaMenu: function (el) { chiudiFoglio().then(function () { AZ.apriCart(el); }); },
+  rinominaCartId: function (el) {
+    var c = S.cartelle[el.dataset.id];
+    chiediTesto('Nome della cartella', c.nome, 'Salva').then(function (n) { if (n) { c.nome = n; salvaStato(); render(); } });
+  },
+  eliminaCart: function (el) {
+    conferma('Eliminare la cartella? I podcast restano.', 'Elimina', true).then(function (si) { if (si) { eliminaCartella(el.dataset.id); render(); } });
+  },
+  sposta: function (el) { foglioSposta(el.dataset.id); },
+  spostaV: function (el) { spostaIn(el.dataset.id, el.dataset.v || null); chiudiFoglio(); render(); },
+  spostaNuova: function (el) {
+    var pid = el.dataset.id;
+    chiediTesto('Nuova cartella', '', 'Crea').then(function (n) { if (n) { creaCartella(n, [pid]); render(); } });
+  },
+  togliDaCart: function (el) { spostaIn(el.dataset.id, null); chiudiFoglio(); render(); },
+  disiscrivi: function (el) {
+    var pid = el.dataset.id, p = S.podcast[pid];
+    conferma('Annullare l\'iscrizione a ' + p.titolo + '?', 'Annulla iscrizione', true).then(function (si) {
+      if (!si) return;
+      if (S.corrente && puntata(S.corrente) && puntata(S.corrente).pid === pid) { Lettore.ferma(); playing = false; }
+      disiscrivi(pid);
+      var top = V.pila[V.pila.length - 1];
+      if (top && top.id === pid) chiudiStrato('pagina'); else render();
+    });
+  },
+  menuPod: function (el) { AZ.menuVoce('p:' + el.dataset.id); },
+  aggiornaPod: function (el) {
+    toast('Aggiornamento…');
+    aggiorna(el.dataset.id).then(function (n) { render(); toast(n.length ? n.length + ' nuove' : 'Nessuna puntata nuova'); }, function () { toast('Aggiornamento non riuscito'); });
+  },
+  impPod: function (el) { foglioImpPod(el.dataset.id); },
+  impPodV: function (el) {
+    var p = S.podcast[el.dataset.id]; p.imp = p.imp || {};
+    p.imp[el.dataset.k] = parseFloat(el.dataset.v);
+    salvaPodcast(p.id); applicaRegole(p.id, []);
+    if (el.dataset.k === 'vel' && S.corrente && puntata(S.corrente).pid === p.id) Lettore.velocita(velAttuale(puntata(S.corrente)));
+    foglioImpPod(p.id); render();
+  },
+  impPodB: function (el) {
+    var p = S.podcast[el.dataset.id]; p.imp = p.imp || {};
+    p.imp[el.dataset.k] = !impPod(p.id)[el.dataset.k];
+    if (el.dataset.k === 'auto' && p.imp.auto) { var u = (S.ep[p.id] || []).find(function (e) { return !e.ascoltata; }); if (u) scarica(u); }
+    salvaPodcast(p.id); foglioImpPod(p.id); render();
+  },
+  espandi: function (el) { el.classList.toggle('aperta'); },
+  filtroEp: function (el) { V.filtroEp = el.dataset.v; V.quanteEp = 80; render(); },
+  altreEp: function () { V.quanteEp += 80; render(); },
+  filtroNov: function (el) { V.filtroNov = el.dataset.v; render(); },
+  anteprima: function (el) {
+    var r = V.cerca.ris[+el.dataset.i];
+    var pid = 'p' + hash(r.url);
+    if (S.podcast[pid]) { apri({ tipo: 'podcast', id: pid }); return; }
+    toast('Caricamento…');
+    leggiFeed(r.url).then(function (f) {
+      f.pod.img = f.pod.img || r.img;
+      V.anteprima = { url: r.url, pod: f.pod, ep: f.ep, info: r };
+      apri({ tipo: 'podcast', id: pid });
+    }, function () { toast('Feed non raggiungibile'); });
+  },
+  iscriviRis: function (el) {
+    var r = V.cerca.ris[+el.dataset.i];
+    el.innerHTML = '<div class="carica"></div>';
+    iscrivi(r.url, r).then(function () { $('#ris').innerHTML = risCerca(); toast('Iscritto a ' + r.titolo); renderSchede(); }, function () { toast('Feed non raggiungibile'); $('#ris').innerHTML = risCerca(); });
+  },
+  iscriviAnteprima: function () {
+    var a = V.anteprima;
+    iscrivi(a.url, a.info).then(function () { V.anteprima = null; render(); toast('Iscritto'); }, function () { toast('Feed non raggiungibile'); });
+  },
+  ep: function (el) { foglioEp(el.dataset.id); },
+  playEp: function (el) {
+    var id = el.dataset.id;
+    var fai = function () { if (id === S.corrente) { if (playing) Lettore.pausa(); else Lettore.play(); } else ascolta(id); };
+    if (el.dataset.chiudi) chiudiFoglio().then(fai); else fai();
+  },
+  dl: function (el) {
+    var e = puntata(el.dataset.id); if (!e) return;
+    if (S.dl[e.id]) { Scarichi.annulla(e.id); return; }
+    if (e.file) {
+      var f = function () { conferma('Eliminare il file scaricato?', 'Elimina', true).then(function (si) { if (si) { eliminaFile(e); render(); } }); };
+      if (foglioAperto) chiudiFoglio().then(function () { setTimeout(f, 30); }); else f();
+      return;
+    }
+    scarica(e); if (el.dataset.chiudi) chiudiFoglio(); render();
+  },
+  codaDopo: function (el) { inCoda(el.dataset.id, 'dopo'); chiudiFoglio(); toast('Dopo questa puntata'); render(); },
+  codaFondo: function (el) { inCoda(el.dataset.id, 'fondo'); chiudiFoglio(); toast('In fondo alla coda'); render(); },
+  ascoltata: function (el) { var e = puntata(el.dataset.id); segnaAscoltata(e, !e.ascoltata); chiudiFoglio(); render(); },
+  archivia: function (el) { var e = puntata(el.dataset.id); e.nuova = false; salvaPuntata(e); chiudiFoglio(); render(); },
+  archiviaTutte: function () {
+    var l = tutteNuove(), f = V.filtroNov;
+    if (f !== 'tutte' && S.cartelle[f]) l = l.filter(function (e) { return S.cartelle[f].pids.indexOf(e.pid) >= 0; });
+    l.forEach(function (e) { e.nuova = false; salvaPuntata(e); }); render();
+  },
+  vaiPodcast: function (el) {
+    var pid = el.dataset.id;
+    var go = function () { V.filtroEp = 'tutte'; apri({ tipo: 'podcast', id: pid }); };
+    if (foglioAperto) chiudiFoglio().then(go);
+    else if ($('#lettore').classList.contains('aperto')) chiudiStrato('lettore').then(go);
+    else go();
+  },
+  tempo: function (el) {
+    var id = el.dataset.id || (el.closest('.note') && el.closest('.note').dataset.id), t = +el.dataset.t;
+    chiudiFoglio().then(function () { if (id === S.corrente) { Lettore.vai(t); Lettore.play(); } else ascolta(id, t); });
+  },
+  togliCoda: function (el) { S.coda = S.coda.filter(function (x) { return x !== el.dataset.id; }); salvaStato(); render(); },
+  svuotaCoda: function () { conferma('Svuotare la coda?', 'Svuota', true).then(function (si) { if (si) { S.coda = []; salvaStato(); render(); } }); },
+  mischia: function () {
+    for (var i = S.coda.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = S.coda[i]; S.coda[i] = S.coda[j]; S.coda[j] = t; }
+    salvaStato(); render();
+  },
+  scaricaCoda: function () { S.coda.map(puntata).forEach(function (e) { if (e) scarica(e); }); render(); },
+  liberaSpazio: function () {
+    var l = scaricate().filter(function (e) { return e.ascoltata && e.id !== S.corrente; });
+    conferma('Eliminare ' + l.length + ' puntate ascoltate?', 'Elimina', true).then(function (si) { if (si) { l.forEach(eliminaFile); render(); aggiornaSpazio(); } });
+  },
+  annullaTutti: function () { Object.keys(S.dl).forEach(function (id) { Scarichi.annulla(id); }); },
+  colonne: function (el) { S.imp.colonne = +el.dataset.v; salvaStato(); render(); },
+  saltoInd: function (el) { S.imp.indietro = +el.dataset.v; salvaStato(); Lettore.salti(S.imp.indietro, S.imp.avanti); render(); },
+  saltoAv: function (el) { S.imp.avanti = +el.dataset.v; salvaStato(); Lettore.salti(S.imp.indietro, S.imp.avanti); render(); },
+  silenzi: function () { S.imp.silenzi = !S.imp.silenzi; salvaStato(); Lettore.silenzi(S.imp.silenzi); render(); if ($('#lettore').classList.contains('aperto')) renderLettore(); },
+  pp: function () {
+    var e = S.corrente && puntata(S.corrente); if (!e) return;
+    if (playing) Lettore.pausa();
+    else Lettore.stato().then(function (st) { if (st && st.id === e.id) Lettore.play(); else prepara(e, true); });
+  },
+  apriLettore: function () { renderLettore(); $('#lettore').classList.add('aperto'); apriStrato('lettore'); },
+  chiudiLettore: function () { chiudiStrato('lettore'); },
+  indietroS: function () { Lettore.salta(-S.imp.indietro); },
+  avantiS: function () { Lettore.salta(S.imp.avanti); },
+  fVel: foglioVel,
+  velV: function (el) {
+    var e = puntata(S.corrente), v = parseFloat(el.dataset.v), p = S.podcast[e.pid];
+    if (impPod(e.pid).vel > 0) { p.imp.vel = v; salvaPodcast(p.id); } else { S.imp.vel = v; salvaStato(); }
+    Lettore.velocita(v); foglioVel(); renderLettore();
+  },
+  velSoloPod: function () {
+    var e = puntata(S.corrente), p = S.podcast[e.pid]; p.imp = p.imp || {};
+    p.imp.vel = impPod(e.pid).vel > 0 ? 0 : (S.imp.vel || 1);
+    salvaPodcast(p.id); Lettore.velocita(velAttuale(e)); foglioVel(); renderLettore();
+  },
+  fTimer: foglioTimer,
+  timerV: function (el) {
+    var v = el.dataset.v;
+    if (v === 'ep') { V.timerEp = true; V.timerFine = 0; Lettore.timer(0, true); }
+    else { V.timerEp = false; V.timerFine = +v ? Date.now() + v * 60000 : 0; Lettore.timer(+v, false); }
+    chiudiFoglio(); renderLettore();
+    if (+v) toast('Pausa tra ' + v + ' min'); else if (v === 'ep') toast('Pausa a fine puntata');
+  },
+  segnalibro: function () {
+    var e = puntata(S.corrente); if (!e) return;
+    S.segnalibri.push({ eid: e.id, pos: Math.round(e.pos), quando: Date.now() });
+    salvaStato(); toast('Segnalibro a ' + durata(e.pos));
+  },
+  vaiCoda: function () { chiudiStrato('lettore').then(function () { vaiScheda('coda'); }); }
+};
+
+/* ---------- clic, pressione lunga e trascinamento ---------- */
+var sopprimi = false;
+document.addEventListener('click', function (ev) {
+  if (sopprimi) { sopprimi = false; ev.preventDefault(); ev.stopPropagation(); return; }
+  var tl = ev.target.closest('a.tempo');
+  if (tl) { ev.preventDefault(); AZ.tempo(tl); return; }
+  var el = ev.target.closest('[data-a]');
+  if (!el) return;
+  if (V.riordina && el.closest('#griglia') && el.dataset.a !== 'fineRiordina') return;
+  if (V.riordinaCart && el.closest('#cartella .pann')) return;
+  var f = AZ[el.dataset.a];
+  if (f) { ev.preventDefault(); f(el, ev); }
+}, true);
+document.addEventListener('contextmenu', function (e) { if (!e.target.closest('input,.note')) e.preventDefault(); });
+
+var TRASC = {
+  libreria: { attiva: function () { return V.riordina; }, lista: function () { return S.ordine.map(function (o) { return o.t + ':' + o.id; }); },
+    sposta: function (da, a) { var l = S.ordine, i = l.findIndex(function (o) { return o.t + ':' + o.id === da; }), j = l.findIndex(function (o) { return o.t + ':' + o.id === a; }); l.splice(j, 0, l.splice(i, 1)[0]); },
+    ridisegna: function () { var g = $('#griglia'), m = misure(); g.innerHTML = S.ordine.map(function (o) { return celVoce(o, m); }).join(''); }, fine: salvaStato },
+  cartella: { attiva: function () { return V.riordinaCart; }, lista: function () { return S.cartelle[V.cartella].pids.map(function (p) { return 'p:' + p; }); },
+    sposta: function (da, a) { var l = S.cartelle[V.cartella].pids, i = l.indexOf(da.slice(2)), j = l.indexOf(a.slice(2)); l.splice(j, 0, l.splice(i, 1)[0]); },
+    ridisegna: renderCartella, fine: function () { salvaStato(); render(); } },
+  coda: { attiva: function () { return true; }, maniglia: '.maniglia', lista: function () { return S.coda.map(function (e) { return 'e:' + e; }); },
+    sposta: function (da, a) { var l = S.coda, i = l.indexOf(da.slice(2)), j = l.indexOf(a.slice(2)); l.splice(j, 0, l.splice(i, 1)[0]); },
+    ridisegna: function () { var c = $('[data-trascina="coda"]'); var tmp = document.createElement('div'); tmp.innerHTML = pagCoda(); var n = tmp.querySelector('[data-trascina="coda"]'); if (c && n) c.innerHTML = n.innerHTML; }, fine: salvaStato }
+};
+var tocco = null, tLungo = null;
+document.addEventListener('pointerdown', function (ev) {
+  if (ev.button > 0) return;
+  var el = ev.target.closest('[data-k]');
+  var cont = el && el.closest('[data-trascina]');
+  var ctx = cont && TRASC[cont.dataset.trascina];
+  if (ctx && ctx.attiva() && (!ctx.maniglia || ev.target.closest(ctx.maniglia))) {
+    tocco = { el: el, k: el.dataset.k, ctx: ctx, cont: cont, x: ev.clientX, y: ev.clientY, via: false };
+    if (ctx.maniglia) ev.preventDefault();
+    return;
+  }
+  var lp = ev.target.closest('[data-lp]');
+  if (lp && lp.dataset.k) {
+    var x0 = ev.clientX, y0 = ev.clientY, k = lp.dataset.k, az = lp.dataset.lp;
+    clearTimeout(tLungo);
+    tLungo = setTimeout(function () { tLungo = null; sopprimi = true; if (navigator.vibrate) navigator.vibrate(12); AZ[az === 'voceCart' ? 'voceCart' : 'menuVoce'](k); setTimeout(function () { sopprimi = false; }, 600); }, 480);
+    var annulla = function (e2) {
+      if (e2.type === 'pointermove' && Math.hypot(e2.clientX - x0, e2.clientY - y0) < 10) return;
+      clearTimeout(tLungo); document.removeEventListener('pointermove', annulla); document.removeEventListener('pointerup', annulla); document.removeEventListener('pointercancel', annulla);
+    };
+    document.addEventListener('pointermove', annulla); document.addEventListener('pointerup', annulla); document.addEventListener('pointercancel', annulla);
+  }
+});
+var fantasma = null;
+document.addEventListener('pointermove', function (ev) {
+  if (!tocco) return;
+  if (!tocco.via) {
+    if (Math.hypot(ev.clientX - tocco.x, ev.clientY - tocco.y) < 8) return;
+    tocco.via = true;
+    var r = tocco.el.getBoundingClientRect();
+    fantasma = tocco.el.cloneNode(true); fantasma.classList.add('fantasma');
+    fantasma.style.cssText += ';left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;animation:none';
+    tocco.dx = ev.clientX - r.left; tocco.dy = ev.clientY - r.top;
+    document.body.appendChild(fantasma);
+    tocco.el.classList.add('trascinato');
+  }
+  ev.preventDefault();
+  fantasma.style.left = ev.clientX - tocco.dx + 'px'; fantasma.style.top = ev.clientY - tocco.dy + 'px';
+  var sotto = document.elementFromPoint(ev.clientX, ev.clientY);
+  var bersaglio = sotto && sotto.closest('[data-k]');
+  var cont = $('[data-trascina="' + tocco.cont.dataset.trascina + '"]');
+  if (bersaglio && cont && cont.contains(bersaglio) && bersaglio.dataset.k !== tocco.k) {
+    tocco.ctx.sposta(tocco.k, bersaglio.dataset.k);
+    tocco.ctx.ridisegna();
+    var nuovo = $('[data-trascina="' + tocco.cont.dataset.trascina + '"] [data-k="' + tocco.k + '"]');
+    if (nuovo) { nuovo.classList.add('trascinato'); tocco.el = nuovo; }
+  }
+  var sc = tocco.cont.dataset.trascina === 'cartella' ? $('#cartella .pann') : vista, rr = sc.getBoundingClientRect();
+  if (ev.clientY < rr.top + 60) sc.scrollTop -= 12; else if (ev.clientY > rr.bottom - 60) sc.scrollTop += 12;
+}, { passive: false });
+function fineTocco() {
+  if (!tocco) return;
+  if (tocco.via) { sopprimi = true; setTimeout(function () { sopprimi = false; }, 300); if (fantasma) fantasma.remove(); fantasma = null; tocco.ctx.fine(); var el = $('.trascinato'); if (el) el.classList.remove('trascinato'); }
+  tocco = null;
+}
+document.addEventListener('pointerup', fineTocco);
+document.addEventListener('pointercancel', fineTocco);
+
+/* ---------- avvio ---------- */
+function aggiornaSpazio() { Scarichi.spazio().then(function (s) { V.liberi = s.liberi || 0; if (V.scheda === 'download' && !V.pila.length) render(); }); }
+window.addEventListener('resize', rimbalzo(function () { if (V.scheda === 'libreria' && !V.pila.length) render(); }, 200));
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible') {
+    Lettore.stato().then(function (st) { if (st && st.pronto && st.id === S.corrente) { playing = !!st.playing; var e = puntata(S.corrente); if (e && st.pos) e.pos = st.pos; aggiornaPlay(); } });
+    if (Date.now() - (S.imp.ultimoAgg || 0) > 3 * 36e5 && Object.keys(S.podcast).length) aggiornaTuttiUI(true);
+  } else { var e = S.corrente && puntata(S.corrente); if (e) salvaPuntata(e); }
+});
+caricaTutto().then(function () {
+  render();
+  aggiornaSpazio();
+  Lettore.salti(S.imp.indietro, S.imp.avanti);
+  if (S.corrente && puntata(S.corrente)) {
+    Lettore.stato().then(function (st) {
+      if (st && st.pronto && st.id === S.corrente) { playing = !!st.playing; aggiornaPlay(); }
+      else prepara(puntata(S.corrente), false);
+    });
+  }
+  if (Date.now() - (S.imp.ultimoAgg || 0) > 36e5 && Object.keys(S.podcast).length) aggiornaTuttiUI(true);
+}, function (e) { vista.innerHTML = '<div class="pagina"><div class="vuoto">Errore all\'avvio: ' + esc(e && e.message) + '</div></div>'; });

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>Storie di mare</title><itunes:author>Radio Approdo</itunes:author>
+<description>Podcast di prova Storie di mare, inventato per le prove di Sintonia.</description><item><title>Storie di mare: puntata 6</title><guid>mare-6</guid><pubDate>Wed, 02 Dec 2026 09:02:01 -0000</pubDate>
+<itunes:duration>00:20</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a1.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 6 di <b>Storie di mare</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Storie di mare: puntata 5</title><guid>mare-5</guid><pubDate>Sun, 29 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>12</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a2.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 5 di <b>Storie di mare</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Storie di mare: puntata 4</title><guid>mare-4</guid><pubDate>Thu, 26 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>00:20</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a1.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 4 di <b>Storie di mare</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Storie di mare: puntata 3</title><guid>mare-3</guid><pubDate>Mon, 23 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>12</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a2.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 3 di <b>Storie di mare</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Storie di mare: puntata 2</title><guid>mare-2</guid><pubDate>Fri, 20 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>00:20</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a1.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 2 di <b>Storie di mare</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item><item><title>Storie di mare: puntata 1</title><guid>mare-1</guid><pubDate>Tue, 17 Nov 2026 09:02:01 -0000</pubDate>
+<itunes:duration>12</itunes:duration>
+<enclosure url="http://127.0.0.1:8765/prove/dati/a2.wav" type="audio/wav" length="320000"/>
+<description><![CDATA[<p>Note della puntata 1 di <b>Storie di mare</b>.</p><p>00:05 Introduzione<br>00:10 Il tema<br><a href="https://example.com">Sito</a></p><script>alert(1)</script>]]></description></item></channel></rss>

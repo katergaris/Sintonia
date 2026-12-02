@@ -1,0 +1,87 @@
+name: App Android
+
+# Costruisce l'APK di Sintonia (Capacitor, interfaccia in www/, plugin nativo in plugins/player)
+# a ogni push su main che tocca l'app e lo mette nella pre-release "ultima".
+# Con un tag "v*" e la chiave vera crea anche una Release.
+#
+# Firma: con i segreti ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASSWORD l'APK è firmato sempre con la
+# stessa chiave (gli aggiornamenti si installano sopra senza perdere i dati). Senza segreti esce un APK
+# firmato con una chiave usa e getta, non aggiornabile.
+on:
+  push:
+    branches: [main]
+    paths: ['www/**', 'plugins/**', 'assets/**', 'package.json', 'capacitor.config.json', '.github/workflows/android.yml']
+    tags: ['v*']
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Progetto Android
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx capacitor-assets generate --android \
+            --iconBackgroundColor '#e2531f' --iconBackgroundColorDark '#e2531f' \
+            --splashBackgroundColor '#f4efe6' --splashBackgroundColorDark '#1f1c18'
+          VERSION=$(node -p "require('./package.json').version")
+          sed -i "s/versionCode 1$/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"1.0\"/versionName \"${VERSION}\"/" android/app/build.gradle
+          npx cap sync android
+
+      - name: Compila
+        working-directory: android
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Firma
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          IN=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$BT/zipalign" -f -p 4 "$IN" aligned.apk
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > release.p12
+            "$BT/apksigner" sign --ks release.p12 --ks-type PKCS12 --ks-pass env:KS_PASS --out sintonia.apk aligned.apk
+            rm release.p12
+            echo "SIGNED=release" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -keystore test.p12 -storetype PKCS12 -storepass sintonia-test -alias test \
+              -keyalg RSA -keysize 2048 -validity 365 -dname "CN=Sintonia test"
+            "$BT/apksigner" sign --ks test.p12 --ks-type PKCS12 --ks-pass pass:sintonia-test --out sintonia.apk aligned.apk
+            echo "SIGNED=test" >> "$GITHUB_ENV"
+          fi
+          "$BT/apksigner" verify sintonia.apk
+          VERSION=$(node -p "require('./package.json').version")
+          mv sintonia.apk "sintonia-${VERSION}-${GITHUB_RUN_NUMBER}.apk"
+
+      - name: Pre-release "ultima"
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ultima --cleanup-tag -y || true
+          if [ "$SIGNED" = release ]; then FIRMA="chiave vera"; else FIRMA="chiave di prova: disinstallare la versione precedente"; fi
+          gh release create ultima sintonia-*.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Ultima build (${GITHUB_RUN_NUMBER})" --notes "Build ${GITHUB_RUN_NUMBER} da ${GITHUB_SHA::7}, ${FIRMA}."
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v') && env.SIGNED == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: sintonia-*.apk

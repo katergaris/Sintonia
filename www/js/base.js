@@ -1,0 +1,203 @@
+/* Utilità, archivio (IndexedDB), feed RSS, OPML e ricerca. Script classico: niente moduli ES. */
+'use strict';
+
+/* ---------- utilità ---------- */
+function hash(s) { // FNV-1a 32 bit, in base 36
+  var h = 0x811c9dc5;
+  for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36);
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function durata(sec) {
+  sec = Math.max(0, Math.round(sec || 0));
+  var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+function durataBreve(sec) {
+  sec = Math.round(sec || 0);
+  if (!sec) return '';
+  var h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60);
+  return h ? h + ' h ' + (m ? m + ' min' : '') : Math.max(1, m) + ' min';
+}
+var MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+function dataBreve(ms) {
+  if (!ms) return '';
+  var d = new Date(ms), oggi = new Date();
+  var g = Math.floor((new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  if (g === 0) return 'Oggi';
+  if (g === 1) return 'Ieri';
+  if (g < 7) return ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'][d.getDay()];
+  return d.getDate() + ' ' + MESI[d.getMonth()] + (d.getFullYear() !== oggi.getFullYear() ? ' ' + d.getFullYear() : '');
+}
+function byte(n) {
+  if (!n) return '0 MB';
+  if (n > 1e9) return (n / 1e9).toFixed(1).replace('.', ',') + ' GB';
+  return Math.max(1, Math.round(n / 1e6)) + ' MB';
+}
+function rimbalzo(f, ms) { var t; return function () { clearTimeout(t); t = setTimeout(f, ms); }; }
+
+/* ---------- archivio: un solo object store chiave → valore ---------- */
+var DB = (function () {
+  var aperto = null;
+  function apri() {
+    if (aperto) return aperto;
+    aperto = new Promise(function (ok, ko) {
+      var r = indexedDB.open('sintonia', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+      r.onsuccess = function () { ok(r.result); };
+      r.onerror = function () { ko(r.error); };
+    });
+    return aperto;
+  }
+  function tx(modo, f) {
+    return apri().then(function (db) {
+      return new Promise(function (ok, ko) {
+        var t = db.transaction('kv', modo), st = t.objectStore('kv'), r = f(st);
+        t.oncomplete = function () { ok(r && r.result); };
+        t.onerror = function () { ko(t.error); };
+      });
+    });
+  }
+  return {
+    leggi: function (k) { return tx('readonly', function (s) { return s.get(k); }); },
+    scrivi: function (k, v) { return tx('readwrite', function (s) { s.put(v, k); }); },
+    togli: function (k) { return tx('readwrite', function (s) { s.delete(k); }); },
+    chiavi: function () { return tx('readonly', function (s) { return s.getAllKeys(); }); }
+  };
+})();
+
+/* ---------- feed RSS ---------- */
+function figlio(el, nome) {
+  for (var i = 0; i < el.children.length; i++) if (el.children[i].tagName === nome) return el.children[i];
+  return null;
+}
+function testoDi(el, nome) { var n = figlio(el, nome); return n ? n.textContent.trim() : ''; }
+function secondi(s) {
+  if (!s) return 0;
+  s = String(s).trim();
+  if (/^\d+(\.\d+)?$/.test(s)) return Math.round(parseFloat(s));
+  var p = s.split(':').map(Number);
+  if (p.some(isNaN)) return 0;
+  return p.reduce(function (a, b) { return a * 60 + b; }, 0);
+}
+function parseFeed(xml, feedUrl) {
+  var doc = new DOMParser().parseFromString(xml, 'text/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('Feed non leggibile');
+  var ch = doc.getElementsByTagName('channel')[0];
+  if (!ch) throw new Error('Non è un feed di podcast');
+  var imgEl = figlio(ch, 'itunes:image'), img = imgEl ? imgEl.getAttribute('href') : '';
+  if (!img) { var im = figlio(ch, 'image'); if (im) img = testoDi(im, 'url'); }
+  var nuovoUrl = testoDi(ch, 'itunes:new-feed-url');
+  var pod = {
+    titolo: testoDi(ch, 'title') || feedUrl,
+    autore: testoDi(ch, 'itunes:author') || testoDi(ch, 'managingEditor') || '',
+    descr: testoDi(ch, 'description') || testoDi(ch, 'itunes:summary'),
+    img: img || '',
+    sito: testoDi(ch, 'link'),
+    nuovoUrl: nuovoUrl && nuovoUrl !== feedUrl ? nuovoUrl : ''
+  };
+  var items = ch.getElementsByTagName('item'), ep = [];
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i], enc = figlio(it, 'enclosure');
+    if (!enc || !enc.getAttribute('url')) continue;
+    var url = enc.getAttribute('url'), guid = testoDi(it, 'guid') || url;
+    var iim = figlio(it, 'itunes:image'), cap = figlio(it, 'podcast:chapters');
+    ep.push({
+      guid: guid,
+      titolo: testoDi(it, 'title') || 'Puntata',
+      data: Date.parse(testoDi(it, 'pubDate')) || 0,
+      dur: secondi(testoDi(it, 'itunes:duration')),
+      url: url,
+      tipo: enc.getAttribute('type') || '',
+      bytes: parseInt(enc.getAttribute('length'), 10) || 0,
+      img: iim ? iim.getAttribute('href') || '' : '',
+      note: testoDi(it, 'content:encoded') || testoDi(it, 'description') || testoDi(it, 'itunes:summary'),
+      capitoli: cap ? cap.getAttribute('url') || '' : ''
+    });
+  }
+  ep.sort(function (a, b) { return b.data - a.data; });
+  return { pod: pod, ep: ep };
+}
+function scaricaTesto(url) {
+  return fetch(url, { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.text();
+  });
+}
+function leggiFeed(url) {
+  return scaricaTesto(url).then(function (t) { return parseFeed(t, url); });
+}
+
+/* Note della puntata: solo testo, paragrafi, elenchi e link; i tempi "12:30" diventano link al punto. */
+function noteSicure(html) {
+  var doc = new DOMParser().parseFromString('<div>' + (html || '') + '</div>', 'text/html');
+  var ok = { P: 1, BR: 1, UL: 1, OL: 1, LI: 1, B: 1, STRONG: 1, I: 1, EM: 1, A: 1, H3: 1, H4: 1, BLOCKQUOTE: 1 };
+  function pulisci(n) {
+    var out = '';
+    n.childNodes.forEach(function (c) {
+      if (c.nodeType === 3) out += esc(c.textContent).replace(/\b(\d{1,2}:)?\d{1,2}:\d{2}\b/g, function (t) {
+        return '<a class="tempo" data-t="' + secondi(t) + '">' + t + '</a>';
+      });
+      else if (c.nodeType === 1) {
+        if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|NOSCRIPT|TEMPLATE|SVG|MATH)$/.test(c.tagName)) return;
+        var dentro = pulisci(c);
+        if (!ok[c.tagName]) { out += /^(DIV|SECTION|H1|H2|H5|H6|TABLE|TR)$/.test(c.tagName) ? '<p>' + dentro + '</p>' : dentro; return; }
+        if (c.tagName === 'A') {
+          var href = c.getAttribute('href') || '';
+          out += /^https?:/i.test(href) ? '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + dentro + '</a>' : dentro;
+        } else if (c.tagName === 'BR') out += '<br>';
+        else { var t = c.tagName.toLowerCase(); out += '<' + t + '>' + dentro + '</' + t + '>'; }
+      }
+    });
+    return out;
+  }
+  var r = pulisci(doc.body.firstChild);
+  if (!/<(p|br|li)/.test(r)) r = r.replace(/\n{2,}/g, '<br><br>').replace(/\n/g, '<br>');
+  return r;
+}
+
+/* ---------- OPML ---------- */
+function leggiOPML(testo) {
+  var doc = new DOMParser().parseFromString(testo, 'text/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('File OPML non leggibile');
+  var body = doc.getElementsByTagName('body')[0];
+  if (!body) throw new Error('File OPML non leggibile');
+  var feed = [], visti = {};
+  function giro(el, cartella) {
+    for (var i = 0; i < el.children.length; i++) {
+      var o = el.children[i];
+      if (o.tagName !== 'outline') continue;
+      var url = o.getAttribute('xmlUrl') || o.getAttribute('xmlurl');
+      if (url) {
+        if (!visti[url]) { visti[url] = 1; feed.push({ url: url, titolo: o.getAttribute('text') || o.getAttribute('title') || url, cartella: cartella }); }
+      } else if (o.children.length) giro(o, o.getAttribute('text') || o.getAttribute('title') || null);
+    }
+  }
+  giro(body, null);
+  return feed;
+}
+function scriviOPML(gruppi) { // gruppi: [{nome|null, podcast:[{titolo,url}]}]
+  function o(p) { return '    <outline type="rss" text="' + esc(p.titolo) + '" title="' + esc(p.titolo) + '" xmlUrl="' + esc(p.url) + '"/>\n'; }
+  var s = '<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>Sintonia</title><dateCreated>' +
+    new Date().toUTCString() + '</dateCreated></head>\n  <body>\n';
+  gruppi.forEach(function (g) {
+    if (!g.nome) { g.podcast.forEach(function (p) { s += o(p).slice(2); }); return; }
+    s += '    <outline text="' + esc(g.nome) + '" title="' + esc(g.nome) + '">\n' +
+      g.podcast.map(function (p) { return '  ' + o(p); }).join('') + '    </outline>\n';
+  });
+  return s + '  </body>\n</opml>\n';
+}
+
+/* ---------- ricerca (catalogo pubblico di Apple Podcasts) ---------- */
+function cercaPodcast(q) {
+  var u = 'https://itunes.apple.com/search?media=podcast&entity=podcast&limit=40&country=it&term=' + encodeURIComponent(q);
+  return fetch(u).then(function (r) { return r.json(); }).then(function (j) {
+    return (j.results || []).filter(function (x) { return x.feedUrl; }).map(function (x) {
+      return { url: x.feedUrl, titolo: x.collectionName, autore: x.artistName, img: x.artworkUrl600 || x.artworkUrl100 || '', genere: x.primaryGenreName || '' };
+    });
+  });
+}

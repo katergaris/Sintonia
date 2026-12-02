@@ -1,0 +1,11 @@
+{
+  "appId": "it.perpetux.sintonia",
+  "appName": "Sintonia",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": true },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#f4efe6" }
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+/android/
+keystore/
+*.local.*
+# appunti di lavoro: restano solo in locale
+CLAUDE.md
+docs/
+design/

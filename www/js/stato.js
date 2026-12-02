@@ -1,0 +1,236 @@
+/* Modello dei dati: podcast, puntate, cartelle, ordine, coda, impostazioni. Tutto in IndexedDB sul telefono. */
+'use strict';
+
+var S = {
+  podcast: {},          // pid -> {id, url, titolo, autore, descr, img, sito, aggiunto, aggiornato, imp:{auto,tieni,cancella,vel,inizio,fine}}
+  ep: {},               // pid -> [puntata]
+  ordine: [],           // [{t:'p'|'c', id, dim}]  dim podcast: '1','21','2'  cartella: 'piccola','media','grande','larga'
+  cartelle: {},         // cid -> {nome, pids:[]}
+  coda: [],             // [eid]
+  corrente: null,       // eid
+  segnalibri: [],       // [{eid, pos, quando, nome}]
+  imp: { colonne: 3, indietro: 15, avanti: 30, silenzi: false, vel: 1, soloWifi: true, sezione: 'podcast' },
+  dl: {}                // eid -> {letti, totale}  (solo in memoria)
+};
+var idx = {};           // eid -> puntata
+
+var IMP_POD = { auto: false, tieni: 0, cancella: false, vel: 0, inizio: 0, fine: 0 };
+
+function impPod(pid) {
+  var p = S.podcast[pid], o = {};
+  for (var k in IMP_POD) o[k] = p && p.imp && p.imp[k] != null ? p.imp[k] : IMP_POD[k];
+  return o;
+}
+function rifaiIndice() {
+  idx = {};
+  Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { idx[e.id] = e; }); });
+}
+function puntata(eid) { return idx[eid]; }
+
+/* ---------- salvataggio ---------- */
+var salvaStato = rimbalzo(function () {
+  DB.scrivi('stato', { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp });
+}, 300);
+var daSalvare = {};
+var salvaPodcastOra = rimbalzo(function () {
+  DB.scrivi('podcast', S.podcast);
+  Object.keys(daSalvare).forEach(function (pid) { if (S.ep[pid]) DB.scrivi('ep:' + pid, S.ep[pid]); });
+  daSalvare = {};
+}, 400);
+function salvaPodcast(pid) { if (pid) daSalvare[pid] = 1; salvaPodcastOra(); }
+function salvaPuntata(e) { salvaPodcast(e.pid); }
+
+function caricaTutto() {
+  return Promise.all([DB.leggi('stato'), DB.leggi('podcast')]).then(function (r) {
+    var st = r[0] || {};
+    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
+    if (st.imp) for (var k in st.imp) S.imp[k] = st.imp[k];
+    S.podcast = r[1] || {};
+    return Promise.all(Object.keys(S.podcast).map(function (pid) {
+      return DB.leggi('ep:' + pid).then(function (l) { S.ep[pid] = l || []; });
+    }));
+  }).then(function () {
+    rifaiIndice();
+    // pulizia: niente riferimenti a podcast o puntate spariti
+    S.ordine = S.ordine.filter(function (o) { return o.t === 'c' ? S.cartelle[o.id] : S.podcast[o.id]; });
+    Object.keys(S.cartelle).forEach(function (c) { S.cartelle[c].pids = S.cartelle[c].pids.filter(function (p) { return S.podcast[p]; }); });
+    S.coda = S.coda.filter(function (e) { return idx[e]; });
+    if (S.corrente && !idx[S.corrente]) S.corrente = null;
+  });
+}
+
+/* ---------- iscrizioni ---------- */
+function unisciPuntate(pid, nuove, primaVolta) {
+  var vecchie = {}, p = S.podcast[pid];
+  (S.ep[pid] || []).forEach(function (e) { vecchie[e.guid] = e; });
+  var aggiunte = [];
+  var lista = nuove.map(function (n, i) {
+    var v = vecchie[n.guid];
+    var e = v || { id: 'e' + hash(pid + '|' + n.guid), pid: pid, guid: n.guid, pos: 0, ascoltata: false, nuova: false, archiviata: false, file: '', fileBytes: 0 };
+    ['titolo', 'data', 'url', 'tipo', 'bytes', 'img', 'note', 'capitoli'].forEach(function (k) { e[k] = n[k]; });
+    if (n.dur || !e.dur) e.dur = n.dur;
+    if (!v) {
+      if (primaVolta) e.nuova = i === 0;
+      else if (n.data >= (p.aggiornato || p.aggiunto || 0) - 864e5) e.nuova = true;
+      if (!primaVolta) aggiunte.push(e);
+    }
+    return e;
+  });
+  // le puntate sparite dal feed ma scaricate o iniziate restano
+  Object.keys(vecchie).forEach(function (g) {
+    var v = vecchie[g];
+    if (!lista.some(function (e) { return e.guid === g; }) && (v.file || v.pos)) lista.push(v);
+  });
+  S.ep[pid] = lista;
+  lista.forEach(function (e) { idx[e.id] = e; });
+  return aggiunte;
+}
+
+function iscrivi(url, info) {
+  var pid = 'p' + hash(url);
+  if (S.podcast[pid]) return Promise.resolve(pid);
+  return leggiFeed(url).then(function (f) {
+    S.podcast[pid] = {
+      id: pid, url: url, titolo: f.pod.titolo, autore: f.pod.autore, descr: f.pod.descr,
+      img: f.pod.img || (info && info.img) || '', sito: f.pod.sito, aggiunto: Date.now(), aggiornato: Date.now(), imp: {}
+    };
+    unisciPuntate(pid, f.ep, true);
+    S.ordine.push({ t: 'p', id: pid, dim: '1' });
+    salvaPodcast(pid); salvaStato();
+    return pid;
+  });
+}
+
+function aggiorna(pid) {
+  var p = S.podcast[pid];
+  if (!p) return Promise.resolve([]);
+  return leggiFeed(p.url).then(function (f) {
+    if (f.pod.img) p.img = f.pod.img;
+    p.titolo = f.pod.titolo || p.titolo;
+    p.autore = f.pod.autore || p.autore;
+    p.descr = f.pod.descr || p.descr;
+    if (f.pod.nuovoUrl) p.url = f.pod.nuovoUrl;
+    var nuove = unisciPuntate(pid, f.ep, false);
+    p.aggiornato = Date.now();
+    salvaPodcast(pid);
+    applicaRegole(pid, nuove);
+    return nuove;
+  });
+}
+
+function aggiornaTutti(avanzamento) {
+  var pids = Object.keys(S.podcast), i = 0, fatti = 0, nuove = 0, errori = 0;
+  return new Promise(function (ok) {
+    if (!pids.length) return ok({ nuove: 0, errori: 0 });
+    function prossimo() {
+      if (i >= pids.length) return;
+      var pid = pids[i++];
+      aggiorna(pid).then(function (n) { nuove += n.length; }, function () { errori++; }).then(function () {
+        fatti++;
+        if (avanzamento) avanzamento(fatti, pids.length);
+        if (fatti === pids.length) ok({ nuove: nuove, errori: errori }); else prossimo();
+      });
+    }
+    for (var k = 0; k < 4; k++) prossimo();
+  });
+}
+
+function disiscrivi(pid) {
+  (S.ep[pid] || []).forEach(function (e) {
+    if (e.file) Scarichi.elimina(e.file);
+    if (S.dl[e.id]) Scarichi.annulla(e.id);
+    delete idx[e.id];
+  });
+  S.coda = S.coda.filter(function (eid) { return idx[eid]; });
+  if (S.corrente && !idx[S.corrente]) S.corrente = null;
+  S.ordine = S.ordine.filter(function (o) { return !(o.t === 'p' && o.id === pid); });
+  Object.keys(S.cartelle).forEach(function (c) { S.cartelle[c].pids = S.cartelle[c].pids.filter(function (x) { return x !== pid; }); });
+  delete S.podcast[pid]; delete S.ep[pid];
+  DB.togli('ep:' + pid);
+  salvaPodcast(); salvaStato();
+}
+
+/* ---------- cartelle e ordine ---------- */
+function cartellaDi(pid) {
+  for (var c in S.cartelle) if (S.cartelle[c].pids.indexOf(pid) >= 0) return c;
+  return null;
+}
+function creaCartella(nome, pids) {
+  var cid = 'c' + hash(nome + Date.now());
+  var pos = S.ordine.length;
+  pids = pids || [];
+  pids.forEach(function (pid) {
+    var i = S.ordine.findIndex(function (o) { return o.t === 'p' && o.id === pid; });
+    if (i >= 0 && i < pos) pos = i;
+  });
+  S.cartelle[cid] = { nome: nome, pids: [] };
+  S.ordine.splice(pos, 0, { t: 'c', id: cid, dim: 'media' });
+  pids.forEach(function (pid) { spostaIn(pid, cid); });
+  salvaStato();
+  return cid;
+}
+function spostaIn(pid, cid) {
+  var da = cartellaDi(pid);
+  if (da === cid && cid) return;
+  if (da) S.cartelle[da].pids = S.cartelle[da].pids.filter(function (x) { return x !== pid; });
+  var i = S.ordine.findIndex(function (o) { return o.t === 'p' && o.id === pid; });
+  var voce = i >= 0 ? S.ordine.splice(i, 1)[0] : { t: 'p', id: pid, dim: '1' };
+  if (cid) S.cartelle[cid].pids.push(pid);
+  else {
+    // fuori dalla cartella: va subito dopo la cartella da cui esce
+    var j = S.ordine.findIndex(function (o) { return o.t === 'c' && o.id === da; });
+    S.ordine.splice(j >= 0 ? j + 1 : S.ordine.length, 0, voce);
+  }
+  salvaStato();
+}
+function eliminaCartella(cid) {
+  var c = S.cartelle[cid];
+  if (!c) return;
+  var j = S.ordine.findIndex(function (o) { return o.t === 'c' && o.id === cid; });
+  var voci = c.pids.map(function (pid) { return { t: 'p', id: pid, dim: '1' }; });
+  S.ordine.splice.apply(S.ordine, [j, 1].concat(voci));
+  delete S.cartelle[cid];
+  salvaStato();
+}
+function voce(t, id) { return S.ordine.find(function (o) { return o.t === t && o.id === id; }); }
+
+/* ---------- puntate ---------- */
+function nuoveDi(pid) { return (S.ep[pid] || []).filter(function (e) { return e.nuova && !e.ascoltata; }).length; }
+function segnaAscoltata(e, si) {
+  e.ascoltata = si; e.nuova = false;
+  if (si) { e.pos = 0; S.coda = S.coda.filter(function (x) { return x !== e.id; }); salvaStato(); }
+  salvaPuntata(e);
+}
+function inCoda(eid, dove) { // dove: 'dopo' | 'fondo'
+  S.coda = S.coda.filter(function (x) { return x !== eid; });
+  if (eid === S.corrente) return;
+  if (dove === 'dopo') S.coda.unshift(eid); else S.coda.push(eid);
+  salvaStato();
+}
+
+/* ---------- download ---------- */
+function scarica(e) {
+  if (e.file || S.dl[e.id]) return;
+  S.dl[e.id] = { letti: 0, totale: e.bytes || 0 };
+  Scarichi.scarica(e.id, e.url, e.tipo);
+}
+function eliminaFile(e) {
+  if (S.dl[e.id]) { Scarichi.annulla(e.id); return; }
+  if (!e.file) return;
+  Scarichi.elimina(e.file);
+  e.file = ''; e.fileBytes = 0;
+  salvaPuntata(e);
+}
+function applicaRegole(pid, nuove) {
+  var imp = impPod(pid);
+  if (imp.auto) nuove.forEach(scarica);
+  if (imp.tieni > 0) {
+    var conFile = (S.ep[pid] || []).filter(function (e) { return e.file; }).sort(function (a, b) { return b.data - a.data; });
+    conFile.slice(imp.tieni).forEach(function (e) { if (e.id !== S.corrente) eliminaFile(e); });
+  }
+}
+function scaricate() {
+  var l = [];
+  Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { if (e.file) l.push(e); }); });
+  return l;
+}

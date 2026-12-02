@@ -1,0 +1,16 @@
+{
+  "name": "sintonia",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sintonia: podcast e media player (app Android con Capacitor).",
+  "license": "MIT",
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "sintonia-player": "file:plugins/player"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.0.0"
+  }
+}
