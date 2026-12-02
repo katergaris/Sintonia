@@ -333,7 +333,7 @@ function azioniSel(inCartella) {
   var n = Object.keys(V.sel.ids).length, dis = n ? '' : ' disabled', np = pidsSel().length ? '' : ' disabled';
   if (!V.sel.multi) { // un solo elemento: le sue azioni
     var k = Object.keys(V.sel.ids)[0]; if (!k) return '';
-    var annulla = '<button data-a="selFine">' + I('x', 22) + 'Annulla</button>';
+    var annulla = '<button data-a="selPassaMulti">' + I('selezione', 22) + 'Seleziona</button>';
     if (k.indexOf('c:') === 0) return '<div class="azsel">' + annulla + '<button data-a="selDim">' + I('griglia', 22) + 'Dimensione</button><button data-a="selRinomina">' + I('matita', 22) + 'Rinomina</button><button data-a="selApri">' + I('cartella', 22) + 'Apri</button><button class="rosso" data-a="selDisiscrivi">' + I('cestino', 22) + 'Elimina</button></div>';
     return '<div class="azsel">' + annulla + (inCartella ? '<button data-a="selFuori">' + I('esporta', 22) + 'Togli</button>' : '<button data-a="selDim">' + I('griglia', 22) + 'Dimensione</button>') +
       '<button data-a="selSposta">' + I('cartella', 22) + 'Sposta in</button><button data-a="selAscoltati">' + I('spunta', 22) + 'Ascoltati</button><button class="rosso" data-a="selDisiscrivi">' + I('cestino', 22) + 'Elimina</button></div>';
@@ -1016,6 +1016,12 @@ var AZ = {
     });
   },
   miDisiscrivi: function () { var m = menuIcona; chiudiMenuIcona().then(function () { if (m) AZ.disiscrivi({ dataset: { id: m.k.slice(2) } }); }); },
+  selPassaMulti: function () {
+    if (!V.sel) return;
+    V.sel.multi = true;
+    if (V.sel.dove === 'cartella') aggiornaSel();
+    else { var ts = $('#vista .testa'); if (ts) ts.outerHTML = testaLib(); aggiornaSel(); }
+  },
   selMulti: function () { AZ.selInizia({ dataset: {} }); },
   selDim: function () {
     var k = Object.keys(V.sel.ids)[0]; if (!k) return;
@@ -1652,7 +1658,7 @@ function fineTocco() {
     if (t.armato) {
       sopprimiFino = Date.now() + 250;
       if (V.sel && V.sel.multi && V.sel.dove === t.dove) { V.sel.ids[t.k] = 1; aggiornaSel(); }
-      else { if (V.sel) fineSel(); var el2 = document.querySelector((t.dove === 'cartella' ? '#cartella .pann' : '#griglia') + ' [data-k="' + t.k + '"]'); if (el2) apriMenuIcona(el2, t.k, t.dove); }
+      else { if (!V.sel || V.sel.dove !== t.dove) entraSel(t.dove, false); V.sel.multi = false; V.sel.ids = {}; V.sel.ids[t.k] = 1; aggiornaSel(); }
     }
     return;
   }
