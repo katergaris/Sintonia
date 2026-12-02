@@ -238,6 +238,7 @@ function azioniSel(inCartella) {
 function contSel() { return V.sel ? (V.sel.dove === 'cartella' ? $('#cartella .pann') : $('#griglia')) : null; }
 function segnaSel() {
   var c = contSel(); if (!c) return;
+  c.classList.toggle('selezione', !!V.sel);
   c.querySelectorAll('[data-k]').forEach(function (el) { el.classList.toggle('scelto', !!V.sel.ids[el.dataset.k]); });
 }
 function aggiornaSel() {
