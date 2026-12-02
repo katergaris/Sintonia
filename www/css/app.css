@@ -209,7 +209,7 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 .menu-v button .dx { margin-left: auto; color: var(--arancio); }
 .griglia-scelte { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
 .griglia-scelte button { min-width: 60px; height: 44px; border-radius: 12px; background: var(--carta); font-weight: 700; padding: 0 12px; }
-.griglia-scelte button.on { background: var(--ink); color: var(--carta); }
+.griglia-scelte button.on { background: var(--arancio); color: #fff; }
 .campo { width: 100%; height: 50px; border-radius: 14px; border: 1.5px solid var(--linea); background: var(--carta); padding: 0 14px; font-size: 16px; outline: none; -webkit-user-select: text; user-select: text; }
 .campo:focus { border-color: var(--arancio); }
 .note { font-size: 14.5px; line-height: 1.5; color: var(--ink); -webkit-user-select: text; user-select: text; overflow-wrap: anywhere; }
@@ -224,7 +224,7 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 .sel.on .box { background: var(--arancio); border-color: var(--arancio); }
 .dims { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 6px; }
 .dims button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; border-radius: 14px; background: var(--carta); font-size: 12px; font-weight: 700; color: var(--ink2); }
-.dims button.on { background: var(--ink); color: var(--carta); }
+.dims button.on { background: var(--arancio); color: #fff; }
 .dims i { display: grid; gap: 2px; }
 .dims i s { display: block; background: currentColor; border-radius: 2px; opacity: .85; }
 

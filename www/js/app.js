@@ -1256,31 +1256,19 @@ var AZ = {
 };
 
 /* ---------- clic, pressione lunga e trascinamento ---------- */
-var sopprimi = false, sopprimiFino = 0;
+var sopprimi = false, sopprimiFino = 0, clickGestito = 0;
 document.addEventListener('click', function (ev) {
   // solo a tempo: il tocco "fantasma" di Android arriva subito dopo il rilascio; i tocchi voluti dopo passano
   if (Date.now() < sopprimiFino) { ev.preventDefault(); ev.stopPropagation(); return; }
+  if (clickGestito && Date.now() < clickGestito) { clickGestito = 0; ev.preventDefault(); ev.stopPropagation(); return; }
+  clickGestito = 0;
   var tl = ev.target.closest('a.tempo');
   if (tl) { ev.preventDefault(); AZ.tempo(tl); return; }
   var est = ev.target.closest('a[href^="http"]');
   if (est && NATIVO) { ev.preventDefault(); location.href = est.href; return; } // Capacitor la apre nel browser del telefono
   var el = ev.target.closest('[data-a]');
   if (!el) return;
-  if (V.selEp) {
-    var rg = ev.target.closest('#vista .riga[data-ek]');
-    if (rg) { ev.preventDefault(); selezionaPuntata(rg.dataset.ek, false); return; }
-  }
-  if (V.sel) {
-    var c = contSel(), t = c && ev.target.closest('[data-k]');
-    if (t && c.contains(t)) {
-      ev.preventDefault();
-      var k = t.dataset.k;
-      if (!V.sel.multi) { if (!V.sel.ids[k]) fineSel(); return; } // un solo elemento: toccare altrove esce
-      if (V.sel.ids[k]) delete V.sel.ids[k]; else V.sel.ids[k] = 1;
-      aggiornaSel();
-      return;
-    }
-  }
+  if ((V.selEp || V.sel) && toccoInSelezione(ev.target)) { ev.preventDefault(); return; }
   if (V.riordina && el.closest('#griglia') && el.dataset.a !== 'fineRiordina') return;
   if (V.riordinaCart && el.closest('#cartella .pann')) return;
   var f = AZ[el.dataset.a];
@@ -1302,9 +1290,34 @@ var TRASC = {
     ridisegna: function () { var c = $('[data-trascina="coda"]'); var tmp = document.createElement('div'); tmp.innerHTML = pagCoda(); var n = tmp.querySelector('[data-trascina="coda"]'); if (c && n) c.innerHTML = n.innerHTML; }, fine: salvaStato,
     ordina: function (keys) { var l = keys.map(function (k) { return k.slice(2); }); if (l.length === S.coda.length) S.coda = l; } }
 };
-var tocco = null, tLungo = null;
+var tocco = null, tLungo = null, tap = null;
+/* tocco breve in selezione: alterna/sposta la selezione. Restituisce true se l'ha gestito. */
+function toccoInSelezione(target) {
+  if (V.selEp) {
+    var rg = target.closest && target.closest('#vista .riga[data-ek]');
+    if (rg) { selezionaPuntata(rg.dataset.ek, false); return true; }
+    return false;
+  }
+  if (!V.sel) return false;
+  var c = contSel(), t = c && target.closest && target.closest('[data-k]');
+  if (!t || !c.contains(t)) return false;
+  var k = t.dataset.k;
+  if (V.sel.multi) { if (V.sel.ids[k]) delete V.sel.ids[k]; else V.sel.ids[k] = 1; aggiornaSel(); return true; }
+  // selezione singola: toccando lo stesso elemento si toglie, toccandone un altro la selezione passa a quello
+  if (V.sel.ids[k]) fineSel(); else { V.sel.ids = {}; V.sel.ids[k] = 1; aggiornaSel(); }
+  return true;
+}
+document.addEventListener('pointerup', function (ev) {
+  var tp = tap; tap = null;
+  if (!tp || ev.pointerId !== tp.id || (tocco && tocco.via)) return;
+  if (Math.hypot(ev.clientX - tp.x, ev.clientY - tp.y) > 10 || Date.now() - tp.t > 400) return;
+  if (Date.now() < sopprimiFino) return;
+  if (toccoInSelezione(tp.el)) clickGestito = Date.now() + 600; // il "click" che segue (uno solo) va ignorato
+}, true);
 document.addEventListener('pointerdown', function (ev) {
   if (ev.button > 0) return;
+  tap = { x: ev.clientX, y: ev.clientY, t: Date.now(), id: ev.pointerId, el: ev.target };
+  if (tocco && !tocco.via && !tocco.armato) tocco = null; // gesto precedente rimasto a metà
   var el = ev.target.closest('[data-k]');
   var cont = el && el.closest('[data-trascina]');
   var ctx = cont && TRASC[cont.dataset.trascina];
@@ -1347,7 +1360,6 @@ document.addEventListener('pointerdown', function (ev) {
     var togli = function () { document.removeEventListener('pointermove', annulla); document.removeEventListener('pointerup', annulla); document.removeEventListener('pointercancel', annulla); };
     tLungo = setTimeout(function () {
       tLungo = null; togli();
-      sopprimiFino = Date.now() + 60000; // fino al rilascio
       if (navigator.vibrate) navigator.vibrate(15);
       var cont = contLp, el = lp;
       if (!document.body.contains(el)) return;

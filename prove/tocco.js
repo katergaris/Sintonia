@@ -73,8 +73,18 @@ const path = require('path');
   await pg.tap('#azsel [data-a="selDim"]'); await pg.waitForTimeout(350);
   verifica('Dimensione apre il pannello delle misure', await pg.evaluate(() => foglioAperto && !!document.querySelector('#foglio .dims')));
   await pg.evaluate(() => { nascondiFoglio(); STRATI = []; });
+  const k3 = await celle[3].getAttribute('data-k');
   await premi(await centroDi(celle[3]), 80);
-  verifica('toccare un altro elemento esce dalla selezione', await pg.evaluate(() => !V.sel && V.pila.length === 0));
+  verifica('toccando un altro elemento la selezione passa a quello', await pg.evaluate(k => V.sel && !V.sel.multi && V.sel.ids[k] && Object.keys(V.sel.ids).length === 1 && V.pila.length === 0, k3));
+  await premi(await centroDi(await pg.$('#griglia [data-k="' + k3 + '"]')), 80);
+  verifica('toccando di nuovo lo stesso la selezione si toglie', await pg.evaluate(() => !V.sel && V.pila.length === 0));
+  // telefono che non manda il "click" dopo il tocco: la selezione deve funzionare lo stesso
+  await pg.evaluate(() => document.addEventListener('click', window._bloccaClick = function (e) { e.stopImmediatePropagation(); e.preventDefault(); }, true));
+  await premi(await centroDi(await pg.$('#griglia [data-k="' + k3 + '"]')), 560);
+  const k4 = await (await pg.$$('#griglia .cel[data-k^="p:"]'))[4].getAttribute('data-k');
+  await premi(await centroDi(await pg.$('#griglia [data-k="' + k4 + '"]')), 80);
+  verifica('senza "click" il tocco cambia comunque la selezione', await pg.evaluate(k => V.sel && V.sel.ids[k] && Object.keys(V.sel.ids).length === 1, k4));
+  await pg.evaluate(() => { document.removeEventListener('click', window._bloccaClick, true); fineSel(); });
 
   // 5. selezione multipla dal tasto in alto: cerchietti, Tutti, intestazione "N selezionati"
   prima = await pg.evaluate(() => S.ordine.map(o => o.id).join());
