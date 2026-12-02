@@ -29,10 +29,12 @@ async function collega() {
 const manda = (method, params = {}) => new Promise((o, k) => { const id = ++idm; attese[id] = o; ws.send(JSON.stringify({ id, method, params })); setTimeout(() => { if (attese[id]) { delete attese[id]; k(new Error('tempo scaduto ' + method)); } }, 20000); });
 async function js(f, ...a) { const r = await manda('Runtime.evaluate', { expression: `(${f})(...${JSON.stringify(a)})`, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'errore js'); return r.result?.result?.value; }
 async function fino(f, ms, ...a) { const t = Date.now(); let r; while (Date.now() - t < ms) { try { r = await js(f, ...a); if (r) return r; } catch (e) {} await aspetta(400); } return r; }
-let scala = 2.6, top_ = 0;
+let scala = 2.6, sopra = 0;
 async function misura() { const m = await js(() => ({ d: devicePixelRatio, w: innerWidth, h: innerHeight, t: getComputedStyle(document.documentElement).getPropertyValue('--top') })); scala = m.d; return m; }
-const px = x => Math.round(x * scala);
-async function tocca(sel, i = 0) { const r = await js((s, i) => { const e = document.querySelectorAll(s)[i]; if (!e) return null; const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, sel, i); if (!r) throw new Error('manca ' + sel); sh(`input tap ${px(r[0])} ${px(r[1])}`); await aspetta(700); }
+const px = x => Math.round(x * scala), py = y => Math.round(y * scala) + sopra;
+// la pagina non comincia in cima allo schermo: si misura dove cade un tocco
+async function calibra() { await js(() => { window._cal = null; document.addEventListener('pointerdown', e => { window._cal = [e.clientX, e.clientY]; }, { capture: true, once: true }); }); sh('input tap 540 1500'); await aspetta(800); const c = await js(() => window._cal); if (c) sopra = Math.round(1500 - c[1] * scala); console.log('pagina a', sopra, 'px dalla cima'); }
+async function tocca(sel, i = 0) { const r = await js((s, i) => { const e = document.querySelectorAll(s)[i]; if (!e) return null; const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, sel, i); if (!r) throw new Error('manca ' + sel); sh(`input tap ${px(r[0])} ${py(r[1])}`); await aspetta(700); }
 const media = () => { const t = sh('dumpsys media_session'); const i = t.indexOf(PK); const s = t.slice(i, i + 3500); return { stato: (/state=PlaybackState \{state=([A-Z_]+)?\(?(\d*)/.exec(s) || []).slice(1).join(''), pos: +(/position=(\d+)/.exec(s) || [])[1], descr: (/description=([^\n]*)/.exec(s) || [])[1] || '', grezzo: s.slice(0, 1200) }; };
 const inRiproduzione = () => /PLAYING|^3/.test(media().stato);
 const notif = () => { const t = sh('dumpsys notification --noredact'); return t.split('NotificationRecord(').filter(x => x.startsWith('0x') && x.includes('pkg=' + PK)).map(x => ({ canale: (/channel=([^\s]+)/.exec(x) || [])[1], titolo: (/android\.title=\w* ?\(?([^)\n]*)/.exec(x) || [])[1], testo: (/android\.text=\w* ?\(?([^)\n]*)/.exec(x) || [])[1] })); };
@@ -43,9 +45,9 @@ sh('settings put system screen_off_timeout 1800000'); sh('svc power stayon true'
 avvia(); await aspetta(6000); await collega();
 
 await prova('Primo avvio', async () => {
-  const m = await misura(); console.log(JSON.stringify(m)); foto('primo-avvio');
+  const m = await misura(); console.log(JSON.stringify(m)); await calibra(); foto('primo-avvio');
   v('schermata di primo avvio', await js(() => document.querySelector('#avvio').classList.contains('aperto')));
-  v('margine per la barra di stato', await js(() => document.querySelector('.av-in').getBoundingClientRect().top >= 0 && parseFloat(getComputedStyle(document.querySelector('.av-in')).paddingTop) > 50), await js(() => getComputedStyle(document.querySelector('.av-in')).paddingTop));
+  v('la pagina sta sotto la barra di stato', sopra > 40 || await js(() => parseFloat(getComputedStyle(document.querySelector('.av-in')).paddingTop) > 50), sopra);
   await tocca('#avvio [data-l="it"]'); await aspetta(2500); await collega();
   v('italiano', await js(() => LINGUA === 'it')); await tocca('#avvio [data-t="scuro"]'); foto('avvio-scuro'); await tocca('#avvio [data-t="chiaro"]'); await tocca('#avvio [data-inizia]');
   v('primo avvio chiuso', await js(() => !document.querySelector('#avvio').classList.contains('aperto'))); foto('libreria-vuota');
@@ -79,20 +81,20 @@ await prova('Capitoli', async () => {
 await prova('Gesti', async () => {
   await js(() => { vaiScheda('libreria'); S.ordine.forEach(o => { if (o.t === 'p') o.dim = '2'; }); render(); }); await aspetta(800);
   const ordine = () => js(() => S.ordine.map(o => o.id).join()); const o1 = await ordine();
-  const fuori = await js(() => [innerWidth, innerHeight]); const X = px(fuori[0] * .3), Y = px(fuori[1] * .55);
+  const fuori = await js(() => [innerWidth, innerHeight]); const X = px(fuori[0] * .3), Y = py(fuori[1] * .55);
   // trascinamento da fermo
   const trascina = async (dopo) => {
     sh(`input motionevent DOWN ${X} ${Y}`); await aspetta(900); const s0 = await js(() => vista.scrollTop); const arm = await js(() => !!(tocco && tocco.armato)); let segue = 0, pag = 0;
-    for (let i = 1; i <= 10; i++) { const x = X + px(8) * i, y = Y - px(14) * i; sh(`input motionevent MOVE ${x} ${y}`); await aspetta(60); const r = await js(() => ({ s: vista.scrollTop, y: fantasma ? new DOMMatrix(fantasma.style.transform).f + tocco.dy : null })); if (r.y != null && Math.abs(r.y - y / scala) < 12) segue++; if (Math.abs(r.s - s0) > 1) pag++; }
+    for (let i = 1; i <= 10; i++) { const x = X + px(8) * i, y = Y - px(14) * i; sh(`input motionevent MOVE ${x} ${y}`); await aspetta(60); const r = await js(() => ({ s: vista.scrollTop, y: fantasma ? new DOMMatrix(fantasma.style.transform).f + tocco.dy : null })); if (r.y != null && Math.abs(r.y - (y - sopra) / scala) < 12) segue++; if (Math.abs(r.s - s0) > 1) pag++; }
     sh(`input motionevent UP ${X + px(80)} ${Y - px(140)}`); await aspetta(900); return { arm, segue, pag };
   };
   let r = await trascina(); v('trascinamento da fermo', r.arm && r.segue >= 8 && !r.pag, r); v('ordine cambiato', (await ordine()) !== o1); v('niente resti', await js(() => !document.querySelector('.fantasma,.bloccato,.trascinato')));
-  sh(`input swipe ${px(200)} ${px(650)} ${px(200)} ${px(200)} 120`); r = await trascina(); v('trascinamento subito dopo lo scorrimento', r.arm && r.segue >= 8 && !r.pag, r); foto('dopo-trascinamento');
+  sh(`input swipe ${px(200)} ${py(650)} ${px(200)} ${py(200)} 120`); r = await trascina(); v('trascinamento subito dopo lo scorrimento', r.arm && r.segue >= 8 && !r.pag, r); foto('dopo-trascinamento');
   await js(() => { vista.scrollTop = 0; const c = creaCartella('Prova', ordinePodcast().slice(0, 5)); window._cid = c; render(); }); await aspetta(600); foto('cartella-griglia'); await js(() => AZ.apriCart({ dataset: { id: _cid } })); await aspetta(900); foto('cartella');
-  const pn = await js(() => { const b = document.querySelector('#cartella .pann').getBoundingClientRect(); return [b.left + b.width / 2, b.bottom + 30]; }); sh(`input tap ${px(pn[0])} ${px(pn[1])}`); await aspetta(900); v('tocco nel vuoto chiude la cartella', await js(() => !V.cartella));
+  const pn = await js(() => { const b = document.querySelector('#cartella .pann').getBoundingClientRect(); return [b.left + b.width / 2, b.bottom + 30]; }); sh(`input tap ${px(pn[0])} ${py(pn[1])}`); await aspetta(900); v('tocco nel vuoto chiude la cartella', await js(() => !V.cartella));
   await js(() => AZ.apriCart({ dataset: { id: _cid } })); await aspetta(700); sh('input keyevent 4'); await aspetta(900); v('indietro chiude la cartella', await js(() => !V.cartella));
   await js(() => AZ.apriCart({ dataset: { id: _cid } })); await aspetta(700); await tocca('#cartella [data-a="rinominaCart"]'); await aspetta(2500); foto('tastiera-rinomina');
-  const k = await js(() => { const b = document.querySelector('#foglio').getBoundingClientRect(), p = document.querySelector('#foglio [data-a="testoOk"]').getBoundingClientRect(); return { tasto: p.bottom, alt: innerHeight, vv: visualViewport.height }; }); const ime = sh('dumpsys input_method'); const imeSu = /mInputShown=true/.test(ime); const cima = +(/ITYPE_IME.*?mFrame=\[\d+,(\d+)/s.exec(sh('dumpsys window InsetsController')) || [])[1] || 0; v('tastiera aperta: il tasto Salva si vede', imeSu && k.tasto <= k.vv + 1 && (k.alt < 700 || !cima || k.tasto * scala <= cima), { ...k, imeSu, cima });
+  const k = await js(() => { const b = document.querySelector('#foglio').getBoundingClientRect(), p = document.querySelector('#foglio [data-a="testoOk"]').getBoundingClientRect(); return { tasto: p.bottom, alt: innerHeight, zona: 0, vv: visualViewport.height }; }); const ime = sh('dumpsys input_method'); const imeSu = /mInputShown=true/.test(ime); const cima = +(/ITYPE_IME.*?mFrame=\[\d+,(\d+)/s.exec(sh('dumpsys window InsetsController')) || [])[1] || 0; v('tastiera aperta: il tasto Salva si vede', imeSu && k.tasto <= k.vv + 1 && (k.alt < 700 || !cima || py(k.tasto) <= cima), { ...k, imeSu, cima });
   sh('input keyevent 4'); await aspetta(800); sh('input keyevent 4'); await aspetta(800); await js(() => { vaiScheda('libreria'); }); await aspetta(500);
 });
 await prova('Radio', async () => {
@@ -107,15 +109,15 @@ await prova('Radio', async () => {
   await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); ascolta(_e); }); v('torna alla puntata dove era', await fino(() => playing && puntata(_e).pos > 20, 15000), await js(() => puntata(_e).pos)); await js(() => Lettore.pausa());
 });
 await prova('Download', async () => {
-  await cmd('lento=20000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Due'); window._d = S.ep[p.id].slice(0, 2).map(e => e.id); _d.forEach(i => scarica(puntata(i))); vaiScheda('download'); });
+  await cmd('lento=100000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Due'); window._d = S.ep[p.id].slice(0, 2).map(e => e.id); _d.forEach(i => scarica(puntata(i))); vaiScheda('download'); });
   v('avanza', await fino(() => S.dl[_d[0]] && S.dl[_d[0]].letti > 100000, 20000), await js(() => S.dl)); foto('download'); v('notifica del download', notif().some(x => /download/.test(x.canale || '')), notif());
   const ids = await js(() => _d); await js(() => new Promise(r => setTimeout(r, 1500)));
   // tolta dai recenti: il processo viene chiuso
-  sh('input keyevent 3'); await aspetta(1500); sh(`am kill ${PK}`); await aspetta(1000); const task = (/taskId=(\d+)[^\n]*\n[^\n]*sintonia|Task id #(\d+)/.exec(sh('am stack list')) || []); await cmd('lento=200000'); await aspetta(25000);
+  sh('input keyevent 3'); await aspetta(1500); const sl = sh('am stack list'), tk = (/taskId=(\d+): it\.perpetux\.sintonia/.exec(sl) || [])[1]; console.log('attività', tk, sh(`am stack remove ${tk}`).trim()); await aspetta(4000); console.log('processo dopo la chiusura dai recenti:', sh('pidof ' + PK).trim() || 'chiuso'); await cmd('lento=600000'); await aspetta(30000); const fin = sh(`run-as ${PK} cat files/scaricati.json`); v('finiti ad app chiusa (registro)', ids.every(i => fin.includes(i)), fin);
   avvia(); await aspetta(5000); await collega(); await misura(); await js(ids => { window._d = ids; }, ids); v('finiti mentre l\'app era dietro', await fino(() => _d.every(i => puntata(i).file), 60000), await js(() => _d.map(i => [puntata(i).file, S.dl[i]])));
   const f = await js(() => puntata(_d[0]).file); v('file vero sul telefono', /lungo|\.mp3/.test(f || '') && +sh(`run-as ${PK} stat -c %s '${f}'`).trim() > 1e6 || +sh(`stat -c %s '${f}'`).trim() > 1e6, [f, sh(`ls -l '${f}'`)]);
-  await cmd('lento=15000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Due'); window._r = S.ep[p.id][3].id; scarica(puntata(_r)); vaiScheda('download'); }); await fino(() => S.dl[_r] && S.dl[_r].letti > 50000, 15000); const rid = await js(() => _r);
-  sh(`am force-stop ${PK}`); await aspetta(2000); await cmd('lento=400000'); avvia(); await aspetta(5000); await collega(); await misura(); await js((a, b) => { window._d = a; window._r = b; }, ids, rid); v('arresto forzato: riprende alla riapertura', await fino(() => puntata(_r).file, 60000), await js(() => [S.dl, puntata(_r).file]));
+  await cmd('lento=100000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Due'); window._r = S.ep[p.id][3].id; scarica(puntata(_r)); vaiScheda('download'); }); await fino(() => S.dl[_r] && S.dl[_r].letti > 50000, 15000); const rid = await js(() => _r);
+  sh(`am force-stop ${PK}`); await aspetta(2000); await cmd('lento=2000000'); avvia(); await aspetta(5000); await collega(); await misura(); await js((a, b) => { window._d = a; window._r = b; }, ids, rid); v('arresto forzato: riprende alla riapertura', await fino(() => puntata(_r).file, 60000), await js(() => [S.dl, puntata(_r).file]));
   await js(() => vaiScheda('download')); await aspetta(800); foto('scaricate'); const prima = await js(() => [scaricate().length, puntata(_d[0]).file]); const id0 = await js(() => document.querySelector('.gruppo .riga [data-a="dl"]').dataset.id); const file0 = await js(i => puntata(i).file, id0);
   await tocca('.gruppo .riga [data-a="dl"]'); await aspetta(600); foto('elimina'); await tocca('#foglio [data-a="confSi"]'); await aspetta(1500); v('cestino: riga sparita', (await js(() => scaricate().length)) === prima[0] - 1); v('cestino: file cancellato davvero', /No such file/.test(sh(`ls '${file0}'`)), sh(`ls '${file0}'`));
   await cmd('lento=0'); await js(() => { ascolta(_d[1]); }); v('ascolto del file scaricato', await fino(() => playing, 10000)); await js(() => Lettore.pausa());

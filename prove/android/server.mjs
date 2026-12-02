@@ -33,5 +33,5 @@ http.createServer((q, r) => {
   let da = 0, a = b.length - 1; const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || '');
   if (m) { da = +m[1]; if (m[2]) a = +m[2]; if (da >= b.length) { r.writeHead(416); r.end(); return; } r.writeHead(206, { 'content-range': `bytes ${da}-${a}/${b.length}`, 'content-length': a - da + 1 }); } else r.writeHead(200, { 'content-length': b.length });
   if (!st.lento || !p.startsWith('/audio/')) { r.end(b.subarray(da, a + 1)); return; }
-  let i = da; const g = setInterval(() => { const e = Math.min(a + 1, i + st.lento * 100); r.write(b.subarray(i, e)); i = e; if (i > a) { clearInterval(g); r.end(); } }, 100); q.on('close', () => clearInterval(g));
+  let i = da; const g = setInterval(() => { const e = Math.min(a + 1, i + Math.ceil(st.lento / 10)); r.write(b.subarray(i, e)); i = e; if (i > a) { clearInterval(g); r.end(); } }, 100); q.on('close', () => clearInterval(g));
 }).listen(8765);
