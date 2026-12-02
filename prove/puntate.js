@@ -36,6 +36,29 @@ const path = require('path');
   v('Tutte', await pg.evaluate(() => Object.keys(V.selEp.ids).length === document.querySelectorAll('#vista .riga[data-ek]').length));
   await pg.evaluate(() => window._indietro()); await pg.waitForTimeout(200);
   v('indietro chiude la selezione e resta nella pagina', await pg.evaluate(() => !V.selEp && V.pila.length === 1));
+  // scorrimento laterale: destra = archivia (con Annulla), sinistra = in coda
+  const laterale = async (el, dx) => { const r = await el.boundingBox(); const y = r.y + r.height / 2, x = r.x + 150; await tocco('touchStart', x, y); for (let i = 1; i <= 10; i++) { await tocco('touchMove', x + dx * i / 10, y + (i % 2)); await pg.waitForTimeout(20); } await tocco('touchEnd'); await pg.waitForTimeout(400); };
+  let prima = await pg.evaluate(() => document.querySelectorAll('#vista .riga[data-ek]').length);
+  righe = await pg.$$('#vista .riga[data-ek]');
+  const idArch = await righe[0].getAttribute('data-ek');
+  await laterale(righe[0], 160);
+  v('scorrere a destra archivia e nasconde', await pg.evaluate(([id, n]) => puntata(id).archiviata && document.querySelectorAll('#vista .riga[data-ek]').length === n - 1 && /1 archiviata/.test(document.querySelector('#elenco-ep h3').textContent), [idArch, prima]));
+  await pg.tap('#toast [data-a="azioneToast"]'); await pg.waitForTimeout(250);
+  v('Annulla ripristina', await pg.evaluate(id => !puntata(id).archiviata, idArch));
+  righe = await pg.$$('#vista .riga[data-ek]');
+  const idCoda = await righe[1].getAttribute('data-ek');
+  await laterale(righe[1], -160);
+  v('scorrere a sinistra mette in coda', await pg.evaluate(id => S.coda.indexOf(id) >= 0 && V.pila.length === 1, idCoda));
+  await laterale((await pg.$$('#vista .riga[data-ek]'))[0], 160);
+  await pg.tap('[data-a="mostraArch"]'); await pg.waitForTimeout(200);
+  v('Mostra archiviate', await pg.evaluate(() => [...document.querySelectorAll('#vista .riga[data-ek]')].some(r => puntata(r.dataset.ek).archiviata)));
+  await pg.tap('[data-a="mostraArch"]'); await pg.waitForTimeout(200);
+  // ricerca nelle puntate
+  await pg.tap('[data-a="cercaEp"]'); await pg.waitForTimeout(250);
+  await pg.fill('#campo-cerca-ep', 'puntata 1'); await pg.waitForTimeout(250);
+  v('ricerca nelle puntate', await pg.evaluate(() => { var r = [...document.querySelectorAll('#vista .riga[data-ek]')]; return r.length > 0 && r.every(x => /puntata 1/i.test(puntata(x.dataset.ek).titolo)) && document.activeElement.id === 'campo-cerca-ep'; }));
+  await pg.tap('[data-a="cercaEp"]'); await pg.waitForTimeout(250);
+
   // pannello delle impostazioni: trascinato poco resta, trascinato giù si chiude
   const pid = await pg.evaluate(() => V.pila[0].id);
   await pg.evaluate(id => foglioImpPod(id), pid); await pg.waitForTimeout(350);

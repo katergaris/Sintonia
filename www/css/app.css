@@ -294,3 +294,14 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 
 /* il foglio segue il dito verso il basso e si chiude */
 #foglio.trascina { transition: none; }
+
+/* scorrimento laterale della riga */
+#vista .riga[data-ek] { touch-action: pan-y; position: relative; background: var(--carta); }
+.riga.scorre { z-index: 1; box-shadow: 0 4px 14px #0000001f; }
+.riga.scorre::before { position: absolute; top: 0; bottom: 0; width: 140px; display: flex; align-items: center; font-weight: 800; font-size: 13px; color: #fff; padding: 0 18px; }
+.riga.scorre[data-verso="archivia"]::before { content: "Archivia"; right: 100%; justify-content: flex-end; background: var(--ink2); }
+.riga.scorre[data-verso="coda"]::before { content: "In coda"; left: 100%; background: var(--ink2); }
+.riga.scorre.oltre::before { background: var(--arancio); }
+.mostra-arch { display: block; margin: -2px 0 8px; color: var(--ink2); font-weight: 700; font-size: 13px; height: 32px; }
+#toast button { margin-left: 10px; color: var(--arancio); font-weight: 800; background: none; border: 0; pointer-events: auto; }
+#toast.on { pointer-events: auto; }

@@ -261,11 +261,23 @@ function voce(t, id) { return S.ordine.find(function (o) { return o.t === t && o
 
 /* ---------- puntate ---------- */
 var GIORNI_NUOVA = 14; // come le "Nuove uscite" di Pocket Casts: dopo due settimane una puntata non è più nuova
-function eNuova(e) { return e.nuova && !e.ascoltata && Date.now() - (e.data || 0) < GIORNI_NUOVA * 864e5; }
+function eNuova(e) { return e.nuova && !e.ascoltata && !e.archiviata && Date.now() - (e.data || 0) < GIORNI_NUOVA * 864e5; }
 function nuoveDi(pid) { return (S.ep[pid] || []).filter(eNuova).length; }
 function segnaAscoltata(e, si) {
   e.ascoltata = si; e.nuova = false; e.ascoltataIl = si ? Date.now() : 0;
   if (si) { e.pos = 0; S.coda = S.coda.filter(function (x) { return x !== e.id; }); salvaStato(); }
+  salvaPuntata(e);
+}
+/* archiviare (come Pocket Casts): fuori dall'elenco, da Novità e dalla coda; il file scaricato si elimina */
+function archivia(e, si) {
+  e.archiviata = !!si;
+  if (si) {
+    e.nuova = false;
+    S.coda = S.coda.filter(function (x) { return x !== e.id; });
+    if (S.dl[e.id]) Scarichi.annulla(e.id);
+    if (e.file && e.id !== S.corrente) eliminaFile(e);
+    salvaStato();
+  }
   salvaPuntata(e);
 }
 function inCoda(eid, dove) { // dove: 'dopo' | 'fondo'
