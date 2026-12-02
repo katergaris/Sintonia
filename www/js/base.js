@@ -177,6 +177,7 @@ function noteSicure(html) {
     return out;
   }
   var r = pulisci(doc.body.firstChild);
+  r = r.replace(/<p>(?:\s|\u00a0|&nbsp;|<br>)*<\/p>/g, '').replace(/(?:<br>\s*){3,}/g, '<br><br>'); // niente righe vuote a ripetizione
   if (!/<(p|br|li)/.test(r)) r = r.replace(/\n{2,}/g, '<br><br>').replace(/\n/g, '<br>');
   return r;
 }
