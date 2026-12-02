@@ -7,9 +7,11 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.content.Intent;
+import android.Manifest;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
@@ -31,8 +33,18 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import java.io.ByteArrayOutputStream;
@@ -51,6 +63,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
@@ -58,7 +71,9 @@ import java.util.function.Consumer;
  * Eventi: "stato" (posizione, durata, in riproduzione), "fine" (puntata finita), "download" (avanzamento).
  */
 @OptIn(markerClass = UnstableApi.class)
-@CapacitorPlugin(name = "SintoniaPlayer")
+@CapacitorPlugin(name = "SintoniaPlayer", permissions = {
+        @Permission(strings = { Manifest.permission.POST_NOTIFICATIONS }, alias = "notifiche")
+})
 public class PlayerPlugin extends Plugin {
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -75,8 +90,80 @@ public class PlayerPlugin extends Plugin {
 
     // ---------- tasto indietro di Android: lo gestisce l'interfaccia ----------
 
+    private JSObject avvisoInAttesa;
+
+    private static JSObject avvisoDa(Intent i) {
+        if (i == null || i.getStringExtra("sintonia_pid") == null) return null;
+        JSObject o = new JSObject();
+        o.put("pid", i.getStringExtra("sintonia_pid"));
+        o.put("guid", i.getStringExtra("sintonia_guid"));
+        o.put("azione", i.getStringExtra("sintonia_azione"));
+        i.removeExtra("sintonia_pid");
+        return o;
+    }
+
+    @Override
+    protected void handleOnNewIntent(Intent intent) {
+        super.handleOnNewIntent(intent);
+        JSObject a = avvisoDa(intent);
+        if (a != null) notifyListeners("avviso", a, true);
+    }
+
+    @PluginMethod
+    public void leggiAvviso(PluginCall call) {
+        JSObject r = new JSObject();
+        if (avvisoInAttesa != null) { r.put("avviso", avvisoInAttesa); avvisoInAttesa = null; }
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void permessoNotifiche(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifiche") == PermissionState.GRANTED) {
+            JSObject o = new JSObject(); o.put("concesso", true); call.resolve(o); return;
+        }
+        requestPermissionForAlias("notifiche", call, "permessoFatto");
+    }
+
+    @PermissionCallback
+    private void permessoFatto(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("concesso", getPermissionState("notifiche") == PermissionState.GRANTED);
+        call.resolve(o);
+    }
+
+    /** Elenco dei podcast con il campanello + frequenza del controllo: salvato su file per il controllo in background. */
+    @PluginMethod
+    public void impostaAvvisi(PluginCall call) {
+        try {
+            File f = new File(getContext().getFilesDir(), "avvisi.json");
+            ControlloWorker.scriviFile(f, call.getData().toString());
+            org.json.JSONArray pod = call.getData().optJSONArray("podcast");
+            WorkManager wm = WorkManager.getInstance(getContext());
+            if (pod == null || pod.length() == 0) {
+                wm.cancelUniqueWork("sintonia-controllo");
+            } else {
+                int ore = Math.max(1, call.getInt("ore", 1));
+                PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(ControlloWorker.class, ore, TimeUnit.HOURS)
+                        .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                        .build();
+                wm.enqueueUniquePeriodicWork("sintonia-controllo", ExistingPeriodicWorkPolicy.UPDATE, req);
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    /** Controllo immediato (per provare le notifiche). */
+    @PluginMethod
+    public void controllaOra(PluginCall call) {
+        WorkManager.getInstance(getContext()).enqueue(new OneTimeWorkRequest.Builder(ControlloWorker.class).build());
+        call.resolve();
+    }
+
     @Override
     public void load() {
+        avvisoInAttesa = avvisoDa(getActivity().getIntent());
         getActivity().runOnUiThread(() -> getActivity().getOnBackPressedDispatcher().addCallback(getActivity(),
                 new OnBackPressedCallback(true) {
                     @Override public void handleOnBackPressed() { notifyListeners("indietro", new JSObject()); }

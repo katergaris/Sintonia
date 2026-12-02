@@ -9,7 +9,7 @@ var S = {
   coda: [],             // [eid]
   corrente: null,       // eid
   segnalibri: [],       // [{eid, pos, quando, nome}]
-  imp: { colonne: 3, indietro: 15, avanti: 30, silenzi: false, vel: 1, sezione: 'podcast', fineCoda: 'ferma', badge: 'pallino',
+  imp: { colonne: 3, indietro: 15, avanti: 30, silenzi: false, vel: 1, sezione: 'podcast', fineCoda: 'ferma', badge: 'pallino', oreControllo: 1,
          // download: valori generali, ogni podcast può cambiarli
          autoDl: false, soloWifi: true, tieni: 0, dopoAscolto: 24, nonAscoltate: 0, limiteGB: 0 },
   dl: {}                // eid -> {letti, totale}  (solo in memoria)
@@ -177,6 +177,7 @@ function aggiorna(pid) {
     p.aggiornato = Date.now();
     salvaPodcast(pid);
     assicuraCopertina(pid);
+    if (p.imp && p.imp.avvisi) sincronizzaAvvisi();
     applicaRegole(pid, nuove);
     return nuove;
   });
@@ -286,6 +287,15 @@ function inCoda(eid, dove) { // dove: 'dopo' | 'fondo'
   if (dove === 'dopo') S.coda.unshift(eid); else S.coda.push(eid);
   salvaStato();
 }
+
+/* ---------- notifiche delle puntate nuove: elenco per il controllo in background ---------- */
+var sincronizzaAvvisi = rimbalzo(function () {
+  var pod = Object.keys(S.podcast).filter(function (pid) { return S.podcast[pid].imp && S.podcast[pid].imp.avvisi; }).map(function (pid) {
+    var p = S.podcast[pid], l = (S.ep[pid] || []).slice().sort(function (a, b) { return b.data - a.data; });
+    return { id: pid, titolo: p.titolo, url: p.url, cop: p.cop || '', dal: l.length ? l[0].data : Date.now(), guid: l.slice(0, 80).map(function (e) { return e.guid; }).concat(l.slice(0, 80).map(function (e) { return e.url; })) };
+  });
+  Sistema.impostaAvvisi({ ore: S.imp.oreControllo || 1, podcast: pod });
+}, 800);
 
 /* ---------- download ---------- */
 function scarica(e) {

@@ -59,6 +59,16 @@ const path = require('path');
   v('ricerca nelle puntate', await pg.evaluate(() => { var r = [...document.querySelectorAll('#vista .riga[data-ek]')]; return r.length > 0 && r.every(x => /puntata 1/i.test(puntata(x.dataset.ek).titolo)) && document.activeElement.id === 'campo-cerca-ep'; }));
   await pg.tap('[data-a="cercaEp"]'); await pg.waitForTimeout(250);
 
+  // notifiche: campanello, elenco per il controllo in background, apertura dalla notifica
+  await pg.tap('[data-a="campanello"]'); await pg.waitForTimeout(1200);
+  const av = await pg.evaluate(() => { var p = S.podcast[V.pila[0].id]; var o = window._ultimiAvvisi; return { on: !!(p.imp && p.imp.avvisi), n: o && o.podcast.length, guid: o && o.podcast[0] && o.podcast[0].guid.length, ore: o && o.ore, acceso: document.querySelector('[data-a="campanello"]').classList.contains('on') }; });
+  v('campanello acceso e podcast passato al controllo', av.on && av.acceso && av.n === 1 && av.guid > 0 && av.ore === 1);
+  const daAscoltare = await pg.evaluate(() => { var p = V.pila[0].id, e = S.ep[p].find(x => !x.ascoltata); window._avviso({ pid: p, guid: e.guid, azione: 'ascolta' }); return e.id; });
+  await pg.waitForTimeout(400);
+  v('notifica con Ascolta: parte la puntata', await pg.evaluate(id => S.corrente === id, daAscoltare));
+  await pg.tap('[data-a="campanello"]'); await pg.waitForTimeout(1200);
+  v('campanello spento: nessun podcast al controllo', await pg.evaluate(() => window._ultimiAvvisi.podcast.length === 0));
+
   // pannello delle impostazioni: trascinato poco resta, trascinato giù si chiude
   const pid = await pg.evaluate(() => V.pila[0].id);
   await pg.evaluate(id => foglioImpPod(id), pid); await pg.waitForTimeout(350);

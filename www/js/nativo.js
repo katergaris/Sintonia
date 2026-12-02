@@ -121,7 +121,21 @@ var Sistema = (function () {
   var asc = [];
   if (Plug) {
     try { Promise.resolve(Plug.addListener('indietro', function () { asc.forEach(function (f) { f(); }); })).catch(function () {}); } catch (e) {}
-    return { onIndietro: function (f) { asc.push(f); }, esci: function () { return Plug.esci(); } };
+    var avv = [];
+    try { Promise.resolve(Plug.addListener('avviso', function (a) { avv.forEach(function (f) { f(a); }); })).catch(function () {}); } catch (e) {}
+    return {
+      onIndietro: function (f) { asc.push(f); }, esci: function () { return Plug.esci(); },
+      onAvviso: function (f) { avv.push(f); },
+      leggiAvviso: function () { return Plug.leggiAvviso().then(function (r) { return r && r.avviso; }, function () { return null; }); },
+      permessoNotifiche: function () { return Plug.permessoNotifiche().then(function (r) { return !!(r && r.concesso); }, function () { return false; }); },
+      impostaAvvisi: function (o) { return Plug.impostaAvvisi(o).catch(function () {}); },
+      controllaOra: function () { return Plug.controllaOra(); }
+    };
   }
-  return { onIndietro: function (f) { asc.push(f); window._indietro = function () { asc.forEach(function (g) { g(); }); }; }, esci: function () { return Promise.resolve(); } };
+  return {
+    onIndietro: function (f) { asc.push(f); window._indietro = function () { asc.forEach(function (g) { g(); }); }; }, esci: function () { return Promise.resolve(); },
+    onAvviso: function (f) { window._avviso = f; }, leggiAvviso: function () { return Promise.resolve(null); },
+    permessoNotifiche: function () { return Promise.resolve(true); },
+    impostaAvvisi: function (o) { window._ultimiAvvisi = o; return Promise.resolve(); }, controllaOra: function () { return Promise.resolve(); }
+  };
 })();
