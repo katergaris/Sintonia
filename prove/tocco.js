@@ -1,4 +1,5 @@
-// Prova con il dito (eventi touch veri via CDP): riordino libreria, cartella e coda; tasto indietro.
+// Prova con il dito (eventi touch veri via CDP): pressione lunga per selezionare e spostare, scorrimento,
+// selezione multipla, coda, tasto indietro, pulizia dei download.
 // Uso: NODE_PATH=/tmp/pw/node_modules node prove/tocco.js
 const { chromium } = require('playwright');
 const path = require('path');
@@ -10,13 +11,18 @@ const path = require('path');
   pg.on('pageerror', e => errori.push(e.message));
   const cdp = await ctx.newCDPSession(pg);
   const tocco = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  async function trascina(da, a) {
+  async function muovi(da, a, passi) {
+    for (let i = 1; i <= passi; i++) { await tocco('touchMove', da.x + (a.x - da.x) * i / passi, da.y + (a.y - da.y) * i / passi); await pg.waitForTimeout(16); }
+  }
+  async function trascina(da, a, attesa) { // attesa = durata della pressione prima di muovere
     await tocco('touchStart', da.x, da.y);
-    for (let i = 1; i <= 15; i++) { await tocco('touchMove', da.x + (a.x - da.x) * i / 15, da.y + (a.y - da.y) * i / 15); await pg.waitForTimeout(16); }
+    if (attesa) await pg.waitForTimeout(attesa);
+    await muovi(da, a, 15);
     await tocco('touchEnd');
     await pg.waitForTimeout(300);
   }
-  const centro = async sel => { const r = await (await pg.$(sel)).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+  async function premi(p, ms) { await tocco('touchStart', p.x, p.y); await pg.waitForTimeout(ms); await tocco('touchEnd'); await pg.waitForTimeout(250); }
+  const centroDi = async el => { const r = await el.boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
   let ok = true;
   const verifica = (nome, cond) => { console.log((cond ? 'OK   ' : 'NO   ') + nome); ok = ok && cond; };
 
@@ -26,61 +32,95 @@ const path = require('path');
   await pg.waitForSelector('text=Importazione finita', { timeout: 20000 });
   await pg.evaluate(() => { nascondiFoglio(); STRATI = []; render(); });
 
-  // libreria
-  await pg.evaluate(() => { V.riordina = true; render(); });
+  // 1. un tocco breve apre il podcast (nessuna selezione)
+  let celle = await pg.$$('#griglia .cel[data-k^="p:"]');
+  await premi(await centroDi(celle[0]), 80);
+  verifica('tocco breve apre il podcast', await pg.evaluate(() => V.pila.length === 1 && !V.sel));
+  await pg.evaluate(() => { V.pila = []; STRATI = []; render(); });
+
+  // 2. scorrimento rapido sopra i riquadri: niente selezione, niente spostamento
   let prima = await pg.evaluate(() => S.ordine.map(o => o.id).join());
-  const celle = await pg.$$('#griglia .cel');
-  const r1 = await celle[0].boundingBox(), r4 = await celle[4].boundingBox();
-  await trascina({ x: r1.x + 30, y: r1.y + 30 }, { x: r4.x + 30, y: r4.y + 30 });
+  celle = await pg.$$('#griglia .cel');
+  const s0 = await centroDi(celle[3]);
+  await trascina(s0, { x: s0.x, y: s0.y - 250 }, 0);
+  verifica('scorrimento non seleziona e non sposta', await pg.evaluate(p => !V.sel && S.ordine.map(o => o.id).join() === p, prima));
+
+  // 3. pressione lunga + movimento: sposta (e seleziona)
+  celle = await pg.$$('#griglia .cel');
+  const a0 = await centroDi(celle[0]), a4 = await centroDi(celle[4]);
+  await trascina(a0, a4, 520);
   let dopo = await pg.evaluate(() => S.ordine.map(o => o.id).join());
-  verifica('riordino libreria col dito', prima !== dopo);
+  verifica('pressione lunga e trascinamento spostano', prima !== dopo);
+  verifica('l\'elemento spostato resta selezionato', await pg.evaluate(() => V.sel && Object.keys(V.sel.ids).length === 1));
   verifica('nessun fantasma rimasto', !(await pg.$('.fantasma')));
 
-  // cartella
-  await pg.evaluate(() => { V.riordina = false; var c = Object.keys(S.cartelle)[0]; V.cartella = c; V.riordinaCart = true; renderCartella(); document.getElementById('cartella').classList.add('aperto'); });
-  prima = await pg.evaluate(() => S.cartelle[V.cartella].pids.join());
-  const cc = await pg.$$('#cartella .pann .cel');
-  const c1 = await cc[0].boundingBox(), c3 = await cc[2].boundingBox();
-  await trascina({ x: c1.x + 20, y: c1.y + 20 }, { x: c3.x + 20, y: c3.y + 20 });
-  dopo = await pg.evaluate(() => S.cartelle[V.cartella].pids.join());
-  verifica('riordino cartella col dito', prima !== dopo);
-  await pg.evaluate(() => { document.getElementById('cartella').classList.remove('aperto'); V.cartella = null; V.riordinaCart = false; });
+  // 4. tocco su un altro elemento: selezione multipla; Opzioni solo con un elemento
+  celle = await pg.$$('#griglia .cel[data-k^="p:"]');
+  const giaScelto = await pg.evaluate(() => Object.keys(V.sel.ids)[0]);
+  let altro = null;
+  for (const c of celle) { if ((await c.getAttribute('data-k')) !== giaScelto) { altro = c; break; } }
+  await premi(await centroDi(altro), 80);
+  verifica('il tocco aggiunge alla selezione', await pg.evaluate(() => Object.keys(V.sel.ids).length === 2));
+  verifica('Opzioni spento con 2 elementi', await pg.evaluate(() => document.querySelector('#azsel [data-a="selOpzioni"]').disabled));
+  await premi(await centroDi(altro), 80);
+  verifica('Opzioni acceso con 1 elemento', await pg.evaluate(() => !document.querySelector('#azsel [data-a="selOpzioni"]').disabled));
+  await pg.tap('#azsel [data-a="selOpzioni"]'); await pg.waitForTimeout(350);
+  verifica('Opzioni apre il pannello', await pg.evaluate(() => foglioAperto && !!document.querySelector('#foglio .dims')));
+  await pg.evaluate(() => { nascondiFoglio(); STRATI = []; fineSel(); });
 
-  // selezione in una cartella lunga: l'elenco non deve tornare in cima
+  // 5. pressione lunga e rilascio senza muovere: solo selezione
+  celle = await pg.$$('#griglia .cel[data-k^="p:"]');
+  prima = await pg.evaluate(() => S.ordine.map(o => o.id).join());
+  await premi(await centroDi(celle[1]), 560);
+  verifica('pressione lunga e rilascio selezionano senza spostare', await pg.evaluate(p => V.sel && Object.keys(V.sel.ids).length === 1 && S.ordine.map(o => o.id).join() === p && V.pila.length === 0, prima));
+  await pg.evaluate(() => fineSel());
+
+  // 6. cartella aperta: pressione lunga e trascinamento
+  await pg.evaluate(() => { var c = Object.keys(S.cartelle)[0]; V.cartella = c; renderCartella(); document.getElementById('cartella').classList.add('aperto'); });
+  prima = await pg.evaluate(() => S.cartelle[V.cartella].pids.join());
+  let cc = await pg.$$('#cartella .pann .cel');
+  await trascina(await centroDi(cc[0]), await centroDi(cc[2]), 520);
+  dopo = await pg.evaluate(() => S.cartelle[V.cartella].pids.join());
+  verifica('spostamento nella cartella', prima !== dopo);
+
+  // 7. cartella lunga: la selezione non riporta in cima
   const sc = await pg.evaluate(() => {
-    var c = Object.keys(S.cartelle)[0];
+    fineSel();
+    var c = V.cartella;
     for (var i = 0; i < 20; i++) { var id = 'pfinto' + i; S.podcast[id] = { id: id, url: 'x' + i, titolo: 'Finto ' + i, img: '', imp: {} }; S.ep[id] = []; S.ordine.push({ t: 'p', id: id, dim: '1' }); }
     ordinePodcast().forEach(p => { if (cartellaDi(p) !== c) spostaIn(p, c); });
-    V.cartella = c; V.riordinaCart = false; V.sel = { dove: 'cartella', ids: {} };
-    renderCartella(); document.getElementById('cartella').classList.add('aperto');
+    V.sel = { dove: 'cartella', ids: {} };
+    renderCartella();
     var p = document.querySelector('#cartella .pann'); p.scrollTop = 9999; return p.scrollTop;
   });
-  const ultimo = await pg.$$('#cartella .pann .cel');
-  await ultimo[ultimo.length - 1].tap(); await pg.waitForTimeout(200);
+  cc = await pg.$$('#cartella .pann .cel');
+  await cc[cc.length - 1].tap(); await pg.waitForTimeout(200);
   const dopoSel = await pg.evaluate(() => ({ top: document.querySelector('#cartella .pann').scrollTop, n: Object.keys(V.sel.ids).length }));
   verifica('cartella scorrevole (' + sc + ' px)', sc > 0);
   verifica('selezione in fondo alla cartella resta lì', dopoSel.n === 1 && Math.abs(dopoSel.top - sc) < 2);
-  await pg.evaluate(() => { V.sel = null; document.getElementById('cartella').classList.remove('aperto'); V.cartella = null; render(); });
+  await pg.evaluate(() => { V.sel = null; document.getElementById('cartella').classList.toggle('aperto', false); V.cartella = null; render(); });
 
-  // coda
+  // 8. coda: maniglia
   await pg.evaluate(() => { tutteNuove().slice(0, 4).forEach(e => inCoda(e.id, 'fondo')); vaiScheda('coda'); });
   prima = await pg.evaluate(() => S.coda.join());
   const man = await pg.$$('[data-trascina="coda"] .maniglia');
   const m1 = await man[0].boundingBox(), m3 = await man[2].boundingBox();
-  await trascina({ x: m1.x + 20, y: m1.y + 20 }, { x: m3.x + 20, y: m3.y + 30 });
+  await trascina({ x: m1.x + 20, y: m1.y + 20 }, { x: m3.x + 20, y: m3.y + 30 }, 0);
   dopo = await pg.evaluate(() => S.coda.join());
   verifica('riordino coda col dito', prima !== dopo);
 
-  // tasto indietro: pagina podcast → libreria; foglio aperto → chiuso
+  // 9. tasto indietro
   await pg.evaluate(() => vaiScheda('libreria'));
   await pg.tap('#griglia .cel[data-a="apriPod"]'); await pg.waitForTimeout(300);
   verifica('pagina podcast aperta', await pg.evaluate(() => V.pila.length === 1));
   await pg.evaluate(() => window._indietro()); await pg.waitForTimeout(300);
   verifica('indietro chiude la pagina', await pg.evaluate(() => V.pila.length === 0));
+  await pg.evaluate(() => { V.sel = { dove: 'libreria', ids: {} }; render(); window._indietro(); });
+  verifica('indietro esce dalla selezione', await pg.evaluate(() => !V.sel));
   await pg.evaluate(() => vaiScheda('download')); await pg.evaluate(() => window._indietro()); await pg.waitForTimeout(200);
   verifica('indietro da Download torna alla Libreria', await pg.evaluate(() => V.scheda === 'libreria'));
 
-  // regole dei download: elimina subito dopo l'ascolto
+  // 10. regole dei download: elimina subito dopo l'ascolto
   const pul = await pg.evaluate(() => {
     var e = scaricate()[0] || (function () { var x = tutteNuove()[0]; x.file = '/finto'; x.fileBytes = 1e6; x.fileData = Date.now(); return x; })();
     S.imp.dopoAscolto = 0; segnaAscoltata(e, true); if (S.corrente === e.id) S.corrente = null;

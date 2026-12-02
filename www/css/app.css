@@ -249,7 +249,7 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 .scelto::after { content: ""; position: absolute; left: -6px; top: -6px; width: 26px; height: 26px; border-radius: 50%; background: var(--arancio) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center/16px no-repeat; border: 2.5px solid var(--carta); z-index: 3; }
 .nosel { opacity: .3; }
 #azsel:empty { display: none; }
-.azsel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 10px 8px; background: var(--bianco); border: 1px solid var(--linea); border-radius: 18px; padding: 6px; box-shadow: 0 6px 18px #0000001a; }
+.azsel { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0 10px 8px; background: var(--bianco); border: 1px solid var(--linea); border-radius: 18px; padding: 6px; box-shadow: 0 6px 18px #0000001a; }
 .azsel button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 60px; border-radius: 12px; font-size: 11.5px; font-weight: 700; color: var(--ink); }
 .azsel button .ic { color: var(--arancio); }
 .azsel button.rosso, .azsel button.rosso .ic { color: #b3261e; }
@@ -261,3 +261,8 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 
 /* la cartella aperta scorre dentro il riquadro, i pulsanti restano in basso */
 #cartella .pann { min-height: 0; flex: 0 1 auto; }
+
+/* elemento sollevato dalla pressione lunga */
+.sollevato { transform: scale(1.06); transition: transform .12s; z-index: 4; }
+.sollevato > .cop, .sollevato > .cart, .sollevato > .pod21 { box-shadow: 0 14px 28px #0004; }
+#griglia .cel, #cartella .pann .cel { -webkit-touch-callout: none; }
