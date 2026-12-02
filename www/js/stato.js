@@ -9,7 +9,7 @@ var S = {
   coda: [],             // [eid]
   corrente: null,       // eid
   segnalibri: [],       // [{eid, pos, quando, nome}]
-  imp: { colonne: 3, indietro: 15, avanti: 30, silenzi: false, vel: 1, sezione: 'podcast',
+  imp: { colonne: 3, indietro: 15, avanti: 30, silenzi: false, vel: 1, sezione: 'podcast', fineCoda: 'ferma',
          // download: valori generali, ogni podcast può cambiarli
          autoDl: false, soloWifi: true, tieni: 0, dopoAscolto: 24, nonAscoltate: 0, limiteGB: 0 },
   dl: {}                // eid -> {letti, totale}  (solo in memoria)
@@ -17,7 +17,7 @@ var S = {
 var idx = {};           // eid -> puntata
 
 // null = usa il valore generale. dopoAscolto: ore dopo l'ascolto (0 subito, -1 mai)
-var IMP_POD = { auto: null, tieni: null, dopoAscolto: null, vel: 0, inizio: 0, fine: 0 };
+var IMP_POD = { auto: null, tieni: null, dopoAscolto: null, vel: 0, inizio: 0, fine: 0, ordine: null };
 var GENERALE = { auto: 'autoDl', tieni: 'tieni', dopoAscolto: 'dopoAscolto' };
 
 function impPod(pid) {
@@ -31,6 +31,28 @@ function rifaiIndice() {
   Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { idx[e.id] = e; }); });
 }
 function puntata(eid) { return idx[eid]; }
+
+/* ---------- ordine delle puntate (per podcast) ----------
+   null = automatico: dalla prima per i podcast "serial" (come Apple Podcasts), altrimenti dalla più recente */
+function ordineDi(pid) {
+  var p = S.podcast[pid], o = p && p.imp && p.imp.ordine;
+  return o || (p && p.tipo === 'serial' ? 'vecchie' : 'recenti');
+}
+function puntateOrdinate(pid, ordine) {
+  var l = (S.ep[pid] || []).slice(), o = ordine || ordineDi(pid);
+  var cron = function (a, b) { return (a.stagione || 0) - (b.stagione || 0) || (a.numero && b.numero ? a.numero - b.numero : 0) || a.data - b.data; };
+  if (o === 'vecchie') l.sort(cron);
+  else if (o === 'brevi') l.sort(function (a, b) { return (a.dur || 1e9) - (b.dur || 1e9) || b.data - a.data; });
+  else if (o === 'lunghe') l.sort(function (a, b) { return (b.dur || 0) - (a.dur || 0) || b.data - a.data; });
+  else l.sort(function (a, b) { return b.data - a.data || cron(b, a); });
+  return l;
+}
+/* puntata successiva dello stesso podcast, nell'ordine scelto (per "a fine coda: continua col podcast") */
+function prossimaDelPodcast(e) {
+  var l = puntateOrdinate(e.pid), i = l.indexOf(e);
+  for (var j = i + 1; j < l.length; j++) if (!l[j].ascoltata && l[j].id !== e.id) return l[j];
+  return null;
+}
 
 /* ---------- copertine: miniatura salvata sul telefono (niente più immagini enormi riscaricate) ---------- */
 var srcLocali = {};
@@ -98,7 +120,7 @@ function unisciPuntate(pid, nuove, primaVolta) {
   var lista = nuove.map(function (n, i) {
     var v = vecchie[n.guid];
     var e = v || { id: 'e' + hash(pid + '|' + n.guid), pid: pid, guid: n.guid, pos: 0, ascoltata: false, nuova: false, archiviata: false, file: '', fileBytes: 0 };
-    ['titolo', 'data', 'url', 'tipo', 'bytes', 'img', 'note', 'capitoli'].forEach(function (k) { e[k] = n[k]; });
+    ['titolo', 'data', 'url', 'tipo', 'bytes', 'img', 'note', 'capitoli', 'stagione', 'numero'].forEach(function (k) { e[k] = n[k]; });
     if (n.dur || !e.dur) e.dur = n.dur;
     if (!v) {
       if (primaVolta) e.nuova = i === 0;
@@ -123,7 +145,7 @@ function iscrivi(url, info) {
   return leggiFeed(url).then(function (f) {
     S.podcast[pid] = {
       id: pid, url: url, titolo: f.pod.titolo, autore: f.pod.autore, descr: f.pod.descr,
-      img: f.pod.img || (info && info.img) || '', sito: f.pod.sito, aggiunto: Date.now(), aggiornato: Date.now(), imp: {}
+      img: f.pod.img || (info && info.img) || '', sito: f.pod.sito, tipo: f.pod.tipo, aggiunto: Date.now(), aggiornato: Date.now(), imp: {}
     };
     unisciPuntate(pid, f.ep, true);
     S.ordine.push({ t: 'p', id: pid, dim: '1' });
@@ -142,6 +164,7 @@ function aggiorna(pid) {
     p.autore = f.pod.autore || p.autore;
     p.descr = f.pod.descr || p.descr;
     if (f.pod.nuovoUrl) p.url = f.pod.nuovoUrl;
+    p.tipo = f.pod.tipo || p.tipo || '';
     var nuove = unisciPuntate(pid, f.ep, false);
     p.aggiornato = Date.now();
     salvaPodcast(pid);

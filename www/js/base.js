@@ -110,6 +110,7 @@ function parseFeed(xml, feedUrl) {
     descr: testoDi(ch, 'description') || testoDi(ch, 'itunes:summary'),
     img: img || '',
     sito: testoDi(ch, 'link'),
+    tipo: (testoDi(ch, 'itunes:type') || '').toLowerCase(),
     nuovoUrl: nuovoUrl && nuovoUrl !== feedUrl ? nuovoUrl : ''
   };
   var items = ch.getElementsByTagName('item'), ep = [];
@@ -128,7 +129,9 @@ function parseFeed(xml, feedUrl) {
       bytes: parseInt(enc.getAttribute('length'), 10) || 0,
       img: iim ? iim.getAttribute('href') || '' : '',
       note: testoDi(it, 'content:encoded') || testoDi(it, 'description') || testoDi(it, 'itunes:summary'),
-      capitoli: cap ? cap.getAttribute('url') || '' : ''
+      capitoli: cap ? cap.getAttribute('url') || '' : '',
+      stagione: parseInt(testoDi(it, 'itunes:season'), 10) || 0,
+      numero: parseInt(testoDi(it, 'itunes:episode'), 10) || 0
     });
   }
   ep.sort(function (a, b) { return b.data - a.data; });

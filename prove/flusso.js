@@ -50,6 +50,19 @@ fs.mkdirSync(OUT, { recursive: true });
   await pg.click('#griglia .cel[data-a="apriPod"]');
   await pg.waitForTimeout(300);
   await foto('07-podcast');
+  // ordine delle puntate: automatico (seriale → dalla prima), scelto a mano, prosecuzione a fine coda
+  const ord = await pg.evaluate(() => {
+    var stor = Object.values(S.podcast).find(p => /storia/i.test(p.titolo)), mare = Object.values(S.podcast).find(p => /mare/i.test(p.titolo));
+    var r = { seriale: stor.tipo, primaStor: puntateOrdinate(stor.id)[0].titolo, primaMare: puntateOrdinate(mare.id)[0].titolo };
+    mare.imp.ordine = 'vecchie'; r.primaMareVecchie = puntateOrdinate(mare.id)[0].titolo; mare.imp.ordine = null;
+    var l = puntateOrdinate(stor.id); S.imp.fineCoda = 'podcast'; S.coda = []; S.corrente = l[0].id;
+    finita(); r.dopo = puntata(S.corrente).titolo; S.imp.fineCoda = 'ferma';
+    return r;
+  });
+  console.log('ordine:', JSON.stringify(ord));
+  await pg.click('[data-a="ordine"]'); await pg.waitForTimeout(300);
+  await foto('07b-ordine');
+  await pg.mouse.click(195, 40); await pg.waitForTimeout(300);
   await pg.click('.riga [data-a="dl"]');
   await pg.click('.riga [data-a="playEp"]');
   await pg.waitForTimeout(1500);

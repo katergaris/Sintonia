@@ -266,7 +266,7 @@ function dimsPodcast(att) {
 function pagPodcast(pid) {
   var p = S.podcast[pid], an = !p && V.anteprima;
   if (!p && !an) return testa('', '', true);
-  var info = p || an.pod, lista = p ? S.ep[pid] || [] : an.ep;
+  var info = p || an.pod, lista = p ? puntateOrdinate(pid) : an.ep;
   var f = V.filtroEp;
   var vis = !p ? lista : lista.filter(function (e) { return f === 'tutte' || f === 'da' && !e.ascoltata || f === 'scaricate' && e.file; });
   var h = '<div class="testa"><button class="indietro" data-a="indietro">' + I('indietroFreccia', 24, 2.2) + '</button><span class="spazio"></span>' +
@@ -282,6 +282,7 @@ function pagPodcast(pid) {
   return h + '<div class="chips">' + [['tutte', 'Tutte'], ['da', 'Da ascoltare'], ['scaricate', 'Scaricate']].map(function (c) {
     return '<button class="chip' + (f === c[0] ? ' on' : '') + '" data-a="filtroEp" data-v="' + c[0] + '">' + c[1] + '</button>';
   }).join('') + '</div>' +
+    '<h3 class="sez" style="margin-top:4px"><span>' + vis.length + (vis.length === 1 ? ' puntata' : ' puntate') + '</span><button data-a="ordine" data-id="' + pid + '" style="display:flex;align-items:center;gap:5px">' + I('ordina', 15, 2.4) + nomeOrdine(ordineDi(pid)) + '</button></h3>' +
     (vis.length ? vis.slice(0, V.quanteEp).map(function (e) { return rigaEp(e, false); }).join('') : '<div class="vuoto">' + I('mic', 40, 1.4) + '<span>Nessuna puntata</span></div>') +
     (vis.length > V.quanteEp ? '<button class="btn l" style="width:100%;margin-top:12px" data-a="altreEp">Altre ' + Math.min(80, vis.length - V.quanteEp) + '</button>' : '');
 }
@@ -340,6 +341,16 @@ function pagCoda() {
       return '<div class="riga" data-k="e:' + eid + '" data-a="ep" data-id="' + eid + '"><span class="maniglia ib">' + I('maniglia', 22) + '</span><div class="c">' + cop(p) + '</div><div class="t"><small>' + esc(p.titolo) + '</small><b>' + esc(e.titolo) + '</b><span>' + infoEp(e) + '</span></div>' +
         '<button class="ib" data-a="togliCoda" data-id="' + eid + '">' + I('x', 18) + '</button></div>';
     }).join('') + '</div>' : (cor ? '' : '<div class="vuoto">' + I('coda', 48, 1.4) + '<span>Coda vuota</span></div>'));
+}
+var ORDINI = [['recenti', 'Più recenti'], ['vecchie', 'Dalla prima'], ['brevi', 'Più brevi'], ['lunghe', 'Più lunghe']];
+function nomeOrdine(o) { var x = ORDINI.find(function (v) { return v[0] === o; }); return x ? x[1] : o; }
+function foglioOrdine(pid) {
+  var p = S.podcast[pid], att = p.imp && p.imp.ordine || null, auto = p.tipo === 'serial' ? 'vecchie' : 'recenti';
+  apriFoglio('<h2>Ordine delle puntate</h2><div class="sotto">' + esc(p.titolo) + '</div><div class="menu-v">' +
+    '<button data-a="ordineV" data-id="' + pid + '" data-v="">' + I('aggiorna', 22) + 'Automatico<small style="margin-left:6px">' + nomeOrdine(auto).toLowerCase() + (p.tipo === 'serial' ? ' · a puntate in sequenza' : '') + '</small>' + (att ? '' : '<span class="dx">' + I('spunta', 20, 2.4) + '</span>') + '</button>' +
+    ORDINI.map(function (o) {
+      return '<button data-a="ordineV" data-id="' + pid + '" data-v="' + o[0] + '">' + I('ordina', 22) + o[1] + (att === o[0] ? '<span class="dx">' + I('spunta', 20, 2.4) + '</span>' : '') + '</button>';
+    }).join('') + '</div>');
 }
 function testoDopo(h) { return h < 0 ? 'mai' : h === 0 ? 'subito' : h < 24 ? h + ' ore' : h % 168 === 0 ? (h / 168 === 1 ? '1 settimana' : h / 168 + ' settimane') : (h / 24 === 1 ? '1 giorno' : h / 24 + ' giorni'); }
 function regolaTesto(pid) {
@@ -423,7 +434,8 @@ function pagAltro() {
     '<h3 class="sez">Lettore</h3><div class="lista">' +
     '<div class="voce">' + Isalto(-1, S.imp.indietro, 22) + '<span class="t">Indietro</span>' + seg('saltoInd', [[10, '10'], [15, '15'], [30, '30']], S.imp.indietro) + '</div>' +
     '<div class="voce">' + Isalto(1, S.imp.avanti, 22) + '<span class="t">Avanti</span>' + seg('saltoAv', [[15, '15'], [30, '30'], [45, '45'], [60, '60']], S.imp.avanti) + '</div>' +
-    '<button class="voce" data-a="silenzi">' + I('silenzio', 22) + '<span class="t">Togli i silenzi</span><span class="int' + (S.imp.silenzi ? ' on' : '') + '"></span></button></div>' +
+    '<button class="voce" data-a="silenzi">' + I('silenzio', 22) + '<span class="t">Togli i silenzi</span><span class="int' + (S.imp.silenzi ? ' on' : '') + '"></span></button>' +
+    '<div class="voce">' + I('coda', 22) + '<span class="t">A fine coda</span>' + seg('fineCoda', [['ferma', 'Fermati'], ['podcast', 'Continua']], S.imp.fineCoda) + '</div></div>' +
     '<h3 class="sez">Aggiornamenti</h3><div class="lista"><button class="voce" data-a="aggiornaTutti">' + I('aggiorna', 22) + '<span class="t">Aggiorna i podcast</span><span class="v">' + (V.aggiornando ? '<div class="carica"></div>' : ult) + '</span></button></div>' +
     '<h3 class="sez">Sintonia</h3><div class="lista"><div class="voce">' + I('mic', 22) + '<span class="t">Versione</span><span class="v">' + VERSIONE + '</span></div>' +
     '<a class="voce" href="https://github.com/katergaris/Sintonia" target="_blank" style="color:inherit;text-decoration:none">' + I('link', 22) + '<span class="t">Codice sorgente</span><span class="v">MIT</span></a></div>';
@@ -537,10 +549,12 @@ function ascolta(eid, pos) {
 function finita() {
   var e = S.corrente && puntata(S.corrente);
   if (!e) return;
+  var seguente = S.imp.fineCoda === 'podcast' ? prossimaDelPodcast(e) : null;
   segnaAscoltata(e, true);
   if (impPod(e.pid).dopoAscolto === 0 && e.file) eliminaFile(e);
   pulizia();
   var dopo = S.coda.shift();
+  if (!dopo && seguente && !V.timerEp) dopo = seguente.id;
   if (dopo && puntata(dopo) && !V.timerEp) ascolta(dopo);
   else { playing = false; if (V.timerEp) { V.timerEp = false; Lettore.timer(0, false); } salvaStato(); render(); }
 }
@@ -722,6 +736,8 @@ function foglioImpPod(pid) {
     '<h3 class="sez">Scarica le nuove puntate</h3>' + tre('auto', 'autoDl', [[true, 'Sì'], [false, 'No']]) +
     '<h3 class="sez">Tieni scaricate</h3>' + tre('tieni', 'tieni', [[0, 'Tutte'], [1, '1'], [3, '3'], [5, '5'], [10, '10']]) +
     '<h3 class="sez">Elimina dopo l\'ascolto</h3>' + tre('dopoAscolto', 'dopoAscolto', SCELTE.dopoAscolto.v) +
+    '<h3 class="sez">Ordine delle puntate</h3><div class="griglia-scelte"><button class="' + (pi.ordine ? '' : 'on') + '" data-a="impPodV" data-id="' + pid + '" data-k="ordine" data-v="null">Automatico</button>' +
+      ORDINI.map(function (o) { return '<button class="' + (pi.ordine === o[0] ? 'on' : '') + '" data-a="impPodV" data-id="' + pid + '" data-k="ordine" data-v="&quot;' + o[0] + '&quot;">' + o[1] + '</button>'; }).join('') + '</div>' +
     '<h3 class="sez">Velocità</h3>' + sc('vel', [[0, 'Generale'], [1, '1×'], [1.2, '1,2×'], [1.4, '1,4×'], [1.6, '1,6×'], [2, '2×']]) +
     '<h3 class="sez">Salta l\'inizio</h3>' + sc('inizio', [[0, 'No'], [10, '10 s'], [20, '20 s'], [30, '30 s'], [60, '1 min'], [90, '1,5 min']]) +
     '<h3 class="sez">Salta la fine</h3>' + sc('fine', [[0, 'No'], [10, '10 s'], [20, '20 s'], [30, '30 s'], [60, '1 min']]));
@@ -844,6 +860,13 @@ var AZ = {
     V.cerca = { q: f.titolo, ris: null };
     chiudiFoglio().then(function () { if (V.pila.length || V.scheda !== 'libreria') vaiScheda('libreria'); apri({ tipo: 'cerca' }); faiRicerca(); });
   },
+  ordine: function (el) { foglioOrdine(el.dataset.id); },
+  ordineV: function (el) {
+    var p = S.podcast[el.dataset.id]; p.imp = p.imp || {};
+    p.imp.ordine = el.dataset.v || null; salvaPodcast(p.id);
+    chiudiFoglio().then(function () { render(); vista.scrollTop = 0; });
+  },
+  fineCoda: function (el) { S.imp.fineCoda = el.dataset.v; salvaStato(); render(); },
   regoleDl: function () { apriFoglio('<h2>Regole dei download</h2><div class="lista" style="margin-top:12px">' + righeDownload() + '</div>'); },
   sceltaDl: function (el) { foglioSceltaDl(el.dataset.k); },
   sceltaDlV: function (el) {
