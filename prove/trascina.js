@@ -40,6 +40,15 @@ const { chromium } = require('playwright'); const path = require('path');
     v('ridisegno eseguito alla fine', await pg.evaluate(() => !tRender && !document.querySelector('.fantasma, .trascinato')));
     await ctx.close();
   }
+  { // pagina scorsa, un'icona grande per riga: lo scambio non sposta la pagina
+    const { ctx, pg, T, st } = await apri();
+    await pg.evaluate(() => { vista.scrollTop = 400; }); await pg.waitForTimeout(300); const s0 = (await st()).s; let fermo = true; const o1 = await pg.evaluate(() => S.ordine.map(o => o.id).join());
+    await T('touchStart', 120, 560); await pg.waitForTimeout(600);
+    for (let i = 1; i <= 20; i++) { await T('touchMove', 120 + i * 3, 560 - i * 17); await pg.waitForTimeout(60); fermo = fermo && Math.abs((await st()).s - s0) < 2; }
+    await T('touchEnd'); await pg.waitForTimeout(600);
+    v('scambio con la pagina scorsa: la pagina resta ferma e l\'ordine cambia', fermo && await pg.evaluate(o => S.ordine.map(x => x.id).join() !== o, o1));
+    await ctx.close();
+  }
   { // bordi
     const { ctx, pg, T, st } = await apri();
     await T('touchStart', 110, 400); await pg.waitForTimeout(520);
