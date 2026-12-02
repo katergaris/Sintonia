@@ -946,6 +946,8 @@ document.addEventListener('click', function (ev) {
   if (sopprimi) { sopprimi = false; ev.preventDefault(); ev.stopPropagation(); return; }
   var tl = ev.target.closest('a.tempo');
   if (tl) { ev.preventDefault(); AZ.tempo(tl); return; }
+  var est = ev.target.closest('a[href^="http"]');
+  if (est && NATIVO) { ev.preventDefault(); location.href = est.href; return; } // Capacitor la apre nel browser del telefono
   var el = ev.target.closest('[data-a]');
   if (!el) return;
   if (V.riordina && el.closest('#griglia') && el.dataset.a !== 'fineRiordina') return;
