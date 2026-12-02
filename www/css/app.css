@@ -258,3 +258,6 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 
 /* trascinamento col dito: il browser non deve scorrere la pagina sotto il riquadro */
 .riordina .cel, .riordina .cel * { touch-action: none; -webkit-touch-callout: none; }
+
+/* la cartella aperta scorre dentro il riquadro, i pulsanti restano in basso */
+#cartella .pann { min-height: 0; flex: 0 1 auto; }

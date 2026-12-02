@@ -46,6 +46,22 @@ const path = require('path');
   verifica('riordino cartella col dito', prima !== dopo);
   await pg.evaluate(() => { document.getElementById('cartella').classList.remove('aperto'); V.cartella = null; V.riordinaCart = false; });
 
+  // selezione in una cartella lunga: l'elenco non deve tornare in cima
+  const sc = await pg.evaluate(() => {
+    var c = Object.keys(S.cartelle)[0];
+    for (var i = 0; i < 20; i++) { var id = 'pfinto' + i; S.podcast[id] = { id: id, url: 'x' + i, titolo: 'Finto ' + i, img: '', imp: {} }; S.ep[id] = []; S.ordine.push({ t: 'p', id: id, dim: '1' }); }
+    ordinePodcast().forEach(p => { if (cartellaDi(p) !== c) spostaIn(p, c); });
+    V.cartella = c; V.riordinaCart = false; V.sel = { dove: 'cartella', ids: {} };
+    renderCartella(); document.getElementById('cartella').classList.add('aperto');
+    var p = document.querySelector('#cartella .pann'); p.scrollTop = 9999; return p.scrollTop;
+  });
+  const ultimo = await pg.$$('#cartella .pann .cel');
+  await ultimo[ultimo.length - 1].tap(); await pg.waitForTimeout(200);
+  const dopoSel = await pg.evaluate(() => ({ top: document.querySelector('#cartella .pann').scrollTop, n: Object.keys(V.sel.ids).length }));
+  verifica('cartella scorrevole (' + sc + ' px)', sc > 0);
+  verifica('selezione in fondo alla cartella resta lì', dopoSel.n === 1 && Math.abs(dopoSel.top - sc) < 2);
+  await pg.evaluate(() => { V.sel = null; document.getElementById('cartella').classList.remove('aperto'); V.cartella = null; render(); });
+
   // coda
   await pg.evaluate(() => { tutteNuove().slice(0, 4).forEach(e => inCoda(e.id, 'fondo')); vaiScheda('coda'); });
   prima = await pg.evaluate(() => S.coda.join());

@@ -191,6 +191,8 @@ function renderCartella() {
   var cid = V.cartella, c = S.cartelle[cid], el = $('#cartella');
   if (!c) return;
   var o = voce('c', cid), nuove = c.pids.reduce(function (s, pid) { return s + nuoveDi(pid); }, 0);
+  var vecchio = $('#cartella .pann'), scorri = vecchio && el.dataset.cid === cid ? vecchio.scrollTop : 0;
+  el.dataset.cid = cid;
   el.innerHTML = '<div style="display:flex;justify-content:flex-end"><button class="tb" data-a="chiudiCart">' + I('x', 22) + '</button></div>' +
     '<button class="tit" data-a="rinominaCart">' + esc(c.nome) + ' ' + I('matita', 18) + '</button>' +
     '<div class="sotto">' + c.pids.length + ' podcast' + (nuove ? ' · ' + nuove + ' nuove' : '') + '</div>' +
@@ -202,6 +204,7 @@ function renderCartella() {
     '<div class="piede"><div class="dims" style="background:var(--bianco);padding:8px;border-radius:20px;margin:0">' + dimsCartella(o.dim, 'dimCartAperta') + '</div>' +
     '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><button class="btn l" data-a="aggiungiACart">' + I('piu', 20) + ' Aggiungi</button><button class="btn l" data-a="selInizia" data-dove="cartella">' + I('spunta', 20) + ' Seleziona</button><button class="btn ' + (V.riordinaCart ? '' : 'n') + '" data-a="riordinaCart">' + (V.riordinaCart ? 'Fatto' : I('ordina', 20) + ' Riordina') + '</button></div></div>');
   segnaSel();
+  if (scorri) $('#cartella .pann').scrollTop = scorri;
 }
 function barraSel() {
   var n = Object.keys(V.sel.ids).length;
@@ -224,8 +227,14 @@ function segnaSel() {
   });
 }
 function aggiornaSel() {
-  if (V.sel.dove === 'cartella') { renderCartella(); return; }
-  var b = $('.barra-riordina'); if (b) b.outerHTML = barraSel();
+  // solo barra, pulsanti e spunte: niente ridisegno, così l'elenco resta dov'è
+  if (V.sel.dove === 'cartella') {
+    var bc = $('#cartella .barra-riordina'), ac = $('#cartella .azsel');
+    if (bc) bc.outerHTML = barraSel();
+    if (ac) ac.outerHTML = azioniSel(true);
+    segnaSel(); return;
+  }
+  var b = $('#vista .barra-riordina'); if (b) b.outerHTML = barraSel();
   segnaSel(); renderAzsel();
 }
 function renderAzsel() { var el = $('#azsel'); el.innerHTML = V.sel && V.sel.dove === 'libreria' ? azioniSel(false) : ''; }
