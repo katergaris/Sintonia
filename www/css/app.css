@@ -381,3 +381,7 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 /* un solo elemento (pressione lunga): solo il bordino; la spunta solo nella selezione multipla (Salvo, 2026-12-02) */
 .scelto::after { display: none; }
 .selezione .scelto::after { display: block; }
+
+/* una sola icona (pressione lunga): bordino arancione; in selezione multipla resta nero con la spunta (Salvo, 2026-12-02) */
+.scelto > .cop, .scelto > .cart, .scelto > .pod21 { outline-color: var(--arancio); }
+.selezione .scelto > .cop, .selezione .scelto > .cart, .selezione .scelto > .pod21 { outline-color: var(--ink); }
