@@ -87,8 +87,8 @@ fs.mkdirSync(OUT, { recursive: true });
   await foto('16-trascina');
   await pg.mouse.up(); await pg.waitForTimeout(200);
   const dopo = await pg.evaluate(() => S.ordine.map(o => o.id).join(','));
-  console.log('ordine cambiato:', prima !== dopo);
-  await pg.click('[data-a="selFine"]'); await pg.waitForTimeout(200);
+  console.log('ordine cambiato:', prima !== dopo, '| selezione dopo lo spostamento:', await pg.evaluate(() => !!V.sel));
+  await pg.waitForTimeout(500);
   // selezione multipla: due podcast in una cartella nuova
   await pg.evaluate(() => AZ.selInizia({ dataset: {} })); await pg.waitForTimeout(400);
   const sc = await pg.$$('#griglia .cel[data-k^="p:"]');

@@ -1173,22 +1173,25 @@ document.addEventListener('pointerdown', function (ev) {
     var togli = function () { document.removeEventListener('pointermove', annulla); document.removeEventListener('pointerup', annulla); document.removeEventListener('pointercancel', annulla); };
     tLungo = setTimeout(function () {
       tLungo = null; togli();
-      sopprimi = true;
+      sopprimi = true; sopprimiFino = Date.now() + 60000; // fino al rilascio
       if (navigator.vibrate) navigator.vibrate(15);
-      if (!V.sel || V.sel.dove !== dove) entraSel(dove);
-      V.sel.ids[k] = 1;
-      aggiornaSel();
       var cont = contLp, el = lp;
       if (!document.body.contains(el)) return;
       el.classList.add('sollevato');
-      tocco = { el: el, k: k, ctx: TRASC[dove], cont: cont, x: x0, y: y0, via: false, armato: true };
+      tocco = { el: el, k: k, ctx: TRASC[dove], cont: cont, x: x0, y: y0, via: false, armato: true, dove: dove };
       try { document.documentElement.setPointerCapture(pid0); } catch (e) {}
     }, 420);
     document.addEventListener('pointermove', annulla); document.addEventListener('pointerup', annulla); document.addEventListener('pointercancel', annulla);
   }
 });
 // dopo la pressione lunga il dito sposta l'elemento: la pagina non deve scorrere
-document.addEventListener('touchmove', function (e) { if (tocco && (tocco.armato || tocco.via)) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', function (e) {
+  if (!tocco || !(tocco.armato || tocco.via)) return;
+  e.preventDefault();
+  var t = e.touches[0]; if (t) muoviA(t.clientX, t.clientY);
+}, { passive: false });
+document.addEventListener('touchend', function () { if (tocco && (tocco.armato || tocco.via)) fineTocco(); });
+document.addEventListener('touchcancel', function () { if (tocco && (tocco.armato || tocco.via)) fineTocco(); });
 /* ---------- trascinamento fluido (come nei launcher) ----------
    L'icona sollevata segue il dito; al suo posto resta uno spazio tratteggiato; quando il dito arriva al centro di
    un'altra icona il nodo si sposta e le vicine scivolano al nuovo posto (animazione FLIP); al rilascio l'icona
@@ -1241,8 +1244,13 @@ function scorriAiBordi() {
 }
 document.addEventListener('pointermove', function (ev) {
   if (!tocco) return;
+  if (ev.pointerType === 'touch' && (tocco.armato || tocco.via)) { ev.preventDefault(); return; } // lo gestisce touchmove
+  if (muoviA(ev.clientX, ev.clientY)) ev.preventDefault();
+}, { passive: false });
+function muoviA(x, y) {
+  if (!tocco) return false;
   if (!tocco.via) {
-    if (Math.hypot(ev.clientX - tocco.x, ev.clientY - tocco.y) < (tocco.armato ? 4 : 8)) return;
+    if (Math.hypot(x - tocco.x, y - tocco.y) < (tocco.armato ? 4 : 8)) return false;
     tocco.via = true;
     var r = tocco.el.getBoundingClientRect();
     tocco.el.classList.toggle('sollevato', false);
@@ -1254,7 +1262,7 @@ document.addEventListener('pointermove', function (ev) {
     tocco.el.classList.add('trascinato');
     // più elementi selezionati: si spostano tutti insieme (come nei launcher)
     tocco.gruppo = [];
-    if (V.sel && V.sel.ids[tocco.k] && tocco.cont.id !== '' && Object.keys(V.sel.ids).length > 1) {
+    if (V.sel && V.sel.ids[tocco.k] && Object.keys(V.sel.ids).length > 1) {
       tocco.gruppo = figliTrascinabili(tocco.el.parentNode).filter(function (e) { return e !== tocco.el && V.sel.ids[e.dataset.k]; });
       if (tocco.gruppo.length) {
         conFlip(tocco.el.parentNode, function () { tocco.gruppo.forEach(function (e) { e.style.display = 'none'; }); });
@@ -1264,11 +1272,11 @@ document.addEventListener('pointermove', function (ev) {
     }
     if (!giroScorri) giroScorri = requestAnimationFrame(scorriAiBordi);
   }
-  ev.preventDefault();
-  ultimoPunto = { x: ev.clientX, y: ev.clientY };
-  posFantasma(ev.clientX, ev.clientY);
-  cercaBersaglio(ev.clientX, ev.clientY);
-}, { passive: false });
+  ultimoPunto = { x: x, y: y };
+  posFantasma(x, y);
+  cercaBersaglio(x, y);
+  return true;
+}
 function fineTocco() {
   if (!tocco) return;
   var t = tocco;
@@ -1276,7 +1284,12 @@ function fineTocco() {
   if (giroScorri) { cancelAnimationFrame(giroScorri); giroScorri = 0; }
   var su = $('.sollevato'); if (su) su.classList.toggle('sollevato', false);
   if (!t.via) {
-    if (t.armato) { sopprimiFino = Date.now() + 450; setTimeout(function () { sopprimi = false; }, 350); if (V.sel) { aggiornaSel(); renderAzsel(); } }
+    if (t.armato) {
+      sopprimiFino = Date.now() + 450; setTimeout(function () { sopprimi = false; }, 350);
+      if (!V.sel || V.sel.dove !== t.dove) entraSel(t.dove);
+      V.sel.ids[t.k] = 1;
+      aggiornaSel();
+    }
     return;
   }
   sopprimi = true; sopprimiFino = Date.now() + 450; setTimeout(function () { sopprimi = false; }, 350);
@@ -1307,7 +1320,7 @@ function fineTocco() {
   setTimeout(chiudi, 260);
 }
 document.addEventListener('pointerup', fineTocco);
-document.addEventListener('pointercancel', fineTocco);
+document.addEventListener('pointercancel', function (ev) { if (ev.pointerType === 'touch' && tocco && (tocco.armato || tocco.via)) return; fineTocco(); });
 
 /* ---------- avvio ---------- */
 function aggiornaSpazio() { Scarichi.spazio().then(function (s) { V.liberi = s.liberi || 0; if (V.scheda === 'download' && !V.pila.length) render(); }); }

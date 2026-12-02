@@ -45,17 +45,30 @@ const path = require('path');
   await trascina(s0, { x: s0.x, y: s0.y - 250 }, 0);
   verifica('scorrimento non seleziona e non sposta', await pg.evaluate(p => !V.sel && S.ordine.map(o => o.id).join() === p, prima));
 
-  // 3. pressione lunga + movimento: sposta (e seleziona)
+  // 3. pressione lunga + movimento (senza staccare): sposta e basta, niente selezione
   celle = await pg.$$('#griglia .cel');
   const a0 = await centroDi(celle[0]), a4 = await centroDi(celle[4]);
   await trascina(a0, a4, 520);
   let dopo = await pg.evaluate(() => S.ordine.map(o => o.id).join());
   verifica('pressione lunga e trascinamento spostano', prima !== dopo);
-  verifica('l\'elemento spostato resta selezionato', await pg.evaluate(() => V.sel && Object.keys(V.sel.ids).length === 1));
+  verifica('lo spostamento non avvia la selezione', await pg.evaluate(() => !V.sel && !document.querySelector('#vista .barra-sel')));
   verifica('nessun fantasma rimasto', !(await pg.$('.fantasma')));
 
-  // 4. tocco su un altro elemento: selezione multipla; Opzioni solo con un elemento
+  // 3b. come su alcuni Android: il puntatore viene annullato a metà gesto, ma il dito continua a spostare
+  prima = await pg.evaluate(() => S.ordine.map(o => o.id).join());
+  celle = await pg.$$('#griglia .cel');
+  const b0 = await centroDi(celle[1]), b4 = await centroDi(celle[5]);
+  await tocco('touchStart', b0.x, b0.y); await pg.waitForTimeout(520);
+  await muovi(b0, { x: b0.x + 10, y: b0.y + 10 }, 3);
+  await pg.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerType: 'touch', bubbles: true })));
+  await muovi({ x: b0.x + 10, y: b0.y + 10 }, b4, 15);
+  await tocco('touchEnd'); await pg.waitForTimeout(550);
+  verifica('il gesto continua anche se Android annulla il puntatore', await pg.evaluate(p => S.ordine.map(o => o.id).join() !== p && !document.querySelector('.fantasma'), prima));
+
+  // 4. pressione lunga e rilascio: selezione; tocco su un altro: selezione multipla; Opzioni solo con un elemento
   celle = await pg.$$('#griglia .cel[data-k^="p:"]');
+  await premi(await centroDi(celle[0]), 560);
+  verifica('pressione lunga e rilascio avviano la selezione', await pg.evaluate(() => V.sel && Object.keys(V.sel.ids).length === 1));
   const giaScelto = await pg.evaluate(() => Object.keys(V.sel.ids)[0]);
   let altro = null;
   for (const c of celle) { if ((await c.getAttribute('data-k')) !== giaScelto) { altro = c; break; } }
