@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup automatico fino ad Android 11: stesse regole di backup_regole.xml -->
+<full-backup-content>
+    <exclude domain="external" path="." />
+    <exclude domain="file" path="copertine" />
+    <exclude domain="file" path="scaricati.json" />
+</full-backup-content>

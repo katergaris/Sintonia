@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup automatico di Android (Android 12+): libreria, avanzamento e impostazioni (WebView e file dell'app).
+     Restano fuori le puntate scaricate e le copertine, che si riscaricano: con loro si superano i 25 MB e Android
+     salterebbe il backup intero. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="external" path="." />
+        <exclude domain="file" path="copertine" />
+        <exclude domain="file" path="scaricati.json" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="copertine" />
+        <exclude domain="file" path="scaricati.json" />
+    </device-transfer>
+</data-extraction-rules>

@@ -6,7 +6,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <application android:usesCleartextTraffic="true">
+    <application android:usesCleartextTraffic="true"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/backup_regole"
+        android:fullBackupContent="@xml/backup_vecchi">
         <service
             android:name="com.perpetux.sintonia.player.PlaybackService"
             android:exported="true"

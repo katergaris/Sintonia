@@ -1818,6 +1818,18 @@ document.addEventListener('visibilitychange', function () {
     if (V.scheda === 'libreria' && !V.pila.length) localStorage.setItem('sintonia-scorri', String(vista.scrollTop));
   }
 });
+// dopo un ripristino dal backup di Android le puntate scaricate e le copertine non ci sono: si tolgono i riferimenti
+function controllaFile() {
+  var ep = scaricate(), pod = Object.keys(S.podcast).map(function (k) { return S.podcast[k]; }).filter(function (p) { return p.cop; });
+  var l = ep.map(function (e) { return e.file; }).concat(pod.map(function (p) { return p.cop; }));
+  if (!l.length || !NATIVO) return Promise.resolve();
+  return Scarichi.mancanti(l).then(function (m) {
+    if (!m.length) return;
+    var via = {}; m.forEach(function (f) { via[f] = 1; });
+    ep.forEach(function (e) { if (via[e.file]) { e.file = ''; e.fileBytes = 0; salvaPuntata(e); } });
+    pod.forEach(function (p) { if (via[p.cop]) { delete p.cop; delete p.copDa; delete p.copV; salvaPodcast(p.id); } });
+  }, function () {});
+}
 function gestisciAvviso(a) {
   if (!a || !S.podcast[a.pid]) return;
   var trova = function () { return (S.ep[a.pid] || []).find(function (e) { return e.guid === a.guid || e.url === a.guid; }); };
@@ -1834,7 +1846,7 @@ function temaDiSistema() { Sistema.temaSistema().then(function (r) { if (r && r.
 temaDiSistema();
 Sistema.testi({ canale: T('Puntate nuove'), descrizione: T('Avvisi quando esce una puntata dei podcast con il campanello acceso'), nuova: T('Puntata nuova'), ascolta: T('Ascolta'), download: T('Download') });
 primoAvvio();
-caricaTutto().then(function () {
+caricaTutto().then(controllaFile).then(function () {
   assicuraCopertine();
   sincronizzaAvvisi();
   Sistema.leggiAvviso().then(gestisciAvviso);
