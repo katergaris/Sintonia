@@ -90,7 +90,9 @@ var Scarichi = (function () {
       annulla: function (id) { return Plug.annullaDownload({ id: id }); },
       elimina: function (file) { return Plug.elimina({ file: file }); },
       spazio: function () { return Plug.spazio(); },
-      salvaFile: function (nome, mime, testo) { return Plug.salvaFile({ nome: nome, mime: mime, testo: testo }); },
+      salvaFile: function (nome, mime, testo) { // il contenuto va prima, da solo (vedi preparaFile nel plugin)
+        return Plug.preparaFile({ testo: testo }).then(function () { return Plug.salvaFile({ nome: nome, mime: mime }); });
+      },
       rete: function () { return Plug.rete(); },
       copertina: function (id, url, forza) { return Plug.copertina({ id: id, url: url, lato: 360, forza: !!forza }); }
     };
