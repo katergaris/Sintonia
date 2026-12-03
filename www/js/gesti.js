@@ -1,5 +1,6 @@
 /* Rifiniture del tatto: lettore che si chiude trascinandolo giù, mini lettore che si apre verso l'alto,
-   tira per aggiornare, colore preso dalla copertina. Caricato dopo app.js. */
+   colore preso dalla copertina. (Tira per aggiornare e la linea sotto l'intestazione sono stati tolti il
+   2026-12-03: sull'emulatore rompevano la pressione lunga dopo uno scorrimento e facevano cadere il sistema.) Caricato dopo app.js. */
 'use strict';
 
 /* ---------- colore della copertina ---------- */
@@ -75,54 +76,3 @@ function colora(el, img, p) {
     if (!lettoreAperto()) AZ.apriLettore();
   }, { passive: true });
 })();
-
-/* ---------- tira per aggiornare: Libreria dei podcast, Novità, pagina del podcast ---------- */
-(function () {
-  var g = null, ind = $('#tira'), SOGLIA = 64;
-  function dove() {
-    var top = V.pila[V.pila.length - 1];
-    if (V.sel || V.selEp || V.cartella || foglioAperto || lettoreAperto() || V.aggiornando) return null;
-    if (top) return top.tipo === 'podcast' && S.podcast[top.id] ? top.id : null;
-    return V.scheda === 'novita' || V.scheda === 'libreria' && !inRadio() && S.ordine.length ? 'tutti' : null;
-  }
-  function chiudi() { ind.classList.remove('gira'); ind.style.transform = ''; ind.style.opacity = ''; }
-  vista.addEventListener('touchstart', function (e) {
-    g = null;
-    if (e.touches.length !== 1 || vista.scrollTop > 0) return;
-    var d = dove(); if (d) g = { x: e.touches[0].clientX, y: e.touches[0].clientY, dove: d, via: false, tira: 0 };
-  }, { passive: true });
-  vista.addEventListener('touchmove', function (e) {
-    if (!g) return;
-    if (e.touches.length !== 1 || tocco && (tocco.armato || tocco.via) || riga && riga.via) { if (g.via) { ind.classList.remove('segue'); chiudi(); } g = null; return; }
-    var dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
-    if (!g.via) {
-      if (dy < -4 || Math.abs(dx) > 10 && Math.abs(dx) > dy) { g = null; return; }
-      if (dy < 14) return;
-      if (vista.scrollTop > 0) { g = null; return; }
-      g.via = true; ind.classList.add('segue');
-      clearTimeout(tLungo); tLungo = null;
-    }
-    if (e.cancelable) e.preventDefault();
-    var t = Math.max(0, (dy - 14) * .5), prima = g.tira >= SOGLIA;
-    g.tira = t > 90 ? 90 + (t - 90) * .2 : t; // più si tira, più resiste
-    ind.style.opacity = Math.min(1, g.tira / 40);
-    ind.style.transform = 'translate(-50%,' + g.tira + 'px) rotate(' + Math.round(g.tira * 3.4) + 'deg)';
-    if (!prima && g.tira >= SOGLIA && navigator.vibrate) navigator.vibrate(10);
-    ind.classList.toggle('pronto', g.tira >= SOGLIA);
-  }, { passive: false });
-  function fine() {
-    if (!g || !g.via) { g = null; return; }
-    var parte = g.tira >= SOGLIA, d = g.dove; g = null;
-    sopprimiFino = Date.now() + 250;
-    ind.classList.remove('segue', 'pronto');
-    if (!parte) { chiudi(); return; }
-    ind.style.opacity = 1; ind.style.transform = 'translate(-50%,56px)'; ind.classList.add('gira');
-    var p = d === 'tutti' ? aggiornaTuttiUI() : aggiorna(d).then(function (n) { render(); toast(n.length ? n.length + ' ' + T('nuove') : T('Nessuna puntata nuova')); }, function () { toast(T('Aggiornamento non riuscito')); });
-    Promise.resolve(p).then(chiudi, chiudi);
-  }
-  vista.addEventListener('touchend', fine);
-  vista.addEventListener('touchcancel', fine);
-})();
-
-/* intestazione fissa: la linea sotto compare solo quando si è scesi */
-vista.addEventListener('scroll', function () { vista.classList.toggle('scorsa', vista.scrollTop > 6); }, { passive: true });

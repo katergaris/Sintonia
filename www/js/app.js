@@ -638,7 +638,6 @@ function render() {
   if (V.selEp) { var tt = $('#vista .testa'); if (tt) tt.outerHTML = testaSelEp(); }
   var pg = $('#vista .pagina');
   if (top && top.tipo === 'podcast' && S.podcast[top.id]) { pg.classList.add('tinta'); colora(pg, $('#vista .scheda-p img'), S.podcast[top.id]); }
-  vista.classList.toggle('scorsa', vista.scrollTop > 6);
   renderSchede(); renderMini(); renderAzsel();
   if (V.sel && V.sel.dove === 'libreria') segnaSel();
   if (V.cartella) renderCartella();
