@@ -15,6 +15,8 @@ var S = {
   radio: {},            // rid -> {id, uuid, titolo, url, img, genere, paese, bit, hls}  (preferite, recenti, in ascolto)
   ordineR: [],          // come ordine, per la griglia delle radio
   recentiR: [], brani: [], radioOra: null,
+  playlist: {},         // plid -> {nome, k:[artista|titolo], creata}  (sezione Musica)
+  musicaOra: null,      // {ids:[mNNN], i, pos, casuale, ripeti:'no'|'tutti'|'uno', da, att:{brano in ascolto}}
   dl: {}                // eid -> {letti, totale}  (solo in memoria)
 };
 var idx = {};           // eid -> puntata
@@ -86,7 +88,7 @@ function assicuraCopertine() { Object.keys(S.podcast).forEach(assicuraCopertina)
 /* ---------- salvataggio ---------- */
 var salvaStato = rimbalzo(function () {
   DB.scrivi('stato', { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp,
-    radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, radioOra: S.radioOra });
+    radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, radioOra: S.radioOra, playlist: S.playlist, musicaOra: S.musicaOra });
 }, 300);
 var daSalvare = {};
 var salvaPodcastOra = rimbalzo(function () {
@@ -100,7 +102,7 @@ function salvaPuntata(e) { salvaPodcast(e.pid); }
 function caricaTutto() {
   return Promise.all([DB.leggi('stato'), DB.leggi('podcast')]).then(function (r) {
     var st = r[0] || {};
-    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri', 'radio', 'ordineR', 'recentiR', 'brani', 'radioOra'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
+    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri', 'radio', 'ordineR', 'recentiR', 'brani', 'radioOra', 'playlist', 'musicaOra'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
     if (st.imp) for (var k in st.imp) S.imp[k] = st.imp[k];
     S.podcast = r[1] || {};
     return Promise.all(Object.keys(S.podcast).map(function (pid) {

@@ -78,7 +78,7 @@ function pagSegnalibri() {
   var l = S.segnalibri.filter(function (s) { return puntata(s.eid); }).sort(function (a, b) { return b.quando - a.quando; });
   return testa(T('Segnalibri'), '', true) + (l.length ? l.map(function (s) { return rigaSegnalibro(s, true); }).join('') : '<div class="vuoto">' + I('segnalibro', 48, 1.4) + '<span>' + T('Nessun segnalibro') + '</span></div>');
 }
-function voceForte() { return Lettore.voce(!!S.imp.voce && !S.radioOra); }
+function voceForte() { return Lettore.voce(!!S.imp.voce && !S.radioOra && !S.musicaOra); }
 function dopoSegnalibri() { render(); if (lettoreAperto()) renderLettore(); }
 
 var AZC = {

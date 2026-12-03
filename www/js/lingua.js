@@ -361,6 +361,53 @@ Riprova|Retry|Reintentar|Réessayer|Wiederholen
 Svuotare i brani?|Clear the songs?|¿Vaciar las canciones?|Vider les titres ?|Titel leeren?
 Tolta dalle preferite|Removed from favourites|Quitada de favoritas|Retirée des favoris|Aus Favoriten entfernt
 Avvisi quando esce una puntata dei podcast con il campanello acceso|Alerts for new episodes of podcasts with the bell on|Avisos de episodios nuevos de los podcasts con campana|Alertes des podcasts dont la cloche est active|Hinweise zu Podcasts mit aktiver Glocke
+Aggiorna|Refresh|Actualizar|Actualiser|Aktualisieren
+Aggiungi a una playlist|Add to a playlist|Añadir a una lista|Ajouter à une playlist|Zu einer Playlist hinzufügen
+Aggiunto a|Added to|Añadido a|Ajouté à|Hinzugefügt zu
+Album|Albums|Álbumes|Albums|Alben
+Altri|More|Más|Plus|Mehr
+Apri le impostazioni|Open settings|Abrir ajustes|Ouvrir les réglages|Einstellungen öffnen
+Artista sconosciuto|Unknown artist|Artista desconocido|Artiste inconnu|Unbekannter Künstler
+Artisti|Artists|Artistas|Artistes|Künstler
+Artisti vari|Various artists|Varios artistas|Artistes variés|Verschiedene Künstler
+Brano non trovato|Track not found|Canción no encontrada|Titre introuvable|Titel nicht gefunden
+Brano, artista o album|Track, artist or album|Canción, artista o álbum|Titre, artiste ou album|Titel, Künstler oder Album
+Cartelle|Folders|Carpetas|Dossiers|Ordner
+Casuale|Shuffle|Aleatorio|Aléatoire|Zufällig
+Consenti l'accesso|Allow access|Permitir acceso|Autoriser l'accès|Zugriff erlauben
+Dopo questo brano|After this track|Después de esta canción|Après ce titre|Nach diesem Titel
+Elenco|List|Lista|Liste|Liste
+Elimina playlist|Delete playlist|Eliminar lista|Supprimer la playlist|Playlist löschen
+Eliminare la playlist?|Delete the playlist?|¿Eliminar la lista?|Supprimer la playlist ?|Playlist löschen?
+I brani restano sul telefono|The tracks stay on the phone|Las canciones siguen en el teléfono|Les titres restent sur le téléphone|Die Titel bleiben auf dem Telefon
+In ordine|In order|En orden|Dans l'ordre|Der Reihe nach
+Memoria del telefono|Phone storage|Memoria del teléfono|Mémoire du téléphone|Telefonspeicher
+Musica non leggibile|Music can't be read|No se puede leer la música|Musique illisible|Musik nicht lesbar
+Nessun accesso alla musica|No access to music|Sin acceso a la música|Pas d'accès à la musique|Kein Zugriff auf Musik
+Nessun album|No albums|Ningún álbum|Aucun album|Keine Alben
+Nessun brano sul telefono|No tracks on the phone|No hay canciones en el teléfono|Aucun titre sur le téléphone|Keine Titel auf dem Telefon
+Nessuna playlist|No playlists|Ninguna lista|Aucune playlist|Keine Playlists
+Nuova playlist|New playlist|Nueva lista|Nouvelle playlist|Neue Playlist
+Playlist|Playlists|Listas|Playlists|Playlists
+Playlist eliminata|Playlist deleted|Lista eliminada|Playlist supprimée|Playlist gelöscht
+Playlist vuota|Empty playlist|Lista vacía|Playlist vide|Leere Playlist
+Ripeti il brano|Repeat track|Repetir canción|Répéter le titre|Titel wiederholen
+Ripeti tutto|Repeat all|Repetir todo|Tout répéter|Alle wiederholen
+Ripetizione spenta|Repeat off|Repetición desactivada|Répétition désactivée|Wiederholen aus
+Riproduci|Play|Reproducir|Lire|Abspielen
+Riproduci dopo|Play next|Reproducir después|Lire ensuite|Als Nächstes abspielen
+Senza album|No album|Sin álbum|Sans album|Ohne Album
+Senza titolo|Untitled|Sin título|Sans titre|Ohne Titel
+Togli dalla playlist|Remove from playlist|Quitar de la lista|Retirer de la playlist|Aus Playlist entfernen
+Tolto dalla playlist|Removed from playlist|Quitada de la lista|Retiré de la playlist|Aus Playlist entfernt
+Tutti i brani|All tracks|Todas las canciones|Tous les titres|Alle Titel
+Vai all'album|Go to album|Ir al álbum|Aller à l'album|Zum Album
+Vai all'artista|Go to artist|Ir al artista|Aller à l'artiste|Zum Künstler
+brani|tracks|canciones|titres|Titel
+brani aggiunti a|tracks added to|canciones añadidas a|titres ajoutés à|Titel hinzugefügt zu
+brano|track|canción|titre|Titel
+casuale|shuffle|aleatorio|aléatoire|zufällig
+Brano non riproducibile|Track can't be played|No se puede reproducir la canción|Titre illisible|Titel kann nicht abgespielt werden
 `;
 var TRADUZIONI = {};
 (function () {

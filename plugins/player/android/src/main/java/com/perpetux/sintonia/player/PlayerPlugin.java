@@ -2,6 +2,10 @@ package com.perpetux.sintonia.player;
 
 import android.app.Activity;
 import android.content.ComponentName;
+import android.content.ContentUris;
+import android.database.Cursor;
+import android.provider.Settings;
+import android.util.Size;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -82,7 +86,9 @@ import java.util.function.Consumer;
  */
 @OptIn(markerClass = UnstableApi.class)
 @CapacitorPlugin(name = "SintoniaPlayer", permissions = {
-        @Permission(strings = { Manifest.permission.POST_NOTIFICATIONS }, alias = "notifiche")
+        @Permission(strings = { Manifest.permission.POST_NOTIFICATIONS }, alias = "notifiche"),
+        @Permission(strings = { Manifest.permission.READ_MEDIA_AUDIO }, alias = "musica"),
+        @Permission(strings = { Manifest.permission.READ_EXTERNAL_STORAGE }, alias = "musicaVecchia")
 })
 public class PlayerPlugin extends Plugin {
 
@@ -317,6 +323,13 @@ public class PlayerPlugin extends Plugin {
         // anche l'attesa tra un tentativo e l'altro della radio è un caricamento
         o.put("caricamento", ctl.getPlaybackState() == Player.STATE_BUFFERING || PlaybackService.riprovo && PlaybackService.eRadio(m));
         o.put("vel", ctl.getPlaybackParameters().speed);
+        o.put("finito", ctl.getPlaybackState() == Player.STATE_ENDED);
+        if (PlaybackService.eMusica(m)) {
+            o.put("indice", ctl.getCurrentMediaItemIndex());
+            o.put("casuale", ctl.getShuffleModeEnabled());
+            int r = ctl.getRepeatMode();
+            o.put("ripeti", r == Player.REPEAT_MODE_ONE ? "uno" : r == Player.REPEAT_MODE_ALL ? "tutti" : "no");
+        }
         return o;
     }
 
@@ -344,6 +357,9 @@ public class PlayerPlugin extends Plugin {
         float vel = call.getFloat("vel", 1f);
         boolean play = call.getBoolean("play", true);
         conCtl(c -> {
+            PlaybackService.attributi(false);
+            c.setShuffleModeEnabled(false);
+            c.setRepeatMode(Player.REPEAT_MODE_OFF);
             c.setMediaItem(item, (long) (pos * 1000));
             c.setPlaybackSpeed(vel);
             c.prepare();
@@ -365,6 +381,9 @@ public class PlayerPlugin extends Plugin {
         conCtl(c -> {
             PlaybackService.radio = elenco;
             PlaybackService.brano = "";
+            PlaybackService.attributi(true);
+            c.setShuffleModeEnabled(false);
+            c.setRepeatMode(Player.REPEAT_MODE_OFF);
             c.setMediaItem(item);
             c.setPlaybackSpeed(1f);
             c.prepare();
@@ -436,6 +455,196 @@ public class PlayerPlugin extends Plugin {
             MediaItem m = c.getCurrentMediaItem();
             o.put("capitoli", m != null && m.mediaId.equals(id) ? PlaybackService.capitoli() : new JSArray());
             call.resolve(o);
+        });
+    }
+
+    // ---------- musica sul telefono ----------
+
+    private String aliasMusica() { return Build.VERSION.SDK_INT >= 33 ? "musica" : "musicaVecchia"; }
+
+    /** Permesso di leggere la musica; chiedi=false lo controlla soltanto. */
+    @PluginMethod
+    public void musicaPermesso(PluginCall call) {
+        if (getPermissionState(aliasMusica()) == PermissionState.GRANTED || !call.getBoolean("chiedi", true)) {
+            permessoMusicaFatto(call);
+            return;
+        }
+        requestPermissionForAlias(aliasMusica(), call, "permessoMusicaFatto");
+    }
+
+    @PermissionCallback
+    private void permessoMusicaFatto(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("concesso", getPermissionState(aliasMusica()) == PermissionState.GRANTED);
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void apriImpostazioniApp(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getContext().getPackageName(), null));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    /** Brani del telefono (MediaStore, solo quelli segnati come musica). */
+    @PluginMethod
+    public void musicaBrani(PluginCall call) {
+        if (getPermissionState(aliasMusica()) != PermissionState.GRANTED) { call.reject("permesso"); return; }
+        poolCopertine.submit(() -> {
+            boolean nuovo = Build.VERSION.SDK_INT >= 29;
+            String[] col = {
+                    MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST,
+                    MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.ALBUM_ID, MediaStore.Audio.Media.DURATION,
+                    MediaStore.Audio.Media.TRACK, MediaStore.Audio.Media.YEAR,
+                    nuovo ? MediaStore.Audio.Media.RELATIVE_PATH : MediaStore.Audio.Media.DATA,
+                    MediaStore.Audio.Media.DATE_ADDED };
+            JSArray l = new JSArray();
+            try (Cursor c = getContext().getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, col,
+                    MediaStore.Audio.Media.IS_MUSIC + " != 0", null, null)) {
+                while (c != null && c.moveToNext()) {
+                    JSObject o = new JSObject();
+                    o.put("id", c.getLong(0));
+                    o.put("titolo", c.getString(1));
+                    o.put("artista", c.getString(2));
+                    o.put("album", c.getString(3));
+                    o.put("albumId", c.getLong(4));
+                    o.put("dur", c.getLong(5) / 1000.0);
+                    o.put("traccia", c.getInt(6));
+                    o.put("anno", c.getInt(7));
+                    String p = c.getString(8);
+                    if (p == null) p = "";
+                    if (!nuovo) { // percorso completo del file: si tiene la cartella
+                        int k = p.lastIndexOf('/');
+                        p = k > 0 ? p.substring(0, k) : "";
+                    }
+                    o.put("cartella", p);
+                    o.put("aggiunto", c.getLong(9));
+                    l.put(o);
+                }
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+                return;
+            }
+            JSObject r = new JSObject();
+            r.put("brani", l);
+            call.resolve(r);
+        });
+    }
+
+    /** Copertine degli album, salvate come miniature in files/album/<id>.jpg ("" se l'album non ne ha). */
+    @PluginMethod
+    public void musicaCopertine(PluginCall call) {
+        JSArray ids = call.getArray("ids", new JSArray());
+        poolCopertine.submit(() -> {
+            JSObject r = new JSObject();
+            File dir = new File(getContext().getFilesDir(), "album");
+            if (!dir.exists()) dir.mkdirs();
+            for (int i = 0; i < ids.length(); i++) {
+                long id = ids.optLong(i, -1);
+                if (id < 0) continue;
+                String k = String.valueOf(id);
+                File f = new File(dir, k + ".jpg");
+                if (f.exists()) { r.put(k, f.getAbsolutePath()); continue; }
+                try {
+                    Bitmap b;
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        b = getContext().getContentResolver().loadThumbnail(
+                                ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, id), new Size(360, 360), null);
+                    } else {
+                        try (InputStream in = getContext().getContentResolver().openInputStream(
+                                ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), id))) {
+                            b = BitmapFactory.decodeStream(in);
+                        }
+                    }
+                    if (b == null) throw new Exception("vuota");
+                    int l = Math.min(b.getWidth(), b.getHeight());
+                    Bitmap q = Bitmap.createBitmap(b, (b.getWidth() - l) / 2, (b.getHeight() - l) / 2, l, l);
+                    if (l > 360) q = Bitmap.createScaledBitmap(q, 360, 360, true);
+                    File tmp = new File(f.getPath() + ".tmp");
+                    try (OutputStream out = new FileOutputStream(tmp)) { q.compress(Bitmap.CompressFormat.JPEG, 86, out); }
+                    if (!tmp.renameTo(f)) throw new Exception("salvataggio");
+                    r.put(k, f.getAbsolutePath());
+                } catch (Exception e) {
+                    r.put(k, "");
+                }
+            }
+            JSObject o = new JSObject();
+            o.put("cop", r);
+            call.resolve(o);
+        });
+    }
+
+    private static int modoRipeti(String r) {
+        return "uno".equals(r) ? Player.REPEAT_MODE_ONE : "tutti".equals(r) ? Player.REPEAT_MODE_ALL : Player.REPEAT_MODE_OFF;
+    }
+
+    private static List<MediaItem> vociMusica(JSArray l) {
+        List<MediaItem> v = new ArrayList<>();
+        for (int i = 0; i < l.length(); i++) {
+            org.json.JSONObject o = l.optJSONObject(i);
+            if (o != null) v.add(PlaybackService.voceMusica(o));
+        }
+        return v;
+    }
+
+    /** Elenco di brani: avanti, indietro, casuale e ripetizione li gestisce Media3 (anche da cuffie e notifica). */
+    @PluginMethod
+    public void caricaMusica(PluginCall call) {
+        List<MediaItem> voci = vociMusica(call.getArray("elenco", new JSArray()));
+        if (voci.isEmpty()) { call.reject("elenco vuoto"); return; }
+        int indice = Math.max(0, Math.min(call.getInt("indice", 0), voci.size() - 1));
+        double pos = call.getDouble("pos", 0.0);
+        boolean play = call.getBoolean("play", true);
+        boolean casuale = call.getBoolean("casuale", false);
+        int ripeti = modoRipeti(call.getString("ripeti", "no"));
+        conCtl(c -> {
+            PlaybackService.attributi(true);
+            if (PlaybackService.player != null) PlaybackService.player.setSkipSilenceEnabled(false);
+            PlaybackService.voceForte(false);
+            c.setMediaItems(voci, indice, (long) (pos * 1000));
+            c.setShuffleModeEnabled(casuale);
+            c.setRepeatMode(ripeti);
+            c.setPlaybackSpeed(1f);
+            c.prepare();
+            if (play) c.play();
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void musicaModo(PluginCall call) {
+        boolean casuale = call.getBoolean("casuale", false);
+        int ripeti = modoRipeti(call.getString("ripeti", "no"));
+        conCtl(c -> { c.setShuffleModeEnabled(casuale); c.setRepeatMode(ripeti); invia(); call.resolve(); });
+    }
+
+    /** Passa al brano "indice" dell'elenco caricato. */
+    @PluginMethod
+    public void musicaVai(PluginCall call) {
+        int indice = call.getInt("indice", 0);
+        conCtl(c -> {
+            if (indice >= 0 && indice < c.getMediaItemCount()) { c.seekTo(indice, 0); c.play(); }
+            call.resolve();
+        });
+    }
+
+    /** Precedente / successivo (come i tasti delle cuffie). */
+    @PluginMethod
+    public void musicaPasso(PluginCall call) {
+        int verso = call.getInt("verso", 1);
+        conCtl(c -> { if (verso < 0) c.seekToPrevious(); else c.seekToNext(); call.resolve(); });
+    }
+
+    /** Aggiunge brani dopo quello in ascolto (dopo=true) o in fondo. */
+    @PluginMethod
+    public void musicaAggiungi(PluginCall call) {
+        List<MediaItem> voci = vociMusica(call.getArray("elenco", new JSArray()));
+        boolean dopo = call.getBoolean("dopo", true);
+        conCtl(c -> {
+            if (!voci.isEmpty() && PlaybackService.eMusica(c.getCurrentMediaItem()))
+                c.addMediaItems(dopo ? c.getCurrentMediaItemIndex() + 1 : c.getMediaItemCount(), voci);
+            call.resolve();
         });
     }
 

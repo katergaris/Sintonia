@@ -34,24 +34,60 @@ var Lettore = (function () {
       salti: function (i, a) { return Plug.salti({ indietro: i, avanti: a }); },
       timer: function (min, fine) { return Plug.timer({ minuti: min || 0, fine: !!fine }); },
       ferma: function () { return Plug.ferma(); },
-      stato: function () { return Plug.leggiStato(); }
+      stato: function () { return Plug.leggiStato(); },
+      // musica: elenco gestito da Media3
+      caricaMusica: function (o) { return Plug.caricaMusica(o); },
+      musicaModo: function (casuale, ripeti) { return Plug.musicaModo({ casuale: !!casuale, ripeti: ripeti || 'no' }); },
+      musicaVai: function (i) { return Plug.musicaVai({ indice: i }); },
+      musicaPasso: function (verso) { return Plug.musicaPasso({ verso: verso }); },
+      musicaAggiungi: function (elenco, dopo) { return Plug.musicaAggiungi({ elenco: elenco, dopo: dopo !== false }); }
     };
   }
 
-  // browser: <audio>
-  var a = new Audio(), idCorr = null, tTimer = null, fineEp = false;
+  // browser: <audio>; la musica simula l'elenco di Media3 (casuale, ripetizione)
+  var a = new Audio(), idCorr = null, tTimer = null, fineEp = false, mus = null; // mus = { l, i, casuale, ripeti, ordine }
   a.preload = 'auto';
   function st() {
-    return { pronto: true, id: idCorr, pos: a.currentTime || 0, dur: isFinite(a.duration) ? a.duration : 0, playing: !a.paused, caricamento: a.readyState < 3 && !a.paused, vel: a.playbackRate };
+    var o = { pronto: true, id: idCorr, pos: a.currentTime || 0, dur: isFinite(a.duration) ? a.duration : 0, playing: !a.paused, caricamento: a.readyState < 3 && !a.paused, vel: a.playbackRate };
+    if (mus) { o.indice = mus.i; o.casuale = mus.casuale; o.ripeti = mus.ripeti; }
+    return o;
   }
   ['timeupdate', 'play', 'pause', 'loadedmetadata', 'waiting', 'playing'].forEach(function (e) {
     a.addEventListener(e, function () { emetti('stato', st()); });
   });
-  a.addEventListener('ended', function () { emetti('fine', { id: idCorr }); });
+  function musOrdine() {
+    var n = mus.l.length, o = [];
+    for (var k = 0; k < n; k++) o.push(k);
+    if (mus.casuale) { o.splice(o.indexOf(mus.i), 1); o.sort(function () { return Math.random() - .5; }); o.unshift(mus.i); }
+    mus.ordine = o;
+  }
+  function musSuona(i, pos, play) {
+    mus.i = i; idCorr = mus.l[i].id; a.src = mus.l[i].url;
+    if (pos) a.addEventListener('loadedmetadata', function x() { a.removeEventListener('loadedmetadata', x); a.currentTime = pos; });
+    if (play !== false) a.play().catch(function () {});
+    emetti('stato', st());
+  }
+  function musVicino(verso) { // indice seguente nell'ordine; -1 = fine
+    var k = mus.ordine.indexOf(mus.i) + verso;
+    if (k >= mus.ordine.length) return mus.ripeti === 'tutti' ? mus.ordine[0] : -1;
+    if (k < 0) return mus.ripeti === 'tutti' ? mus.ordine[mus.ordine.length - 1] : 0;
+    return mus.ordine[k];
+  }
+  a.addEventListener('ended', function () {
+    if (mus) {
+      if (fineEp) { emetti('stato', st()); return; }
+      if (mus.ripeti === 'uno') { a.currentTime = 0; a.play(); return; }
+      var n = musVicino(1);
+      if (n >= 0) musSuona(n, 0, true); else { emetti('stato', st()); emetti('fine', { id: idCorr }); }
+      return;
+    }
+    emetti('fine', { id: idCorr });
+  });
   a.addEventListener('error', function () { emetti('errore', { errore: 'audio' }); });
   return {
     on: function (t, f) { asc[t].push(f); },
     carica: function (o) {
+      mus = null;
       idCorr = o.id; a.src = o.url; a.playbackRate = o.vel || 1;
       a.addEventListener('loadedmetadata', function x() { a.removeEventListener('loadedmetadata', x); if (o.pos) a.currentTime = o.pos; a.playbackRate = o.vel || 1; }, false);
       if (o.play !== false) a.play().catch(function () {});
@@ -71,8 +107,33 @@ var Lettore = (function () {
       if (min) tTimer = setTimeout(function () { a.pause(); emetti('timer', {}); }, min * 60000);
       return Promise.resolve();
     },
-    ferma: function () { a.pause(); a.removeAttribute('src'); idCorr = null; return Promise.resolve(); },
+    ferma: function () { a.pause(); a.removeAttribute('src'); idCorr = null; mus = null; return Promise.resolve(); },
     stato: function () { return Promise.resolve(st()); },
+    caricaMusica: function (o) {
+      mus = { l: o.elenco.slice(), i: o.indice || 0, casuale: !!o.casuale, ripeti: o.ripeti || 'no' };
+      window._musCaricata = o;
+      a.playbackRate = 1; musOrdine(); musSuona(mus.i, o.pos, o.play);
+      return Promise.resolve();
+    },
+    musicaModo: function (casuale, ripeti) { if (mus) { mus.casuale = !!casuale; mus.ripeti = ripeti || 'no'; musOrdine(); emetti('stato', st()); } return Promise.resolve(); },
+    musicaVai: function (i) { if (mus && mus.l[i]) musSuona(i, 0, true); return Promise.resolve(); },
+    musicaPasso: function (verso) {
+      if (!mus) return Promise.resolve();
+      if (verso < 0 && a.currentTime > 3) { a.currentTime = 0; return Promise.resolve(); }
+      var n = musVicino(verso); if (n >= 0) musSuona(n, 0, true);
+      return Promise.resolve();
+    },
+    musicaAggiungi: function (elenco, dopo) {
+      if (!mus) return Promise.resolve();
+      var at = dopo !== false ? mus.i + 1 : mus.l.length;
+      mus.l.splice.apply(mus.l, [at, 0].concat(elenco));
+      if (at <= mus.i) mus.i += elenco.length;
+      var o = mus.ordine.map(function (k) { return k >= at ? k + elenco.length : k; }), p = o.indexOf(mus.i) + 1;
+      var nuovi = elenco.map(function (x, j) { return at + j; });
+      o.splice.apply(o, [dopo !== false ? p : o.length, 0].concat(nuovi));
+      mus.ordine = o;
+      return Promise.resolve();
+    },
     _fineEpisodio: function () { return fineEp; }
   };
 })();
@@ -128,6 +189,30 @@ var Scarichi = (function () {
       a.download = nome; a.click();
       return Promise.resolve({ salvato: true });
     }
+  };
+})();
+
+/* Musica salvata sul telefono (MediaStore). Nel browser: brani finti per le prove (window._musicaFinta). */
+var Musica = (function () {
+  if (Plug) return {
+    permesso: function (chiedi) { return Plug.musicaPermesso({ chiedi: chiedi !== false }).then(function (r) { return !!(r && r.concesso); }, function () { return false; }); },
+    brani: function () { return Plug.musicaBrani().then(function (r) { return (r && r.brani) || []; }); },
+    copertine: function (ids) { return Plug.musicaCopertine({ ids: ids }).then(function (r) { return (r && r.cop) || {}; }); },
+    impostazioni: function () { return Plug.apriImpostazioniApp().catch(function () {}); }
+  };
+  var permesso = window._musicaPermesso != null ? window._musicaPermesso : true;
+  return {
+    permesso: function (chiedi) { if (chiedi !== false && window._musicaConcedi !== false) permesso = true; return Promise.resolve(permesso); },
+    brani: function () {
+      if (window._musicaFinta) return Promise.resolve(window._musicaFinta);
+      var art = ['Artista A', 'Artista B', 'Gruppo C'], alb = [['Primo album', 0], ['Secondo album', 0], ['Dal vivo', 1], ['Raccolta', 2]], l = [], id = 1;
+      alb.forEach(function (al, ai) {
+        for (var t = 1; t <= 5; t++) l.push({ id: id, titolo: al[0] + ' ' + t, artista: art[al[1]], album: al[0], albumId: 100 + ai, dur: 4, traccia: t, anno: 2020 + ai, cartella: ai < 3 ? 'Music/' + art[al[1]] + '/' : 'Download/', aggiunto: id++ });
+      });
+      return Promise.resolve(l);
+    },
+    copertine: function (ids) { var r = {}; ids.forEach(function (i) { r[i] = ''; }); return Promise.resolve(r); },
+    impostazioni: function () { window._impostazioniAperte = true; return Promise.resolve(); }
   };
 })();
 
