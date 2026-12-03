@@ -90,6 +90,7 @@ var Scarichi = (function () {
       annulla: function (id) { return Plug.annullaDownload({ id: id }); },
       elimina: function (file) { return Plug.elimina({ file: file }); },
       spazio: function () { return Plug.spazio(); },
+      mancanti: function (file) { return Plug.fileMancanti({ file: file }).then(function (r) { return r.mancanti || []; }); },
       salvaFile: function (nome, mime, testo) { // il contenuto va prima, da solo (vedi preparaFile nel plugin)
         return Plug.preparaFile({ testo: testo }).then(function () { return Plug.salvaInDownload({ nome: nome, mime: mime }); }).then(function (r) {
           if (r && r.nonDisponibile) return Plug.preparaFile({ testo: testo }).then(function () { return Plug.salvaFile({ nome: nome, mime: mime }); });
@@ -120,6 +121,7 @@ var Scarichi = (function () {
     spazio: function () { return Promise.resolve({ usati: 0, liberi: 20e9 }); },
     rete: function () { return Promise.resolve({ wifi: true }); },
     copertina: function () { return Promise.resolve({ file: null }); },
+    mancanti: function () { return Promise.resolve([]); },
     salvaFile: function (nome, mime, testo) {
       var a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([testo], { type: mime }));

@@ -619,6 +619,14 @@ public class PlayerPlugin extends Plugin {
         });
     }
 
+    @PluginMethod
+    public void fileMancanti(PluginCall call) {
+        JSArray l = call.getArray("file"), m = new JSArray();
+        try { for (int i = 0; i < l.length(); i++) { String f = l.getString(i); if (f != null && f.startsWith("/") && !new File(f).exists()) m.put(f); } }
+        catch (Exception e) { call.reject(e.getMessage()); return; }
+        JSObject o = new JSObject(); o.put("mancanti", m); call.resolve(o);
+    }
+
     // ---------- salvataggio file (OPML, copia completa) ----------
 
     // Il contenuto arriva prima, con preparaFile, e resta qui. Non deve stare nella chiamata che apre la scelta
