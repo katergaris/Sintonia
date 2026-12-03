@@ -46,6 +46,7 @@ async function prova(nome, f) { if (SOLO && !SOLO.includes(nome)) return; rete()
 
 sh('settings put system screen_off_timeout 1800000'); sh('svc power stayon true'); sh('input keyevent 82'); sh('wm dismiss-keyguard'); await cmd('lento=0');
 avvia(); await aspetta(6000); await collega();
+if (fs.existsSync('senza-grafica')) { await js(() => { const s = document.createElement('style'); s.textContent = '#lettore,.pagina.tinta{background-image:none!important}.lt-cop{transition:none!important;transform:none!important}'; document.head.appendChild(s); }); console.log('grafica del lettore disattivata'); }
 
 await prova('Primo avvio', async () => {
   const m = await misura(); console.log(JSON.stringify(m)); await calibra(); foto('primo-avvio');
