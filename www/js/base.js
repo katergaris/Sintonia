@@ -19,7 +19,7 @@ function durata(sec) {
 }
 function durataBreve(sec) {
   sec = Math.round(sec || 0);
-  if (!sec) return '';
+  if (sec <= 0) return '';
   var h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60);
   return h ? h + ' h ' + (m ? m + ' min' : '') : Math.max(1, m) + ' min';
 }
@@ -144,7 +144,7 @@ function parseFeed(xml, feedUrl) {
   return { pod: pod, ep: ep };
 }
 function scaricaTesto(url) {
-  return fetch(url, { cache: 'no-store', headers: { 'User-Agent': 'Sintonia/0.1 (Android; podcast)', 'Accept': 'application/rss+xml, application/xml, text/xml, */*' } }).then(function (r) {
+  return fetch(url, { cache: 'no-store', headers: { 'User-Agent': 'Sintonia/1.0 (Android; podcast)', 'Accept': 'application/rss+xml, application/xml, text/xml, */*' } }).then(function (r) {
     if (!r.ok) throw new Error(r.status === 404 || r.status === 410 ? T('feed non più disponibile') + ' (' + r.status + ')' : r.status === 401 || r.status === 403 ? T('feed privato o bloccato') + ' (' + r.status + ')' : T('errore del server') + ' (' + r.status + ')');
     return r.text();
   }, function () { throw new Error(T('server non raggiungibile')); });

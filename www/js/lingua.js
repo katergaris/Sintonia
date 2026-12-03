@@ -60,6 +60,7 @@ Immagine|Image|Imagen|Image|Bild
 Coda|Queue|Cola|File|Liste
 Coda vuota|Queue is empty|Cola vacía|File vide|Liste ist leer
 Codice sorgente|Source code|Código fuente|Code source|Quellcode
+Privacy|Privacy|Privacidad|Confidentialité|Datenschutz
 Colonne|Columns|Columnas|Colonnes|Spalten
 Conferma|Confirm|Confirmar|Confirmer|Bestätigen
 Continua|Continue|Continuar|Continuer|Weiter

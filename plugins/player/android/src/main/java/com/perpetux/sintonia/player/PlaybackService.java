@@ -1,4 +1,4 @@
-package it.perpetux.sintonia.player;
+package com.perpetux.sintonia.player;
 
 import android.app.PendingIntent;
 import android.content.Intent;

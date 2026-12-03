@@ -6,7 +6,7 @@
 var RB = { server: null, riserva: ['de1.api.radio-browser.info', 'de2.api.radio-browser.info', 'fi1.api.radio-browser.info'] };
 function rbLeggi(url) {
   var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 10000);
-  return fetch(url, { signal: ctl.signal, headers: { 'User-Agent': 'Sintonia/0.1' } }).then(function (r) {
+  return fetch(url, { signal: ctl.signal, headers: { 'User-Agent': 'Sintonia/1.0' } }).then(function (r) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
   }).then(function (j) { clearTimeout(t); return j; }, function (e) { clearTimeout(t); throw e; });

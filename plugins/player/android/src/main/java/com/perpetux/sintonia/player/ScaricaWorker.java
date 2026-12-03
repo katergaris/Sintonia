@@ -1,4 +1,4 @@
-package it.perpetux.sintonia.player;
+package com.perpetux.sintonia.player;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -200,7 +200,7 @@ public class ScaricaWorker extends Worker {
                 con.setInstanceFollowRedirects(false);
                 con.setConnectTimeout(15000);
                 con.setReadTimeout(30000);
-                con.setRequestProperty("User-Agent", "Sintonia/0.1 (Android)");
+                con.setRequestProperty("User-Agent", "Sintonia/1.0 (Android)");
                 if (gia > 0) con.setRequestProperty("Range", "bytes=" + gia + "-");
                 int code = con.getResponseCode();
                 if (code >= 300 && code < 400 && salti < 8) {

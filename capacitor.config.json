@@ -1,5 +1,5 @@
 {
-  "appId": "it.perpetux.sintonia",
+  "appId": "com.perpetux.sintonia",
   "appName": "Sintonia",
   "webDir": "www",
   "server": { "androidScheme": "https" },

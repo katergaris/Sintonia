@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:usesCleartextTraffic="true">
         <service
-            android:name="it.perpetux.sintonia.player.PlaybackService"
+            android:name="com.perpetux.sintonia.player.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
