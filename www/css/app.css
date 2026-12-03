@@ -487,14 +487,14 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 /* cartella larga: le copertine riempiono il loro posto */
 .in.l > div > .cel, .in.l > div > .grappolo { height: 100%; }
 /* colore della copertina */
-.pagina.tinta { background: linear-gradient(180deg, color-mix(in srgb, var(--tinta, transparent) 34%, transparent), transparent 300px) no-repeat; }
-#lettore { background-image: linear-gradient(180deg, color-mix(in srgb, var(--tinta, transparent) 46%, transparent), transparent 72%); }
-[data-tema="scuro"] #lettore { background-image: linear-gradient(180deg, color-mix(in srgb, var(--tinta, transparent) 42%, transparent), transparent 78%); }
+.pagina.tinta { background: linear-gradient(180deg, var(--tinta-f, transparent), transparent 300px) no-repeat; }
+#lettore { background-image: linear-gradient(180deg, var(--tinta, transparent), transparent 72%); }
 /* lettore: si trascina, la copertina si ritira in pausa */
 #lettore.trascina { transition: none; }
 .lt-cop { margin: auto auto 0; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
 #lettore.ferma .lt-cop { transform: scale(.9); }
-.lt-schede button.on { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.lt-schede button.on { background: #1f1c1814; }
+[data-tema="scuro"] .lt-schede button.on { background: #f1eadd1f; }
 /* download: titolo intero, regola sotto */
 .gtesta .t { flex: 1; min-width: 0; }
 .gtesta .t b { display: block; }
