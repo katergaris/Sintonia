@@ -62,7 +62,14 @@ function colora(el, img, p) {
     g.dy = Math.max(0, e.touches[0].clientY - g.y);
     el.style.transform = 'translateY(' + g.dy + 'px)';
   }, { passive: false });
-  function fine() {
+  function fine(e) {
+    // con un colpo veloce l'ultimo tratto del dito arriva solo al rilascio
+    var t = e && e.type === 'touchend' && e.changedTouches && e.changedTouches[0];
+    if (g && t) {
+      var dx = t.clientX - g.x, dy = t.clientY - g.y;
+      if (!g.via && dy >= 40 && Math.abs(dx) < dy) { g.via = true; g.y += 10; }
+      if (g.via) g.dy = Math.max(g.dy, t.clientY - g.y);
+    }
     if (!g || !g.via) { g = null; return; }
     var chiude = g.dy > 140 || g.dy > 40 && g.dy / (Date.now() - g.t) > .5;
     g = null; sopprimiFino = Date.now() + 250;
