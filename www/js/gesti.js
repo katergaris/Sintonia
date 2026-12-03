@@ -16,17 +16,23 @@ function tintaDi(img) { // tinta dominante, pesata sulla saturazione; null se l'
       r += d[i] * p; g += d[i + 1] * p; b += d[i + 2] * p; tot += p;
     }
     if (!tot) return null;
-    return 'rgb(' + [r, g, b].map(function (v) { return Math.round(v / tot); }).join(',') + ')';
+    return [r, g, b].map(function (v) { return Math.round(v / tot); }).join(',');
   } catch (e) { return null; }
 }
 /* mette --tinta su el appena la copertina è pronta; il colore si ricorda nel podcast */
+/* colori già calcolati (niente color-mix: sull'emulatore faceva cadere il sistema grafico) */
+function metti(el, rgb) {
+  if (!rgb || /rgb/.test(rgb)) { el.style.removeProperty('--tinta'); el.style.removeProperty('--tinta-f'); return; }
+  el.style.setProperty('--tinta', 'rgba(' + rgb + ',.42)');
+  el.style.setProperty('--tinta-f', 'rgba(' + rgb + ',.3)');
+}
 function colora(el, img, p) {
-  if (p && p.tinta && p.tintaDa === p.img) { el.style.setProperty('--tinta', p.tinta); return; }
-  el.style.removeProperty('--tinta');
+  if (p && p.tinta && p.tintaDa === p.img && !/rgb/.test(p.tinta)) { metti(el, p.tinta); return; }
+  metti(el, null);
   if (!img) return;
   function fai() {
     var t = tintaDi(img); if (!t || !document.body.contains(img)) return;
-    el.style.setProperty('--tinta', t);
+    metti(el, t);
     if (p && S.podcast[p.id]) { p.tinta = t; p.tintaDa = p.img; salvaPodcast(); }
   }
   if (img.complete && img.naturalWidth) fai(); else img.addEventListener('load', fai, { once: true });
