@@ -895,6 +895,8 @@ function ripristinaCopia(testo) {
     Lettore.ferma();
     S.podcast = c.podcast || {}; S.ep = c.ep || {};
     Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { e.file = ''; e.fileBytes = 0; e.note = e.note || ''; }); });
+    // le copertine salvate stanno nei file dell'app che ha fatto la copia: si riscaricano
+    Object.keys(S.podcast).forEach(function (pid) { var p = S.podcast[pid]; delete p.cop; delete p.copDa; delete p.copV; });
     var st = c.stato || {};
     S.ordine = st.ordine || []; S.cartelle = st.cartelle || {}; S.coda = st.coda || []; S.corrente = st.corrente || null; S.segnalibri = st.segnalibri || [];
     S.radio = st.radio || {}; S.ordineR = st.ordineR || []; S.recentiR = st.recentiR || []; S.brani = st.brani || []; S.radioOra = null; brano = '';
@@ -905,6 +907,7 @@ function ripristinaCopia(testo) {
     salvaStato(); playing = false;
     if (S.corrente && puntata(S.corrente)) prepara(puntata(S.corrente), false);
     vaiScheda('libreria');
+    assicuraCopertine();
     toast(T('Copia ripristinata'));
     aggiornaTuttiUI();
   });
