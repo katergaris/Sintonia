@@ -482,10 +482,7 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 
 /* ========== rifiniture (2026-12-03) ========== */
 /* intestazione fissa */
-.testa { position: sticky; top: 0; z-index: 6; margin: 0 -16px; padding: calc(var(--top) + 12px) 16px 10px; background: var(--carta); box-shadow: 0 1px 0 transparent; transition: box-shadow .2s; }
-#vista.scorsa .testa { box-shadow: 0 1px 0 var(--linea); }
-.pagina.tinta .testa { background: transparent; }
-#vista.scorsa .pagina.tinta .testa { background: var(--carta); }
+.testa { position: sticky; top: 0; z-index: 6; margin: 0 -16px; padding: calc(var(--top) + 12px) 16px 10px; background: var(--carta); }
 .indietro { margin-left: -6px; padding-right: 4px; }
 /* cartella larga: le copertine riempiono il loro posto */
 .in.l > div > .cel, .in.l > div > .grappolo { height: 100%; }
@@ -498,12 +495,6 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .lt-cop { margin: auto auto 0; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
 #lettore.ferma .lt-cop { transform: scale(.9); }
 .lt-schede button.on { background: color-mix(in srgb, var(--ink) 10%, transparent); }
-/* tira per aggiornare */
-#tira { position: absolute; top: calc(var(--top) + 8px); left: 50%; width: 40px; height: 40px; margin-top: -48px; border-radius: 50%; background: var(--bianco); box-shadow: 0 4px 14px #0003; z-index: 20; opacity: 0; pointer-events: none; display: grid; place-items: center; transform: translate(-50%, 0); transition: transform .24s cubic-bezier(.2,.8,.2,1), opacity .2s; }
-#tira.segue { transition: none; }
-#tira::before { content: ""; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--linea); border-top-color: var(--ink2); }
-#tira.pronto::before, #tira.gira::before { border-top-color: var(--arancio); }
-#tira.gira::before { animation: gira .8s linear infinite; }
 /* download: titolo intero, regola sotto */
 .gtesta .t { flex: 1; min-width: 0; }
 .gtesta .t b { display: block; }

@@ -145,7 +145,7 @@ await prova('Rifiniture', async () => {
   const cop1 = await fino(() => { const p = S.podcast[puntata(_e).pid]; return p.cop; }, 20000); v('copertina salvata sul telefono', cop1, cop1);
   const w = await js(() => [innerWidth, innerHeight]); sh(`input swipe ${px(w[0] / 3)} ${py(w[1] - 110)} ${px(w[0] / 3)} ${py(w[1] - 320)} 250`); await aspetta(1200); v('mini lettore in su: si apre', await js(() => lettoreAperto())); await aspetta(800); foto('lettore-tinta'); v('colore della copertina', await js(() => !!document.querySelector('#lettore').style.getPropertyValue('--tinta')), await js(() => document.querySelector('#lettore .lt-cop img') && document.querySelector('#lettore .lt-cop img').src));
   await js(() => Lettore.pausa()); await aspetta(900); foto('lettore-pausa'); sh(`input swipe ${px(w[0] / 2)} ${py(260)} ${px(w[0] / 2)} ${py(600)} 260`); await aspetta(1200); v('lettore trascinato giù: si chiude', await js(() => !lettoreAperto() && document.querySelector('#lettore').style.transform === ''));
-  await js(() => { S.imp.ultimoAgg = 0; }); sh(`input swipe ${px(200)} ${py(180)} ${px(200)} ${py(560)} 500`); v('tira per aggiornare', await fino(() => S.imp.ultimoAgg > 0, 25000)); await aspetta(1500); foto('libreria-finale');
+  foto('libreria-finale');
   await js(() => { const p = Object.keys(S.podcast)[1]; apri({ tipo: 'podcast', id: p }); }); await aspetta(1500); foto('podcast-tinta'); sh('input keyevent 4'); await aspetta(700);
   await js(() => { const c = S.ordine.find(o => o.t === 'c'); if (c) c.dim = 'larga'; render(); vista.scrollTop = 0; }); await aspetta(800); foto('cartella-larga');
 });
