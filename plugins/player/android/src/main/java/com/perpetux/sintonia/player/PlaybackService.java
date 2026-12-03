@@ -24,6 +24,7 @@ import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.metadata.icy.IcyInfo;
 import androidx.media3.extractor.metadata.id3.ChapterFrame;
 import androidx.media3.extractor.metadata.id3.Id3Frame;
@@ -217,7 +218,10 @@ public class PlaybackService extends MediaSessionService {
                 .setReadTimeoutMs(20000);
         DefaultDataSource.Factory dati = new DefaultDataSource.Factory(this, http);
         player = new ExoPlayer.Builder(this)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(dati))
+                // molti mp3 dei podcast (megaphone, con pubblicità inserita) non hanno l'intestazione Xing/Info:
+                // senza il salto a bitrate costante Media3 li considera non posizionabili e riparte sempre da 0
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(dati,
+                        new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)))
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
