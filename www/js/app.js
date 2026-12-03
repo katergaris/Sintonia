@@ -637,7 +637,7 @@ function render() {
   }
   if (V.selEp) { var tt = $('#vista .testa'); if (tt) tt.outerHTML = testaSelEp(); }
   var pg = $('#vista .pagina');
-  if (top && top.tipo === 'podcast' && S.podcast[top.id]) { pg.classList.add('tinta');  }
+  if (top && top.tipo === 'podcast' && S.podcast[top.id]) { pg.classList.add('tinta'); colora(pg, $('#vista .scheda-p img'), S.podcast[top.id]); }
   vista.classList.toggle('scorsa', vista.scrollTop > 6);
   renderSchede(); renderMini(); renderAzsel();
   if (V.sel && V.sel.dove === 'libreria') segnaSel();
@@ -685,7 +685,7 @@ function renderLettore() {
     '<button data-a="vaiCoda"><b>' + I('coda', 22) + '</b>' + T('Coda') + '</button></div>');
   if (scC && $('#lt-corpo')) $('#lt-corpo').scrollTop = scC;
   el.classList.toggle('ferma', !playing);
-  
+  colora(el, $('#lettore .lt-cop img'), p);
   var barra = $('#lt-barra');
   barra.addEventListener('pointerdown', function (ev) {
     barra.setPointerCapture(ev.pointerId);

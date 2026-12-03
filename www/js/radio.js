@@ -167,7 +167,7 @@ function lettoreRadio(el) {
     '<button class="' + (tm ? 'on' : '') + '" data-a="fTimer"><b id="lt-timer">' + (tm || I('luna', 22)) + '</b>' + T('Timer') + '</button>' +
     '<button data-a="radioBrani"><b>' + I('nota', 22) + '</b>' + T('Brani') + '</button></div>';
   el.classList.toggle('ferma', !playing);
-  
+  colora(el, $('#lettore .lt-cop img'), null);
 }
 
 /* ---------- viste ---------- */
