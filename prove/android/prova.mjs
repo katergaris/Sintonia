@@ -147,7 +147,7 @@ await prova('Musica', async () => {
   await js(() => chiudiStrato('lettore')); await aspetta(500);
   await js(() => Lettore.vai(M.dur - 1.5)); v('fine dell\'elenco: si ferma', await fino(() => !playing, 12000), await js(() => [playing, S.musicaOra.i])); await aspetta(500);
   await tocca('#mini-pp'); v('play dopo la fine: riparte dallo stesso brano', await fino(() => playing && S.musicaOra.i === 2, 8000), await js(() => [playing, S.musicaOra]));
-  await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); ascolta(_e); });
+  await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); const p = Object.values(S.podcast).find(p => p.titolo === 'Uno'); window._e = S.ep[p.id][0].id; ascolta(_e); });
   v('podcast dopo la musica', await fino(() => playing && !S.musicaOra, 15000)); await aspetta(1500);
   const st = await js(() => Lettore.stato()); v('podcast: niente ripetizione né casuale rimasti', st.ripeti == null && st.casuale == null && /Uno/.test(media().descr), [st, media().descr]);
   await js(() => Lettore.pausa());
