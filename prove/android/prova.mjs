@@ -92,7 +92,7 @@ await prova('Gesti', async () => {
     sh(`input motionevent UP ${X + px(40)} ${Y - px(280)}`); await aspetta(900); return { arm, segue, pag };
   };
   let r = await trascina(); v('trascinamento da fermo', r.arm && r.segue >= 8 && !r.pag, r); v('ordine cambiato', (await ordine()) !== o1); v('niente resti', await js(() => !document.querySelector('.fantasma,.bloccato,.trascinato')));
-  sh(`input swipe ${px(200)} ${py(650)} ${px(200)} ${py(200)} 120`); r = await trascina(); v('trascinamento subito dopo lo scorrimento', r.arm && r.segue >= 8 && !r.pag, r); foto('dopo-trascinamento');
+  sh(`input swipe ${px(200)} ${py(560)} ${px(200)} ${py(160)} 120`) /* sopra il mini lettore, che ora si apre trascinandolo in su */; r = await trascina(); v('trascinamento subito dopo lo scorrimento', r.arm && r.segue >= 8 && !r.pag, r); foto('dopo-trascinamento');
   await js(() => { vista.scrollTop = 0; const c = creaCartella('Prova', ordinePodcast().slice(0, 5)); window._cid = c; render(); }); await aspetta(600); foto('cartella-griglia'); await js(() => AZ.apriCart({ dataset: { id: _cid } })); await aspetta(900); foto('cartella');
   const pn = await js(() => { const b = document.querySelector('#cartella .pann').getBoundingClientRect(); return [b.left + b.width / 2, b.bottom + 30]; }); sh(`input tap ${px(pn[0])} ${py(pn[1])}`); await aspetta(900); v('tocco nel vuoto chiude la cartella', await js(() => !V.cartella));
   await js(() => AZ.apriCart({ dataset: { id: _cid } })); await aspetta(700); sh('input keyevent 4'); await aspetta(900); v('indietro chiude la cartella', await js(() => !V.cartella));
