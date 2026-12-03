@@ -166,6 +166,8 @@ function lettoreRadio(el) {
     '<div class="lt-extra"><button class="' + (pref ? 'on' : '') + '" data-a="radioCuore" data-id="' + r.id + '"><b>' + I(pref ? 'cuorePieno' : 'cuore', 22) + '</b>' + T('Preferita') + '</button>' +
     '<button class="' + (tm ? 'on' : '') + '" data-a="fTimer"><b id="lt-timer">' + (tm || I('luna', 22)) + '</b>' + T('Timer') + '</button>' +
     '<button data-a="radioBrani"><b>' + I('nota', 22) + '</b>' + T('Brani') + '</button></div>';
+  el.classList.toggle('ferma', !playing);
+  
 }
 
 /* ---------- viste ---------- */

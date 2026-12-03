@@ -16,7 +16,7 @@ img { display: block; }
 .ic { display: block; flex: none; }
 
 #app { position: fixed; inset: 0; display: flex; flex-direction: column; max-width: 640px; margin: 0 auto; }
-#vista { flex: 1; overflow-y: auto; overflow-x: hidden; padding-top: var(--top); -webkit-overflow-scrolling: touch; }
+#vista { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
 .pagina { padding: 0 16px 24px; }
 
 /* testata */
@@ -170,7 +170,7 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 #lettore { position: fixed; inset: 0; z-index: 40; background: var(--carta); transform: translateY(100%); transition: transform .32s cubic-bezier(.2, .8, .2, 1); display: flex; flex-direction: column; padding: calc(var(--top) + 6px) 26px calc(var(--bot) + 22px); max-width: 640px; margin: 0 auto; }
 #lettore.aperto { transform: none; }
 .lt-giu { align-self: center; width: 64px; height: 40px; display: grid; place-items: center; color: var(--ink2); }
-.lt-cop { width: min(78vw, 40vh, 340px); width: min(78vw, 40dvh, 340px); aspect-ratio: 1; align-self: center; margin-top: 8px; font-size: 36px; }
+.lt-cop { width: min(82vw, 42vh, 380px); width: min(82vw, 42dvh, 380px); aspect-ratio: 1; align-self: center; margin-top: 8px; font-size: 36px; }
 .lt-cop .cop { border-radius: 22px; box-shadow: 0 22px 40px #3a240f40; }
 .lt-tit { font-size: 22px; font-weight: 800; letter-spacing: -.02em; margin-top: 22px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lt-pod { color: var(--arancio); font-weight: 700; font-size: 14px; margin-top: 4px; }
@@ -479,3 +479,40 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 .regola::after, .mostra-arch::after, h3.sez button::after { inset: -6px 0; }
 .lt-pod::after { inset: -20px 0 -5px; }
 .ib.play::after, .ib.bordo::after { inset: -3px; }
+
+/* ========== rifiniture (2026-12-03) ========== */
+/* intestazione fissa */
+.testa { position: sticky; top: 0; z-index: 6; margin: 0 -16px; padding: calc(var(--top) + 12px) 16px 10px; background: var(--carta); box-shadow: 0 1px 0 transparent; transition: box-shadow .2s; }
+#vista.scorsa .testa { box-shadow: 0 1px 0 var(--linea); }
+.pagina.tinta .testa { background: transparent; }
+#vista.scorsa .pagina.tinta .testa { background: var(--carta); }
+.indietro { margin-left: -6px; padding-right: 4px; }
+/* cartella larga: le copertine riempiono il loro posto */
+.in.l > div > .cel, .in.l > div > .grappolo { height: 100%; }
+/* colore della copertina */
+.pagina.tinta { background: linear-gradient(180deg, color-mix(in srgb, var(--tinta, transparent) 34%, transparent), transparent 300px) no-repeat; }
+#lettore { background-image: linear-gradient(180deg, color-mix(in srgb, var(--tinta, transparent) 46%, transparent), transparent 72%); }
+[data-tema="scuro"] #lettore { background-image: linear-gradient(180deg, color-mix(in srgb, var(--tinta, transparent) 42%, transparent), transparent 78%); }
+/* lettore: si trascina, la copertina si ritira in pausa */
+#lettore.trascina { transition: none; }
+.lt-cop { margin: auto auto 0; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+#lettore.ferma .lt-cop { transform: scale(.9); }
+.lt-schede button.on { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+/* tira per aggiornare */
+#tira { position: absolute; top: calc(var(--top) + 8px); left: 50%; width: 40px; height: 40px; margin-top: -48px; border-radius: 50%; background: var(--bianco); box-shadow: 0 4px 14px #0003; z-index: 20; opacity: 0; pointer-events: none; display: grid; place-items: center; transform: translate(-50%, 0); transition: transform .24s cubic-bezier(.2,.8,.2,1), opacity .2s; }
+#tira.segue { transition: none; }
+#tira::before { content: ""; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--linea); border-top-color: var(--ink2); }
+#tira.pronto::before, #tira.gira::before { border-top-color: var(--arancio); }
+#tira.gira::before { animation: gira .8s linear infinite; }
+/* download: titolo intero, regola sotto */
+.gtesta .t { flex: 1; min-width: 0; }
+.gtesta .t b { display: block; }
+.gtesta .t small { display: block; font-size: 12px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.due .btn { white-space: nowrap; font-size: 13.5px; padding: 0 8px; min-width: 0; }
+#foglio .maniglia-f { background: var(--spento); }
+input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--spento) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M8 8l8 8M16 8l-8 8'/%3E%3C/svg%3E") center/18px no-repeat; }
+@media (max-height: 700px) { .lt-cop { width: min(70vw, 34dvh); } .lt-tit { margin-top: 14px; font-size: 19px; } }
+@media (prefers-reduced-motion: reduce) { #lettore.ferma .lt-cop { transform: none; } }
+#vista .griglia { padding-top: 7px; }
+.pod2 .vel { background: linear-gradient(180deg, transparent 28%, #000c 72%, #000e); }
+.radio2 .vel { background: linear-gradient(180deg, transparent 70%, #1f1c18 70%); }
