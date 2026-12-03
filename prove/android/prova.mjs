@@ -117,7 +117,7 @@ await prova('Radio', async () => {
   await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); ascolta(_e); }); v('torna alla puntata dove era', await fino(() => playing && puntata(_e).pos > 20, 15000), await js(() => puntata(_e).pos)); await js(() => Lettore.pausa());
 });
 await prova('Musica', async () => {
-  sh(`pm revoke ${PK} android.permission.READ_MEDIA_AUDIO`); await aspetta(1500); if (!sh('pidof ' + PK).trim()) { avvia(); await aspetta(6000); } await collega();
+  sh(`pm revoke ${PK} android.permission.READ_MEDIA_AUDIO`); await aspetta(1500); sh(`am force-stop ${PK}`); await aspetta(1500); avvia(); await aspetta(7000); await collega();
   await js(() => { S.imp.sezione = 'musica'; salvaStato(); M.permesso = null; M.brani = null; vaiScheda('libreria'); });
   v('senza permesso: tasto per consentire', await fino(() => !!document.querySelector('[data-a="musPermesso"]'), 10000)); foto('musica-permesso');
   sh(`pm grant ${PK} android.permission.READ_MEDIA_AUDIO`); await aspetta(800);
