@@ -536,6 +536,7 @@ public class PlayerPlugin extends Plugin {
     @PluginMethod
     public void musicaCopertine(PluginCall call) {
         JSArray ids = call.getArray("ids", new JSArray());
+        JSArray brani = call.getArray("brani", new JSArray()); // un brano per album, se l'album non ha la sua miniatura
         poolCopertine.submit(() -> {
             JSObject r = new JSObject();
             File dir = new File(getContext().getFilesDir(), "album");
@@ -547,14 +548,29 @@ public class PlayerPlugin extends Plugin {
                 File f = new File(dir, k + ".jpg");
                 if (f.exists()) { r.put(k, f.getAbsolutePath()); continue; }
                 try {
-                    Bitmap b;
-                    if (Build.VERSION.SDK_INT >= 29) {
-                        b = getContext().getContentResolver().loadThumbnail(
-                                ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, id), new Size(360, 360), null);
-                    } else {
-                        try (InputStream in = getContext().getContentResolver().openInputStream(
-                                ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), id))) {
-                            b = BitmapFactory.decodeStream(in);
+                    Bitmap b = null;
+                    try {
+                        if (Build.VERSION.SDK_INT >= 29) {
+                            b = getContext().getContentResolver().loadThumbnail(
+                                    ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, id), new Size(360, 360), null);
+                        } else {
+                            try (InputStream in = getContext().getContentResolver().openInputStream(
+                                    ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), id))) {
+                                b = BitmapFactory.decodeStream(in);
+                            }
+                        }
+                    } catch (Exception e) { b = null; }
+                    long mid = brani.optLong(i, -1);
+                    if (b == null && mid >= 0) { // immagine scritta nel file del brano
+                        Uri bu = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mid);
+                        try { if (Build.VERSION.SDK_INT >= 29) b = getContext().getContentResolver().loadThumbnail(bu, new Size(360, 360), null); } catch (Exception e) { b = null; }
+                        if (b == null) {
+                            android.media.MediaMetadataRetriever mr = new android.media.MediaMetadataRetriever();
+                            try {
+                                mr.setDataSource(getContext(), bu);
+                                byte[] pic = mr.getEmbeddedPicture();
+                                if (pic != null) b = BitmapFactory.decodeByteArray(pic, 0, pic.length);
+                            } catch (Exception e) { b = null; } finally { try { mr.release(); } catch (Exception e) { } }
                         }
                     }
                     if (b == null) throw new Exception("vuota");
