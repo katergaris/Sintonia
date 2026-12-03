@@ -19,7 +19,7 @@ function durata(sec) {
 }
 function durataBreve(sec) {
   sec = Math.round(sec || 0);
-  if (!sec) return '';
+  if (sec <= 0) return '';
   var h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60);
   return h ? h + ' h ' + (m ? m + ' min' : '') : Math.max(1, m) + ' min';
 }

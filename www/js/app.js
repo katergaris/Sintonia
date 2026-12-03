@@ -168,7 +168,7 @@ function btnPlay(e) {
 }
 function infoEp(e) {
   var s = [dataBreve(e.data)];
-  if (e.pos > 5 && e.dur) s.push('<span class="ar">−' + durataBreve(e.dur - e.pos) + '</span>');
+  if (!e.ascoltata && e.pos > 5 && e.dur > e.pos + 30) s.push('<span class="ar">−' + durataBreve(e.dur - e.pos) + '</span>');
   else if (e.dur) s.push(durataBreve(e.dur));
   if (e.ascoltata) s.push(T('ascoltata'));
   if (e.archiviata) s.push(T('archiviata'));
@@ -272,7 +272,7 @@ function celVoce(o, m) {
     var fs = 'font-size:' + Math.round(m.cw / 5) + 'px';
     if (o.dim === '2' && m.n > 2) {
       var u = ultimaDaAscoltare(o.id);
-      return '<div class="cel pod2" style="grid-column:span 2;grid-row:span 2;' + fs + '" data-k="' + k + '" data-lp="voce" data-a="apriPod" data-id="' + o.id + '">' + cop(p) + '<div class="vel"></div>' + b +
+      return '<div class="cel pod2" style="grid-column:span 2;grid-row:span 2;' + fs + '" data-k="' + k + '" data-lp="voce" data-a="apriPod" data-id="' + o.id + '">' + cop(p) + (u ? '<div class="vel"></div>' : '') + b +
         (u ? '<div class="tx"><small>' + (eNuova(u) ? T('NUOVA') : dataBreve(u.data).toUpperCase()) + '</small><b>' + esc(u.titolo) + '</b></div><button class="play-t" data-a="playEp" data-id="' + u.id + '">' + I(suonaEp(u.id) ? 'pausa' : 'play', 22) + '</button>' : '') + '</div>';
     }
     if (o.dim === '21' && m.n > 2) {
