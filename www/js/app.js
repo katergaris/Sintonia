@@ -585,6 +585,7 @@ function pagAltro() {
     '<button class="voce" data-a="esportaOPML">' + I('esporta', 22) + '<span class="t">' + T('Esporta OPML') + '</span></button>' +
     '<button class="voce" data-a="esportaCopia">' + I('archivia', 22) + '<span class="t">' + T('Esporta copia completa') + '</span></button>' +
     '<button class="voce" data-a="ripristina">' + I('aggiorna', 22) + '<span class="t">' + T('Ripristina una copia') + '</span></button></div>' +
+    (window.syncRighe ? syncRighe() : '') +
     '<h3 class="sez">' + T('Download') + '</h3><div class="lista">' + righeDownload() + '</div>' +
     '<h3 class="sez">' + T('Notifiche') + '</h3><div class="lista">' +
     '<div class="voce">' + I('novita', 22) + '<span class="t">' + T('Controlla le puntate nuove') + '</span>' + seg('oreControllo', [[1, '1 h'], [3, '3 h'], [6, '6 h'], [12, '12 h']], S.imp.oreControllo || 1) + '</div>' +
@@ -1848,6 +1849,7 @@ Sistema.testi({ canale: T('Puntate nuove'), descrizione: T('Avvisi quando esce u
 primoAvvio();
 caricaTutto().then(controllaFile).then(function () {
   assicuraCopertine();
+  if (window.sincronizza) { syncPianifica(); if (S.imp.sync) setTimeout(function () { sincronizza('avvio').catch(function () {}); }, 2500); }
   sincronizzaAvvisi();
   Sistema.leggiAvviso().then(gestisciAvviso);
   pulizia();
