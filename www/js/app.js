@@ -466,19 +466,13 @@ function tutteNuove() {
   Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { if (eNuova(e)) l.push(e); }); });
   return l.sort(function (a, b) { return b.data - a.data; });
 }
-function inCorso() { // iniziate e non finite, dall'ultima ascoltata
-  var l = [];
-  Object.keys(S.ep).forEach(function (pid) { S.ep[pid].forEach(function (e) { if (e.pos > 15 && !e.ascoltata && !e.archiviata) l.push(e); }); });
-  return l.sort(function (a, b) { return (b.suonata || 0) - (a.suonata || 0); });
-}
 function pagNovita() {
   var tutte = tutteNuove(), f = V.filtroNov;
   var cids = S.ordine.filter(function (o) { return o.t === 'c'; }).map(function (o) { return o.id; });
-  var corso = inCorso();
-  var vis = f === 'corso' ? corso : f === 'tutte' ? tutte : tutte.filter(function (e) { return S.cartelle[f] && S.cartelle[f].pids.indexOf(e.pid) >= 0; });
+  var vis = f === 'tutte' ? tutte : tutte.filter(function (e) { return S.cartelle[f] && S.cartelle[f].pids.indexOf(e.pid) >= 0; });
   return testa(T('Novità'), '<button class="tb" data-a="aggiornaTutti">' + (V.aggiornando ? '<div class="carica"></div>' : I('aggiorna', 22)) + '</button>' +
-    (vis.length && f !== 'corso' ? '<button class="tb" data-a="archiviaTutte">' + I('archivia', 22) + '</button>' : '')) +
-    (cids.length || corso.length || f === 'corso' ? '<div class="chips"><button class="chip' + (f === 'tutte' ? ' on' : '') + '" data-a="filtroNov" data-v="tutte">' + T('Tutte') + '</button><button class="chip' + (f === 'corso' ? ' on' : '') + '" data-a="filtroNov" data-v="corso">' + T('Iniziate') + (corso.length ? ' ' + corso.length : '') + '</button>' + cids.map(function (cid) {
+    (vis.length ? '<button class="tb" data-a="archiviaTutte">' + I('archivia', 22) + '</button>' : '')) +
+    (cids.length ? '<div class="chips"><button class="chip' + (f === 'tutte' ? ' on' : '') + '" data-a="filtroNov" data-v="tutte">' + T('Tutte') + '</button>' + cids.map(function (cid) {
       var n = tutte.filter(function (e) { return S.cartelle[cid].pids.indexOf(e.pid) >= 0; }).length;
       return '<button class="chip' + (f === cid ? ' on' : '') + '" data-a="filtroNov" data-v="' + cid + '">' + esc(S.cartelle[cid].nome) + (n ? ' <em>' + n + '</em>' : '') + '</button>';
     }).join('') + '</div>' : '') +
@@ -486,10 +480,9 @@ function pagNovita() {
 }
 function pagCoda() {
   var cor = S.corrente && puntata(S.corrente);
-  var durCoda = S.coda.reduce(function (s, id) { var e = puntata(id); return s + (e ? Math.max(0, (e.dur || 0) - (e.pos || 0)) : 0); }, 0);
   return testa(T('Coda'), S.coda.length > 1 ? '<button class="tb" data-a="mischia">' + I('mischia', 22) + '</button>' : '') +
     (cor ? '<h3 class="sez">' + T('In ascolto') + '</h3>' + rigaEp(cor, true) : '') +
-    (S.coda.length ? '<h3 class="sez"><span>' + T('Prossime') + ' · ' + S.coda.length + (durCoda ? ' · ' + durataBreve(durCoda) : '') + '</span><button data-a="svuotaCoda">' + T('Svuota') + '</button></h3><div data-trascina="coda">' + S.coda.map(function (eid) {
+    (S.coda.length ? '<h3 class="sez"><span>' + T('Prossime') + ' · ' + S.coda.length + '</span><button data-a="svuotaCoda">' + T('Svuota') + '</button></h3><div data-trascina="coda">' + S.coda.map(function (eid) {
       var e = puntata(eid), p = S.podcast[e.pid] || {};
       return '<div class="riga" data-k="e:' + eid + '" data-a="ep" data-id="' + eid + '"><span class="maniglia ib">' + I('maniglia', 22) + '</span><div class="c">' + cop(p) + '</div><div class="t"><small>' + esc(p.titolo) + '</small><b>' + esc(e.titolo) + '</b><span>' + infoEp(e) + '</span></div>' +
         '<button class="ib" data-a="togliCoda" data-id="' + eid + '">' + I('x', 18) + '</button></div>';
@@ -552,7 +545,7 @@ function pagDownload() {
   ordinePodcast().forEach(function (pid) {
     var l = perPod[pid]; if (!l) return;
     var p = S.podcast[pid];
-    h += '<div class="gruppo"><div class="gtesta"><div class="c">' + cop(p) + '</div><div class="t"><b>' + esc(p.titolo) + '</b><small>' + regolaTesto(pid) + '</small></div><button class="ib" data-a="impPod" data-id="' + pid + '">' + I('impost', 20) + '</button></div>' +
+    h += '<div class="gruppo"><div class="gtesta"><div class="c">' + cop(p) + '</div><b>' + esc(p.titolo) + '</b><button class="regola" data-a="impPod" data-id="' + pid + '">' + regolaTesto(pid) + ' ' + I('giu', 14, 2.2) + '</button></div>' +
       l.sort(function (a, b) { return b.data - a.data; }).map(function (e) {
         return '<div class="riga' + (e.ascoltata ? ' ascoltata' : '') + '" data-a="ep" data-id="' + e.id + '"><span class="ib ok" style="width:28px">' + I('scaricata', 20) + '</span><div class="t"><b>' + esc(e.titolo) + '</b><span>' + infoEp(e) + ' · ' + byte(e.fileBytes) + '</span></div><button class="ib" data-a="dl" data-id="' + e.id + '">' + I('cestino', 20) + '</button>' + btnPlay(e) + '</div>';
       }).join('') + '</div>';
@@ -636,9 +629,6 @@ function render() {
     if (foc || !V.cerca.q) setTimeout(function () { c.focus(); }, 60);
   }
   if (V.selEp) { var tt = $('#vista .testa'); if (tt) tt.outerHTML = testaSelEp(); }
-  var pg = $('#vista .pagina');
-  if (top && top.tipo === 'podcast' && S.podcast[top.id]) { pg.classList.add('tinta'); colora(pg, $('#vista .scheda-p img'), S.podcast[top.id]); }
-  vista.classList.toggle('scorsa', vista.scrollTop > 6);
   renderSchede(); renderMini(); renderAzsel();
   if (V.sel && V.sel.dove === 'libreria') segnaSel();
   if (V.cartella) renderCartella();
@@ -684,8 +674,6 @@ function renderLettore() {
     '<button data-a="segnalibro"><b>' + I('segnalibro', 22) + '</b>' + T('Segna') + '</button>' +
     '<button data-a="vaiCoda"><b>' + I('coda', 22) + '</b>' + T('Coda') + '</button></div>');
   if (scC && $('#lt-corpo')) $('#lt-corpo').scrollTop = scC;
-  el.classList.toggle('ferma', !playing);
-  colora(el, $('#lettore .lt-cop img'), p);
   var barra = $('#lt-barra');
   barra.addEventListener('pointerdown', function (ev) {
     barra.setPointerCapture(ev.pointerId);
@@ -732,7 +720,7 @@ function ascolta(eid, pos) {
   S.corrente = eid;
   S.coda = S.coda.filter(function (x) { return x !== eid; });
   if (e.ascoltata) { e.ascoltata = false; e.pos = 0; }
-  e.nuova = false; e.suonata = Date.now();
+  e.nuova = false;
   playing = true;
   salvaPuntata(e); salvaStato();
   prepara(e, true, pos);
@@ -771,7 +759,6 @@ Lettore.on('errore', function (d) {
   playing = false; inCarica = false; aggiornaPlay(); toast(T('Impossibile riprodurre la puntata')); console.warn(d); });
 Lettore.on('timer', function () { V.timerFine = 0; playing = false; aggiornaPlay(); });
 function aggiornaPlay() {
-  $('#lettore').classList.toggle('ferma', !playing);
   if (S.radioOra) aggiornaRadio();
   renderMini();
   if (!S.radioOra && $('#lettore').classList.contains('aperto')) { var b = $('#lt-pp'); if (b) b.innerHTML = I(playing ? 'pausa' : 'play', 36); aggiornaTempo(); }
@@ -913,7 +900,7 @@ function ripristinaCopia(testo) {
 function aggiornaTuttiUI(silenzioso) {
   if (V.aggiornando) return;
   V.aggiornando = true; render();
-  return aggiornaRete().then(function () { return aggiornaTutti(); }).then(function (r) {
+  aggiornaRete().then(function () { return aggiornaTutti(); }).then(function (r) {
     scaricaInAttesa(); pulizia();
     V.aggiornando = false; S.imp.ultimoAgg = Date.now(); salvaStato(); render();
     if (!silenzioso) toast(r.nuove ? r.nuove + (r.nuove === 1 ? ' ' + T('puntata nuova') : ' ' + T('puntate nuove')) : T('Nessuna puntata nuova'));
@@ -1028,9 +1015,8 @@ var AZ = {
   selFine: function () { fineSel(); },
   selEpFine: function () { fineSelEp(); },
   selEpArchivia: function () {
-    var l = puntateSel(); l = l.filter(function (e) { return e.id !== S.corrente; }); var rimetti = archiviaLista(l);
-    fineSelEp();
-    if (l.length) toastAzione(l.length + (l.length === 1 ? ' ' + T('puntata archiviata') : ' ' + T('puntate archiviate')), T('Annulla'), function () { rimetti(); render(); });
+    var l = puntateSel(); l.forEach(function (e) { if (e.id !== S.corrente) archivia(e, true); });
+    toast(l.length + (l.length === 1 ? ' ' + T('puntata archiviata') : ' ' + T('puntate archiviate'))); fineSelEp();
   },
   selEpAltro: function () {
     apriFoglio('<div class="menu-v"><button data-a="selEpDaAscoltare">' + I('aggiorna', 22) + T('Segna da ascoltare') + '</button>' +
@@ -1393,16 +1379,13 @@ var AZ = {
   ascoltata: function (el) { var e = puntata(el.dataset.id); segnaAscoltata(e, !e.ascoltata); chiudiFoglio(); render(); },
   archivia: function (el) {
     var e = puntata(el.dataset.id), su = !e.archiviata;
-    var rimetti = su ? archiviaLista([e]) : archivia(e, false); chiudiFoglio(); render();
-    if (su) toastAzione(T('Puntata archiviata'), T('Annulla'), function () { rimetti(); render(); });
+    archivia(e, su); chiudiFoglio(); render();
+    if (su) toastAzione(T('Puntata archiviata'), T('Annulla'), function () { archivia(e, false); render(); });
   },
   archiviaTutte: function () {
     var l = tutteNuove(), f = V.filtroNov;
-    if (f === 'corso') return;
     if (f !== 'tutte' && S.cartelle[f]) l = l.filter(function (e) { return S.cartelle[f].pids.indexOf(e.pid) >= 0; });
-    if (!l.length) return;
-    var rimetti = archiviaLista(l); render();
-    toastAzione(l.length + ' ' + (l.length === 1 ? T('puntata archiviata') : T('puntate archiviate')), T('Annulla'), function () { rimetti(); render(); });
+    l.forEach(function (e) { archivia(e, true); }); render();
   },
   vaiPodcast: function (el) {
     var pid = el.dataset.id;
@@ -1655,10 +1638,8 @@ function fineRiga() {
   var e = puntata(r.el.dataset.ek); if (!e) return;
   if (r.dx > 0) {
     var era = !!e.archiviata;
-    var rimetti = era ? function () { archivia(e, true); } : archiviaLista([e]);
-    if (era) archivia(e, false);
-    render();
-    toastAzione(era ? T('Tolta dall\'archivio') : T('Puntata archiviata'), T('Annulla'), function () { rimetti(); render(); });
+    archivia(e, !era); render();
+    toastAzione(era ? T('Tolta dall\'archivio') : T('Puntata archiviata'), T('Annulla'), function () { archivia(e, era); render(); });
   } else { inCoda(e.id, 'fondo'); toast(T('In fondo alla coda')); render(); }
 }
 document.addEventListener('pointermove', function (ev) { if (riga && ev.pointerId === riga.id && muoviRiga(ev.clientX, ev.clientY)) ev.preventDefault(); }, { passive: false });
@@ -1709,8 +1690,7 @@ function scorriAiBordi() {
   giroScorri = 0;
   if (!tocco || !tocco.via || !ultimoPunto) return;
   var sc = scorritore(), r = sc.getBoundingClientRect(), zona = 56, v = 0, y = ultimoPunto.y;
-  var alto = r.top + (sc === vista && $('#vista .testa') ? $('#vista .testa').offsetHeight : 0);
-  if (y < alto + zona) v = -(alto + zona - y) / zona;
+  if (y < r.top + zona) v = -(r.top + zona - y) / zona;
   else if (y > r.bottom - zona) v = (y - (r.bottom - zona)) / zona;
   // si scorre solo se il dito resta vicino al bordo per un attimo
   if (v) { tocco.bordoDa = tocco.bordoDa || Date.now(); if (Date.now() - tocco.bordoDa < 280) v = 0; } else tocco.bordoDa = 0;

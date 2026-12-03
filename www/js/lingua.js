@@ -110,7 +110,6 @@ In arrivo nelle prossime versioni|Coming in a future version|Próximamente|Bient
 In ascolto|Now playing|Escuchando|En écoute|Läuft gerade
 In attesa|Waiting|En espera|En attente|Wartet
 In coda|Queued|En cola|En file|In Liste
-Iniziate|Started|Empezados|Commencés|Begonnen
 In corso|In progress|En curso|En cours|Läuft
 In fondo|Play last|Al final|À la fin|Ans Ende
 In fondo alla coda|Added to queue|Al final de la cola|En fin de file|Ans Ende der Liste

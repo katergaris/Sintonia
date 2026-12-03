@@ -288,21 +288,10 @@ function archivia(e, si) {
     e.nuova = false;
     S.coda = S.coda.filter(function (x) { return x !== e.id; });
     if (S.dl[e.id]) Scarichi.annulla(e.id);
-    e.archiviataIl = Date.now();
-    // il file si elimina dopo un attimo: così "Annulla" lo ritrova
-    if (e.file) setTimeout(function () { if (e.archiviata && e.file && e.id !== S.corrente) { eliminaFile(e); } }, 6000);
+    if (e.file && e.id !== S.corrente) eliminaFile(e);
     salvaStato();
   }
   salvaPuntata(e);
-}
-/* archivia più puntate e restituisce la funzione che rimette tutto com'era (coda, nuove, download) */
-function archiviaLista(l) {
-  var coda = S.coda.slice(), prima = l.map(function (e) { return { e: e, nuova: e.nuova, dl: !!S.dl[e.id] }; });
-  l.forEach(function (e) { archivia(e, true); });
-  return function () {
-    prima.forEach(function (x) { archivia(x.e, false); x.e.nuova = x.nuova; if (x.dl) scarica(x.e); salvaPuntata(x.e); });
-    S.coda = coda.filter(function (id) { return idx[id] && id !== S.corrente; }); salvaStato();
-  };
 }
 function inCoda(eid, dove) { // dove: 'dopo' | 'fondo'
   S.coda = S.coda.filter(function (x) { return x !== eid; });
@@ -360,7 +349,6 @@ function pulizia() {
   var ora = Date.now(), tolte = 0;
   scaricate().forEach(function (e) {
     if (e.id === S.corrente) return;
-    if (e.archiviata && ora - (e.archiviataIl || 0) > 6000) { eliminaFile(e); tolte++; return; }
     var imp = impPod(e.pid);
     if (e.ascoltata) {
       if (imp.dopoAscolto >= 0 && ora - (e.ascoltataIl || 0) >= imp.dopoAscolto * 36e5) { eliminaFile(e); tolte++; }
