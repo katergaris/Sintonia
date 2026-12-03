@@ -636,8 +636,6 @@ function render() {
     if (foc || !V.cerca.q) setTimeout(function () { c.focus(); }, 60);
   }
   if (V.selEp) { var tt = $('#vista .testa'); if (tt) tt.outerHTML = testaSelEp(); }
-  var pg = $('#vista .pagina');
-  if (top && top.tipo === 'podcast' && S.podcast[top.id]) { pg.classList.add('tinta'); colora(pg, $('#vista .scheda-p img'), S.podcast[top.id]); }
   renderSchede(); renderMini(); renderAzsel();
   if (V.sel && V.sel.dove === 'libreria') segnaSel();
   if (V.cartella) renderCartella();
