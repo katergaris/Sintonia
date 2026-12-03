@@ -10,7 +10,9 @@ import android.content.Intent;
 import android.Manifest;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.content.ContentValues;
 import android.net.Uri;
+import android.provider.MediaStore;
 import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
@@ -628,6 +630,43 @@ public class PlayerPlugin extends Plugin {
     public void preparaFile(PluginCall call) {
         testoDaSalvare = call.getString("testo", "");
         call.resolve();
+    }
+
+    // Android 10+: salva direttamente in Download/Sintonia, senza la scelta del file. Così l'app non va in secondo
+    // piano: su HyperOS un'app con una libreria grande veniva chiusa mentre la scelta era aperta e il file restava vuoto.
+    @PluginMethod
+    public void salvaInDownload(PluginCall call) {
+        String testo = call.getString("testo");
+        if (testo == null) testo = testoDaSalvare;
+        testoDaSalvare = null;
+        if (testo == null || testo.isEmpty()) { call.reject("contenuto vuoto"); return; }
+        if (Build.VERSION.SDK_INT < 29) { JSObject o = new JSObject(); o.put("salvato", false); o.put("nonDisponibile", true); call.resolve(o); return; }
+        String nome = call.getString("nome", "sintonia.txt");
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.MediaColumns.DISPLAY_NAME, nome);
+            cv.put(MediaStore.MediaColumns.MIME_TYPE, call.getString("mime", "application/octet-stream"));
+            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Sintonia");
+            cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            Uri uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) throw new Exception("file non creato");
+            try (OutputStream out = getContext().getContentResolver().openOutputStream(uri, "wt")) {
+                out.write(testo.getBytes(StandardCharsets.UTF_8));
+            }
+            cv.clear();
+            cv.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            getContext().getContentResolver().update(uri, cv, null, null);
+            String vero = nome;
+            try (android.database.Cursor c = getContext().getContentResolver().query(uri, new String[] { MediaStore.MediaColumns.DISPLAY_NAME }, null, null, null)) {
+                if (c != null && c.moveToFirst()) vero = c.getString(0);
+            }
+            JSObject o = new JSObject();
+            o.put("salvato", true);
+            o.put("percorso", Environment.DIRECTORY_DOWNLOADS + "/Sintonia/" + vero);
+            call.resolve(o);
+        } catch (Exception e) {
+            call.reject("Salvataggio non riuscito: " + e.getMessage());
+        }
     }
 
     @PluginMethod

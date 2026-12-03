@@ -91,7 +91,10 @@ var Scarichi = (function () {
       elimina: function (file) { return Plug.elimina({ file: file }); },
       spazio: function () { return Plug.spazio(); },
       salvaFile: function (nome, mime, testo) { // il contenuto va prima, da solo (vedi preparaFile nel plugin)
-        return Plug.preparaFile({ testo: testo }).then(function () { return Plug.salvaFile({ nome: nome, mime: mime }); });
+        return Plug.preparaFile({ testo: testo }).then(function () { return Plug.salvaInDownload({ nome: nome, mime: mime }); }).then(function (r) {
+          if (r && r.nonDisponibile) return Plug.preparaFile({ testo: testo }).then(function () { return Plug.salvaFile({ nome: nome, mime: mime }); });
+          return r;
+        });
       },
       rete: function () { return Plug.rete(); },
       copertina: function (id, url, forza) { return Plug.copertina({ id: id, url: url, lato: 360, forza: !!forza }); }
