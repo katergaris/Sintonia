@@ -209,7 +209,8 @@ await prova('Backup di Android', async () => {
   const b = sh(`bmgr backupnow ${PK}`); console.log(b.trim().split('\n').slice(-3).join(' | '));
   v('backup: riuscito sotto i 25 MB', /Success/i.test(b) && !/quota|rejected|error/i.test(b), b.slice(-400));
   sh(`pm clear ${PK}`); await aspetta(2000);
-  const r = sh(`bmgr restore ${PK}`); console.log('ripristino', r.trim().split('\n').slice(-2).join(' | '));
+  const sets = sh('bmgr list sets'); const tok = (/^\s*([0-9a-f]+)\s*:/m.exec(sets) || [])[1]; console.log('set', sets.trim().replace(/\n/g, ' | '));
+  const r = sh(`bmgr restore ${tok} ${PK}`); console.log('ripristino', r.trim().split('\n').slice(-3).join(' | ')); await aspetta(3000);
   avvia(); await aspetta(7000); await collega(); await aspetta(2000);
   const dopo = await fino(() => Object.keys(S.podcast).length && { n: Object.keys(S.podcast).length, scaricate: scaricate().length, pos: (puntata(S.corrente) || {}).pos || 0, lingua: localStorage.getItem('sintonia-lingua'), cop: Object.values(S.podcast).filter(p => p.cop).length }, 15000);
   console.log('dopo', JSON.stringify(dopo));
