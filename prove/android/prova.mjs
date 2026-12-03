@@ -161,6 +161,36 @@ await prova('Testo grande', async () => {
   for (const s of ['libreria', 'novita', 'download', 'altro']) { await js(s => vaiScheda(s), s); await aspetta(700); foto('grande-' + s); const r = await js(() => [...document.querySelectorAll('#schede span, .seg button, .chip, .btn, .testa h1')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 2).map(e => e.textContent.trim())); v('testo grande, ' + s + ': niente tagliato', !r.length, r); }
   await js(() => { ascolta(Object.values(S.ep)[0][0].id); AZ.apriLettore(); }); await aspetta(1500); foto('grande-lettore'); v('testo grande: lettore tutto visibile', await js(() => { const x = document.querySelector('.lt-extra').getBoundingClientRect(); return x.bottom <= innerHeight + 1; }), await js(() => [document.querySelector('.lt-extra').getBoundingClientRect().bottom, innerHeight])); await js(() => { Lettore.pausa(); return chiudiStrato('lettore'); }); sh('settings put system font_scale 1.0'); await aspetta(3000); avvia(); await aspetta(2000); await collega(); await misura();
 });
+// tocca un elemento di un'altra app (scelta dei file di Android) cercandolo per testo
+function toccaTesto(re) {
+  sh('uiautomator dump /sdcard/u.xml'); const x = sh('cat /sdcard/u.xml');
+  for (const m of x.matchAll(/<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)) {
+    if (re.test(m[1])) { sh(`input tap ${(+m[2] + +m[4]) >> 1} ${(+m[3] + +m[5]) >> 1}`); return m[1]; }
+  }
+  return null;
+}
+await prova('Copia completa', async () => {
+  sh('rm -f /sdcard/Download/sintonia-*.json');
+  const pid1 = sh('pidof ' + PK).trim();
+  const info = await js(() => { S.imp.zavorra = 'x'.repeat(3000000); salvaStato(); window._toast = []; const t = window.toast; window.toast = m => { _toast.push(m); t(m); }; esportaCopia(); return Object.keys(S.podcast).length; });
+  await aspetta(3500); foto('copia-scelta');
+  const salva = toccaTesto(/^(SALVA|Salva|SAVE|Save)$/); await aspetta(4000);
+  const pid2 = sh('pidof ' + PK).trim();
+  const ls = sh('ls -l /sdcard/Download/'); const dim = +((/\s(\d+)\s+\S+\s+\S+\s+sintonia-[\d-]+(?:\s\(\d+\))?\.json/.exec(ls) || [])[1] || 0);
+  v('copia: tasto Salva trovato', salva, sh('cat /sdcard/u.xml').slice(0, 300));
+  v('copia: l\'app non si chiude durante la scelta del file', pid1 && pid1 === pid2, [pid1, pid2]);
+  v('copia: file di oltre 3 MB', dim > 3e6, ls);
+  if (pid2 !== pid1) { await aspetta(3000); await collega(); }
+  v('copia: messaggio "Copia salvata"', await fino(() => (window._toast || []).includes(T('Copia salvata')), 3000), await js(() => window._toast));
+  // ripristino: si svuota la zavorra e si rilegge il file
+  await js(() => { S.imp.zavorra = ''; window.conferma = () => Promise.resolve(true); });
+  await manda('Runtime.evaluate', { expression: 'AZ.ripristina()', userGesture: true }); // la scelta del file vuole un gesto
+  await aspetta(3500); foto('ripristino-scelta');
+  const f = toccaTesto(/^sintonia-[\d-]+.*\.json$/); await aspetta(5000);
+  v('ripristino: file scelto', f, sh('cat /sdcard/u.xml').slice(0, 300));
+  v('ripristino: libreria e impostazioni tornano', await fino(n => (S.imp.zavorra || '').length === 3000000 && Object.keys(S.podcast).length === n, 8000, info), await js(() => [(S.imp.zavorra || '').length, Object.keys(S.podcast).length]));
+  await js(() => { delete S.imp.zavorra; salvaStato(); });
+});
 await prova('Uscita e ritorno', async () => {
   await js(() => { vaiScheda('libreria'); window._e = S.corrente; ascolta(S.corrente); }); await fino(() => playing, 8000); sh('input keyevent 4'); await aspetta(1500); v('indietro dalla libreria: app dietro, audio continua', inRiproduzione() && !/sintonia/.test((/mResumedActivity[^\n]*|topResumedActivity[^\n]*/.exec(sh('dumpsys activity activities')) || [''])[0]), media().stato);
   avvia(); await aspetta(2500); await collega(); v('al ritorno il mini lettore è allineato', await js(() => playing && !!document.querySelector('#mini .mini')));
