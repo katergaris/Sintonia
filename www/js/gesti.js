@@ -20,11 +20,13 @@ function tintaDi(img) { // tinta dominante, pesata sulla saturazione; null se l'
   } catch (e) { return null; }
 }
 /* mette --tinta su el appena la copertina è pronta; il colore si ricorda nel podcast */
-/* colori già calcolati (niente color-mix: sull'emulatore faceva cadere il sistema grafico) */
+/* fondo pieno e opaco: la tinta mescolata alla carta del tema (le sfumature trasparenti sullo schermo intero
+   facevano cadere il sistema grafico dell'emulatore) */
 function metti(el, rgb) {
-  if (!rgb || /rgb/.test(rgb)) { el.style.removeProperty('--tinta'); el.style.removeProperty('--tinta-f'); return; }
-  el.style.setProperty('--tinta', 'rgba(' + rgb + ',.42)');
-  el.style.setProperty('--tinta-f', 'rgba(' + rgb + ',.3)');
+  if (!rgb || /rgb/.test(rgb)) { el.style.backgroundColor = ''; return; }
+  var scuro = document.documentElement.dataset.tema === 'scuro', base = scuro ? [23, 21, 18] : [244, 239, 230], q = scuro ? .28 : .3;
+  var c = rgb.split(',').map(function (v, i) { return Math.round(+v * q + base[i] * (1 - q)); });
+  el.style.backgroundColor = 'rgb(' + c.join(',') + ')';
 }
 function colora(el, img, p) {
   if (p && p.tinta && p.tintaDa === p.img && !/rgb/.test(p.tinta)) { metti(el, p.tinta); return; }

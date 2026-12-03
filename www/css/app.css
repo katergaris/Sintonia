@@ -487,8 +487,7 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 /* cartella larga: le copertine riempiono il loro posto */
 .in.l > div > .cel, .in.l > div > .grappolo { height: 100%; }
 /* colore della copertina */
-.pagina.tinta { background: linear-gradient(180deg, var(--tinta-f, transparent), transparent 300px) no-repeat; }
-#lettore { background-image: linear-gradient(180deg, var(--tinta, transparent), transparent 72%); }
+#lettore { transition: transform .32s cubic-bezier(.2, .8, .2, 1), background-color .3s; }
 /* lettore: si trascina, la copertina si ritira in pausa */
 #lettore.trascina { transition: none; }
 .lt-cop { margin: auto auto 0; transition: transform .3s cubic-bezier(.2,.8,.2,1); }
