@@ -82,7 +82,10 @@ await prova('Capitoli', async () => {
   await js(() => chiudiStrato('lettore')); await aspetta(600); await js(() => Lettore.pausa());
 });
 await prova('Gesti', async () => {
+  if (fs.existsSync('senza-rifiniture')) await js(() => { const s = document.createElement('style'); s.textContent = '.testa{position:static!important}.pagina.tinta,#lettore{background-image:none!important}#vista{overflow-anchor:auto}'; document.head.appendChild(s); });
+  console.log('memoria', sh('dumpsys meminfo it.perpetux.sintonia | grep -E "TOTAL|Graphics|GL" | head -4'));
   await js(() => { vaiScheda('libreria'); S.ordine.forEach(o => { if (o.t === 'p') o.dim = '2'; }); render(); }); await aspetta(800);
+  console.log('memoria dopo', sh('dumpsys meminfo it.perpetux.sintonia | grep -E "TOTAL|Graphics|GL" | head -4'));
   const ordine = () => js(() => S.ordine.map(o => o.id).join()); const o1 = await ordine();
   const fuori = await js(() => [innerWidth, innerHeight]); const X = px(fuori[0] * .3), Y = py(fuori[1] * .55);
   // trascinamento da fermo
