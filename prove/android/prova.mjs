@@ -170,25 +170,23 @@ function toccaTesto(re) {
   return null;
 }
 await prova('Copia completa', async () => {
-  sh('rm -f /sdcard/Download/sintonia-*.json');
+  sh('rm -rf /sdcard/Download/sintonia-*.json /sdcard/Download/Sintonia');
   const pid1 = sh('pidof ' + PK).trim();
-  const info = await js(() => { S.imp.zavorra = 'x'.repeat(3000000); salvaStato(); window._toast = []; const t = window.toast; window.toast = m => { _toast.push(m); t(m); }; esportaCopia(); return Object.keys(S.podcast).length; });
-  await aspetta(3500); foto('copia-scelta');
-  const salva = toccaTesto(/^(SALVA|Salva|SAVE|Save)$/); await aspetta(4000);
+  const info = await js(() => { S.imp.zavorra = 'x'.repeat(12000000); salvaStato(); window._toast = []; const t = window.toast; window.toast = m => { _toast.push(m); t(m); }; esportaCopia(); return Object.keys(S.podcast).length; });
+  await aspetta(6000); foto('copia-salvata');
   const pid2 = sh('pidof ' + PK).trim();
-  const ls = sh('ls -l /sdcard/Download/'); const dim = +((/\s(\d+)\s+\S+\s+\S+\s+sintonia-[\d-]+(?:\s\(\d+\))?\.json/.exec(ls) || [])[1] || 0);
-  v('copia: tasto Salva trovato', salva, sh('cat /sdcard/u.xml').slice(0, 300));
-  v('copia: l\'app non si chiude durante la scelta del file', pid1 && pid1 === pid2, [pid1, pid2]);
-  v('copia: file di oltre 3 MB', dim > 3e6, ls);
+  const ls = sh('ls -l /sdcard/Download/Sintonia/'); const dim = +((/\s(\d+)\s+\S+\s+\S+\s+sintonia-[\d-]+(?:\s\(\d+\))?\.json/.exec(ls) || [])[1] || 0);
+  v('copia: l\'app resta aperta', pid1 && pid1 === pid2, [pid1, pid2]);
+  v('copia: file di oltre 12 MB in Download/Sintonia', dim > 12e6, ls);
   if (pid2 !== pid1) { await aspetta(3000); await collega(); }
-  v('copia: messaggio "Copia salvata"', await fino(() => (window._toast || []).includes(T('Copia salvata')), 3000), await js(() => window._toast));
+  v('copia: messaggio "Copia salvata"', await fino(() => (window._toast || []).some(m => m.indexOf(T('Copia salvata')) === 0), 3000), await js(() => window._toast));
   // ripristino: si svuota la zavorra e si rilegge il file
   await js(() => { S.imp.zavorra = ''; window.conferma = () => Promise.resolve(true); });
   await manda('Runtime.evaluate', { expression: 'AZ.ripristina()', userGesture: true }); // la scelta del file vuole un gesto
   await aspetta(3500); foto('ripristino-scelta');
   const f = toccaTesto(/^sintonia-[\d-]+.*\.json$/); await aspetta(5000);
   v('ripristino: file scelto', f, sh('cat /sdcard/u.xml').slice(0, 300));
-  v('ripristino: libreria e impostazioni tornano', await fino(n => (S.imp.zavorra || '').length === 3000000 && Object.keys(S.podcast).length === n, 8000, info), await js(() => [(S.imp.zavorra || '').length, Object.keys(S.podcast).length]));
+  v('ripristino: libreria e impostazioni tornano', await fino(n => (S.imp.zavorra || '').length === 12000000 && Object.keys(S.podcast).length === n, 8000, info), await js(() => [(S.imp.zavorra || '').length, Object.keys(S.podcast).length]));
   await js(() => { delete S.imp.zavorra; salvaStato(); });
 });
 await prova('Uscita e ritorno', async () => {
