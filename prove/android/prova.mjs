@@ -1,6 +1,6 @@
 // Usa l'app vera sull'emulatore: tocchi con adb, stato letto dalla WebView (CDP) e da dumpsys.
 import { execSync, spawn } from 'node:child_process'; import fs from 'node:fs';
-const PK = 'it.perpetux.sintonia', aspetta = ms => new Promise(r => setTimeout(r, ms));
+const PK = 'com.perpetux.sintonia', aspetta = ms => new Promise(r => setTimeout(r, ms));
 const adb = (c, o = {}) => { try { return execSync('adb ' + c, { encoding: 'utf8', timeout: 60000, maxBuffer: 5e7, ...o }); } catch (e) { return String(e.stdout || '') + String(e.stderr || e.message); } };
 const sh = c => adb(`shell "${c.replace(/"/g, '\\"')}"`);
 const cmd = async q => (await fetch('http://127.0.0.1:8765/cmd?' + q)).json();
@@ -84,9 +84,9 @@ await prova('Capitoli', async () => {
 });
 await prova('Gesti', async () => {
   if (fs.existsSync('senza-rifiniture')) await js(() => { const s = document.createElement('style'); s.textContent = '.testa{position:static!important}.pagina.tinta,#lettore{background-image:none!important}#vista{overflow-anchor:auto}'; document.head.appendChild(s); });
-  console.log('memoria', sh('dumpsys meminfo it.perpetux.sintonia | grep -E "TOTAL|Graphics|GL" | head -4'));
+  console.log('memoria', sh('dumpsys meminfo com.perpetux.sintonia | grep -E "TOTAL|Graphics|GL" | head -4'));
   await js(() => { vaiScheda('libreria'); S.ordine.forEach(o => { if (o.t === 'p') o.dim = '2'; }); render(); }); await aspetta(800);
-  console.log('memoria dopo', sh('dumpsys meminfo it.perpetux.sintonia | grep -E "TOTAL|Graphics|GL" | head -4'));
+  console.log('memoria dopo', sh('dumpsys meminfo com.perpetux.sintonia | grep -E "TOTAL|Graphics|GL" | head -4'));
   const ordine = () => js(() => S.ordine.map(o => o.id).join()); const o1 = await ordine();
   const fuori = await js(() => [innerWidth, innerHeight]); const X = px(fuori[0] * .3), Y = py(fuori[1] * .55);
   // trascinamento da fermo
@@ -121,7 +121,7 @@ await prova('Download', async () => {
   v('avanza', await fino(() => S.dl[_d[0]] && S.dl[_d[0]].letti > 100000, 20000), await js(() => S.dl)); foto('download'); v('notifica del download', notif().some(x => /download/.test(x.canale || '')), notif());
   const ids = await js(() => _d); await js(() => new Promise(r => setTimeout(r, 1500)));
   // tolta dai recenti: il processo viene chiuso
-  sh('input keyevent 3'); await aspetta(1500); const sl = sh('am stack list'), tk = (/taskId=(\d+): it\.perpetux\.sintonia/.exec(sl) || [])[1]; console.log('attività', tk, sh(`am stack remove ${tk}`).trim()); await aspetta(4000); console.log('processo dopo la chiusura dai recenti:', sh('pidof ' + PK).trim() || 'chiuso'); await cmd('lento=600000'); await aspetta(30000); const fin = sh(`run-as ${PK} cat files/scaricati.json`); v('finiti ad app chiusa (registro)', ids.every(i => fin.includes(i)), fin);
+  sh('input keyevent 3'); await aspetta(1500); const sl = sh('am stack list'), tk = (/taskId=(\d+): com\.perpetux\.sintonia/.exec(sl) || [])[1]; console.log('attività', tk, sh(`am stack remove ${tk}`).trim()); await aspetta(4000); console.log('processo dopo la chiusura dai recenti:', sh('pidof ' + PK).trim() || 'chiuso'); await cmd('lento=600000'); await aspetta(30000); const fin = sh(`run-as ${PK} cat files/scaricati.json`); v('finiti ad app chiusa (registro)', ids.every(i => fin.includes(i)), fin);
   avvia(); await aspetta(5000); await collega(); await misura(); await js(ids => { window._d = ids; }, ids); v('finiti mentre l\'app era dietro', await fino(() => _d.every(i => puntata(i).file), 60000), await js(() => _d.map(i => [puntata(i).file, S.dl[i]])));
   const f = await js(() => puntata(_d[0]).file); v('file vero sul telefono', /lungo|\.mp3/.test(f || '') && +sh(`run-as ${PK} stat -c %s '${f}'`).trim() > 1e6 || +sh(`stat -c %s '${f}'`).trim() > 1e6, [f, sh(`ls -l '${f}'`)]);
   await cmd('lento=100000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Due'); window._r = S.ep[p.id][3].id; scarica(puntata(_r)); vaiScheda('download'); }); await fino(() => S.dl[_r] && S.dl[_r].letti > 50000, 15000); const rid = await js(() => _r);

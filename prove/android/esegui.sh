@@ -13,6 +13,6 @@ adb install -r -g ../../android/app/build/outputs/apk/debug/app-debug.apk
 adb logcat -c; adb logcat -v time > uscita/logcat.txt & LOG=$!
 node prova.mjs 2>&1 | tee uscita/esito.txt; R=${PIPESTATUS[0]}
 kill $LOG $SRV 2>/dev/null
-grep -nE 'FATAL EXCEPTION|ANR in it.perpetux|AndroidRuntime|it.perpetux.sintonia.*(crash|died)' uscita/logcat.txt | head -40 > uscita/crash.txt
-grep -E 'Capacitor/Console|WM-|ExoPlayer|MediaSession|it.perpetux' uscita/logcat.txt | tail -3000 > uscita/app.log; rm -f uscita/logcat.txt
+grep -nE 'FATAL EXCEPTION|ANR in com.perpetux|AndroidRuntime|com.perpetux.sintonia.*(crash|died)' uscita/logcat.txt | head -40 > uscita/crash.txt
+grep -E 'Capacitor/Console|WM-|ExoPlayer|MediaSession|com.perpetux' uscita/logcat.txt | tail -3000 > uscita/app.log; rm -f uscita/logcat.txt
 exit 0
