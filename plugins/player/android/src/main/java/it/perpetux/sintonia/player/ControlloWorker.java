@@ -66,7 +66,7 @@ public class ControlloWorker extends Worker {
             con.setInstanceFollowRedirects(false);
             con.setConnectTimeout(15000);
             con.setReadTimeout(20000);
-            con.setRequestProperty("User-Agent", "Sintonia/0.1 (Android; podcast)");
+            con.setRequestProperty("User-Agent", "Sintonia/1.0 (Android; podcast)");
             int code = con.getResponseCode();
             if (code >= 300 && code < 400) {
                 String dove = con.getHeaderField("Location");

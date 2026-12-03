@@ -554,7 +554,7 @@ public class PlayerPlugin extends Plugin {
             con.setInstanceFollowRedirects(false);
             con.setConnectTimeout(15000);
             con.setReadTimeout(20000);
-            con.setRequestProperty("User-Agent", "Sintonia/0.1 (Android)");
+            con.setRequestProperty("User-Agent", "Sintonia/1.0 (Android)");
             int code = con.getResponseCode();
             if (code >= 300 && code < 400) {
                 String dove = con.getHeaderField("Location");
