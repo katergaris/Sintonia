@@ -67,7 +67,7 @@ function chiediCop(id) {
   M.tCop = setTimeout(function () {
     var ids = M.copCoda.splice(0, 60);
     ids.forEach(function (i) { M.cop[i] = ''; }); // in attesa: non si richiede due volte
-    Musica.copertine(ids.map(Number)).then(function (r) {
+    Musica.copertine(ids.map(Number), ids.map(function (i) { var a = M.album[i]; return a && a.brani[0] ? +a.brani[0].id.slice(1) : -1; })).then(function (r) {
       ids.forEach(function (i) {
         var f = r[i] || '';
         M.copFile[i] = f;

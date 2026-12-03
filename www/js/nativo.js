@@ -197,7 +197,7 @@ var Musica = (function () {
   if (Plug) return {
     permesso: function (chiedi) { return Plug.musicaPermesso({ chiedi: chiedi !== false }).then(function (r) { return !!(r && r.concesso); }, function () { return false; }); },
     brani: function () { return Plug.musicaBrani().then(function (r) { return (r && r.brani) || []; }); },
-    copertine: function (ids) { return Plug.musicaCopertine({ ids: ids }).then(function (r) { return (r && r.cop) || {}; }); },
+    copertine: function (ids, brani) { return Plug.musicaCopertine({ ids: ids, brani: brani || [] }).then(function (r) { return (r && r.cop) || {}; }); },
     impostazioni: function () { return Plug.apriImpostazioniApp().catch(function () {}); }
   };
   var permesso = window._musicaPermesso != null ? window._musicaPermesso : true;
