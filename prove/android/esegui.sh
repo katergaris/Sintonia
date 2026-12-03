@@ -10,6 +10,15 @@ node server.mjs > uscita/server.log 2>&1 & SRV=$!
 adb wait-for-device; adb reverse tcp:8765 tcp:8765
 adb shell settings put global hide_error_dialogs 1; sleep 25; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 adb install -r -g ../../android/app/build/outputs/apk/debug/app-debug.apk
+# musica sul telefono: 2 album da 3 brani (il primo con copertina), poi scansione di MediaStore
+for a in 1 2; do for t in 1 2 3; do
+  if [ $a = 1 ]; then ffmpeg -v error -y -f lavfi -i "sine=frequency=$((300+a*40+t*20)):duration=20" -i dati/cop1.png -map 0:a -map 1:v -c:a libmp3lame -b:a 64k -c:v mjpeg -disposition:v attached_pic -id3v2_version 3 -metadata title="Brano $a$t" -metadata artist="Artista $a" -metadata album="Album $a" -metadata track=$t dati/m$a$t.mp3
+  else ffmpeg -v error -y -f lavfi -i "sine=frequency=$((300+a*40+t*20)):duration=20" -c:a libmp3lame -b:a 64k -id3v2_version 3 -metadata title="Brano $a$t" -metadata artist="Artista $a" -metadata album="Album $a" -metadata track=$t dati/m$a$t.mp3; fi
+done; done
+adb shell mkdir -p /sdcard/Music/Prova; adb push dati/m1*.mp3 dati/m2*.mp3 /sdcard/Music/Prova/ > /dev/null
+adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null 2>&1
+for f in dati/m1*.mp3 dati/m2*.mp3; do adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Music/Prova/$(basename $f)" > /dev/null 2>&1; done
+adb shell content query --uri content://media/external/audio/media --projection title:artist:album > uscita/mediastore.txt 2>&1
 adb logcat -c; adb logcat -v time > uscita/logcat.txt & LOG=$!
 node prova.mjs 2>&1 | tee uscita/esito.txt; R=${PIPESTATUS[0]}
 kill $LOG $SRV 2>/dev/null
