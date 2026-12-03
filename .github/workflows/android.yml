@@ -47,7 +47,7 @@ jobs:
 
       - name: Compila
         working-directory: android
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
 
       - name: Firma
         env:
@@ -60,6 +60,11 @@ jobs:
           if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
             echo "$KS_B64" | base64 -d > release.p12
             "$BT/apksigner" sign --ks release.p12 --ks-type PKCS12 --ks-pass env:KS_PASS --out sintonia.apk aligned.apk
+            # AAB per il Play Store, firmato con la stessa chiave (chiave di caricamento di Play App Signing)
+            ALIAS=$(keytool -list -keystore release.p12 -storetype PKCS12 -storepass:env KS_PASS | grep PrivateKeyEntry | head -1 | cut -d, -f1)
+            jarsigner -keystore release.p12 -storetype PKCS12 -storepass:env KS_PASS -sigalg SHA256withRSA -digestalg SHA-256 \
+              -signedjar sintonia.aab android/app/build/outputs/bundle/release/app-release.aab "$ALIAS"
+            jarsigner -verify sintonia.aab | tail -1
             rm release.p12
             echo "SIGNED=release" >> "$GITHUB_ENV"
           else
@@ -71,6 +76,7 @@ jobs:
           "$BT/apksigner" verify sintonia.apk
           VERSION=$(node -p "require('./package.json').version")
           mv sintonia.apk "sintonia-${VERSION}-${GITHUB_RUN_NUMBER}.apk"
+          if [ -f sintonia.aab ]; then mv sintonia.aab "sintonia-${VERSION}-${GITHUB_RUN_NUMBER}.aab"; fi
 
       - name: Pre-release "ultima"
         if: github.ref == 'refs/heads/main'
@@ -79,11 +85,13 @@ jobs:
         run: |
           gh release delete ultima --cleanup-tag -y || true
           if [ "$SIGNED" = release ]; then FIRMA="chiave vera"; else FIRMA="chiave di prova: disinstallare la versione precedente"; fi
-          gh release create ultima sintonia-*.apk --prerelease --target "$GITHUB_SHA" \
+          gh release create ultima sintonia-*.apk $(ls sintonia-*.aab 2>/dev/null) --prerelease --target "$GITHUB_SHA" \
             --title "Ultima build (${GITHUB_RUN_NUMBER})" --notes "Build ${GITHUB_RUN_NUMBER} da ${GITHUB_SHA::7}, ${FIRMA}."
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v') && env.SIGNED == 'release'
         uses: softprops/action-gh-release@v2
         with:
-          files: sintonia-*.apk
+          files: |
+            sintonia-*.apk
+            sintonia-*.aab
