@@ -88,9 +88,10 @@ function segnaRecente(id) {
 }
 function suonaRadio(r) {
   var e = S.corrente && puntata(S.corrente);
-  if (e && !S.radioOra) salvaPuntata(e);
+  if (e && !S.radioOra && !S.musicaOra) salvaPuntata(e);
   if (!S.radio[r.id]) S.radio[r.id] = r;
   r = S.radio[r.id];
+  S.musicaOra = null;
   S.radioOra = r.id; brano = ''; radioKo = false; radioDa = Date.now();
   playing = true; inCarica = true;
   if (V.timerEp) { V.timerEp = false; Lettore.timer(0, false); }
@@ -304,7 +305,7 @@ var AZR = {
     var v = el.dataset.v;
     chiudiFoglio().then(function () {
       if (v === S.imp.sezione) return;
-      S.imp.sezione = v; salvaStato(); V.sel = null; VR.f = 'pref'; VR.sotto = null;
+      S.imp.sezione = v; salvaStato(); V.sel = null; VR.f = 'pref'; VR.sotto = null; M.pila = [];
       vaiScheda('libreria');
     });
   },

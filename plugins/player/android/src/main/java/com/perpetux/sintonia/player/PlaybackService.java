@@ -24,6 +24,7 @@ import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.metadata.icy.IcyInfo;
 import androidx.media3.extractor.metadata.id3.ChapterFrame;
 import androidx.media3.extractor.metadata.id3.Id3Frame;
@@ -35,6 +36,7 @@ import androidx.media3.session.MediaSessionService;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -98,6 +100,34 @@ public class PlaybackService extends MediaSessionService {
             }
         }
         return l;
+    }
+
+    // ---------- musica sul telefono ----------
+    static boolean eMusica(MediaItem m) { return m != null && m.mediaId.startsWith("m"); }
+
+    /** Brano della musica: "url" è un indirizzo content:// di MediaStore, "img" la copertina salvata dall'app. */
+    static MediaItem voceMusica(org.json.JSONObject o) {
+        MediaMetadata.Builder md = new MediaMetadata.Builder()
+                .setTitle(o.optString("titolo", ""))
+                .setArtist(o.optString("artista", ""))
+                .setAlbumTitle(o.optString("album", ""))
+                .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC);
+        String img = o.optString("img", "");
+        if (!img.isEmpty()) md.setArtworkUri(img.startsWith("/") ? Uri.fromFile(new File(img)) : Uri.parse(img));
+        String url = o.optString("url", "");
+        Uri u = url.startsWith("/") ? Uri.fromFile(new File(url)) : Uri.parse(url);
+        return new MediaItem.Builder().setMediaId(o.optString("id", url)).setUri(u).setMediaMetadata(md.build()).build();
+    }
+
+    private static Boolean attrMusica = null;
+    /** Musica o parlato: Android regola di conseguenza il volume delle notifiche e degli altri suoni. */
+    static void attributi(boolean musica) {
+        if (player == null || (attrMusica != null && attrMusica == musica)) return;
+        attrMusica = musica;
+        player.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(musica ? C.AUDIO_CONTENT_TYPE_MUSIC : C.AUDIO_CONTENT_TYPE_SPEECH)
+                .build(), true);
     }
 
     // ---------- radio ----------
@@ -217,7 +247,10 @@ public class PlaybackService extends MediaSessionService {
                 .setReadTimeoutMs(20000);
         DefaultDataSource.Factory dati = new DefaultDataSource.Factory(this, http);
         player = new ExoPlayer.Builder(this)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(dati))
+                // molti mp3 dei podcast (megaphone, con pubblicità inserita) non hanno l'intestazione Xing/Info:
+                // senza il salto a bitrate costante Media3 li considera non posizionabili e riparte sempre da 0
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(dati,
+                        new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)))
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
@@ -232,10 +265,11 @@ public class PlaybackService extends MediaSessionService {
         player.addListener(ascoltaVoce);
         final ExoPlayer p = player;
         Player conSalti = new ForwardingPlayer(p) {
-            @Override public void seekToPrevious() { if (eRadio(p.getCurrentMediaItem())) cambia(p, -1); else p.seekBack(); }
-            @Override public void seekToNext() { if (eRadio(p.getCurrentMediaItem())) cambia(p, 1); else p.seekForward(); }
-            @Override public void seekToPreviousMediaItem() { if (eRadio(p.getCurrentMediaItem())) cambia(p, -1); else p.seekBack(); }
-            @Override public void seekToNextMediaItem() { if (eRadio(p.getCurrentMediaItem())) cambia(p, 1); else p.seekForward(); }
+            // musica: brano precedente/successivo; radio: preferita; puntate: salti indietro/avanti
+            @Override public void seekToPrevious() { MediaItem m = p.getCurrentMediaItem(); if (eRadio(m)) cambia(p, -1); else if (eMusica(m)) p.seekToPrevious(); else p.seekBack(); }
+            @Override public void seekToNext() { MediaItem m = p.getCurrentMediaItem(); if (eRadio(m)) cambia(p, 1); else if (eMusica(m)) p.seekToNext(); else p.seekForward(); }
+            @Override public void seekToPreviousMediaItem() { MediaItem m = p.getCurrentMediaItem(); if (eRadio(m)) cambia(p, -1); else if (eMusica(m)) p.seekToPreviousMediaItem(); else p.seekBack(); }
+            @Override public void seekToNextMediaItem() { MediaItem m = p.getCurrentMediaItem(); if (eRadio(m)) cambia(p, 1); else if (eMusica(m)) p.seekToNextMediaItem(); else p.seekForward(); }
             @Override public void play() { inDiretta(p); super.play(); }
             @Override public void setPlayWhenReady(boolean si) { if (si) inDiretta(p); super.setPlayWhenReady(si); }
             @Override public boolean isCommandAvailable(int c) {
