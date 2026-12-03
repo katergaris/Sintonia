@@ -34,6 +34,12 @@ var Remoto = {
         return Remoto._chiama('https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media').then(function (r) { return r.json(); });
       });
   },
+  elimina: function () {
+    return Remoto.leggi().then(function () {
+      if (!Remoto._id) return;
+      return Remoto._chiama('https://www.googleapis.com/drive/v3/files/' + Remoto._id, { method: 'DELETE' }).then(function () { Remoto._id = null; });
+    });
+  },
   scrivi: function (dati) {
     var meta = Remoto._id ? {} : { name: SYNC_FILE, parents: ['appDataFolder'] };
     var confine = 'sintonia' + Date.now();
@@ -230,7 +236,12 @@ function syncMessaggio(e) {
   toast(/google 10|google 12500|nondisponibile/.test(c) ? T('Accesso a Google non disponibile') : T('Sincronizzazione non riuscita'));
 }
 AZ.syncInt = function () {
-  if (S.imp.sync) { syncSpegni().then(render); return; }
+  if (S.imp.sync) {
+    conferma(T('Eliminare anche i dati su Google Drive?'), T('Elimina'), true).then(function (si) {
+      (si ? Remoto.elimina().catch(function () { toast(T('Sincronizzazione non riuscita')); }) : Promise.resolve()).then(syncSpegni).then(render);
+    });
+    return;
+  }
   syncAccendi().then(function () { toast(T('Sincronizzazione attiva')); render(); }, function (e) { syncMessaggio(e); render(); });
 };
 AZ.syncOra = function () { var p = sincronizza('manuale'); render(); p.then(function () { render(); }, function (e) { syncMessaggio(e); render(); }); };
