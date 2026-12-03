@@ -9,7 +9,7 @@ name: App Android
 # firmato con una chiave usa e getta, non aggiornabile.
 on:
   push:
-    branches: [main]
+    branches: [migrazione]
     paths: ['www/**', 'plugins/**', 'assets/**', 'package.json', 'capacitor.config.json', '.github/workflows/android.yml']
     tags: ['v*']
   workflow_dispatch: {}
@@ -79,13 +79,13 @@ jobs:
           if [ -f sintonia.aab ]; then mv sintonia.aab "sintonia-${VERSION}-${GITHUB_RUN_NUMBER}.aab"; fi
 
       - name: Pre-release "ultima"
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/migrazione'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete ultima --cleanup-tag -y || true
+          gh release delete migrazione --cleanup-tag -y || true
           if [ "$SIGNED" = release ]; then FIRMA="chiave vera"; else FIRMA="chiave di prova: disinstallare la versione precedente"; fi
-          gh release create ultima sintonia-*.apk $(ls sintonia-*.aab 2>/dev/null) --prerelease --target "$GITHUB_SHA" \
+          gh release create migrazione sintonia-*.apk $(ls sintonia-*.aab 2>/dev/null) --prerelease --target "$GITHUB_SHA" \
             --title "Ultima build (${GITHUB_RUN_NUMBER})" --notes "Build ${GITHUB_RUN_NUMBER} da ${GITHUB_SHA::7}, ${FIRMA}."
 
       - name: Release
