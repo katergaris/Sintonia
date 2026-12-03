@@ -619,8 +619,20 @@ public class PlayerPlugin extends Plugin {
 
     // ---------- salvataggio file (OPML, copia completa) ----------
 
+    // Il contenuto arriva prima, con preparaFile, e resta qui. Non deve stare nella chiamata che apre la scelta
+    // del file: mentre la scelta è aperta Capacitor salva i dati di quella chiamata nello stato dell'attività,
+    // e qualche MB (la copia completa) supera il limite di Android: l'app si chiude e il file resta vuoto.
+    private static String testoDaSalvare = null;
+
+    @PluginMethod
+    public void preparaFile(PluginCall call) {
+        testoDaSalvare = call.getString("testo", "");
+        call.resolve();
+    }
+
     @PluginMethod
     public void salvaFile(PluginCall call) {
+        if (call.getData().has("testo")) testoDaSalvare = call.getString("testo", "");
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType(call.getString("mime", "application/octet-stream"));
@@ -632,13 +644,20 @@ public class PlayerPlugin extends Plugin {
     private void fileScelto(PluginCall call, ActivityResult r) {
         if (call == null) return;
         if (r.getResultCode() != Activity.RESULT_OK || r.getData() == null || r.getData().getData() == null) {
+            testoDaSalvare = null;
             JSObject o = new JSObject();
             o.put("salvato", false);
             call.resolve(o);
             return;
         }
-        try (OutputStream out = getContext().getContentResolver().openOutputStream(r.getData().getData())) {
-            out.write(call.getString("testo", "").getBytes(StandardCharsets.UTF_8));
+        String testo = testoDaSalvare;
+        testoDaSalvare = null;
+        if (testo == null || testo.isEmpty()) {
+            call.reject("Salvataggio non riuscito: contenuto perso, riprova");
+            return;
+        }
+        try (OutputStream out = getContext().getContentResolver().openOutputStream(r.getData().getData(), "wt")) {
+            out.write(testo.getBytes(StandardCharsets.UTF_8));
             JSObject o = new JSObject();
             o.put("salvato", true);
             call.resolve(o);

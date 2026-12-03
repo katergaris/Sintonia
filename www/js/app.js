@@ -873,7 +873,7 @@ function esportaOPML() {
     if (o.t === 'p') gruppi[0].podcast.push(S.podcast[o.id]);
     else gruppi.push({ nome: S.cartelle[o.id].nome, podcast: S.cartelle[o.id].pids.map(function (pid) { return S.podcast[pid]; }) });
   });
-  Scarichi.salvaFile('sintonia.opml', 'text/x-opml', scriviOPML(gruppi)).then(function (r) { if (r && r.salvato) toast(T('OPML salvato')); });
+  Scarichi.salvaFile('sintonia.opml', 'text/x-opml', scriviOPML(gruppi)).then(function (r) { if (r && r.salvato) toast(T('OPML salvato')); }, function () { toast(T('Salvataggio non riuscito')); });
 }
 function esportaCopia() {
   var ep = {};
@@ -883,10 +883,11 @@ function esportaCopia() {
   var copia = { app: 'sintonia', formato: 1, data: new Date().toISOString(), podcast: S.podcast, ep: ep,
     stato: { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp, radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani } };
   var d = new Date(), nome = 'sintonia-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
-  Scarichi.salvaFile(nome, 'application/json', JSON.stringify(copia)).then(function (r) { if (r && r.salvato) toast(T('Copia salvata')); });
+  Scarichi.salvaFile(nome, 'application/json', JSON.stringify(copia)).then(function (r) { if (r && r.salvato) toast(T('Copia salvata')); }, function () { toast(T('Salvataggio non riuscito')); });
 }
 function ripristinaCopia(testo) {
   var c;
+  if (!String(testo || '').trim()) { toast(T('Il file è vuoto')); return; }
   try { c = JSON.parse(testo); } catch (e) { toast(T('File non valido')); return; }
   if (!c || c.app !== 'sintonia') { toast(T('Non è una copia di Sintonia')); return; }
   conferma(T('Sostituire la libreria con la copia?'), T('Ripristina'), true).then(function (si) {

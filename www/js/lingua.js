@@ -67,6 +67,8 @@ Continua|Continue|Continuar|Continuer|Weiter
 Controlla le puntate nuove|Check for new episodes|Buscar episodios nuevos|Vérifier les nouveautés|Nach neuen Folgen suchen
 Controllo avviato|Check started|Búsqueda iniciada|Vérification lancée|Suche gestartet
 Copia ripristinata|Backup restored|Copia restaurada|Sauvegarde restaurée|Sicherung wiederhergestellt
+Salvataggio non riuscito|Could not save|No se pudo guardar|Échec de l'enregistrement|Speichern fehlgeschlagen
+Il file è vuoto|The file is empty|El archivo está vacío|Le fichier est vide|Die Datei ist leer
 Copia salvata|Backup saved|Copia guardada|Sauvegarde enregistrée|Sicherung gespeichert
 Crea|Create|Crear|Créer|Erstellen
 Da ascoltare|Unplayed|Por escuchar|À écouter|Ungehört
