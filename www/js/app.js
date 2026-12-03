@@ -297,7 +297,7 @@ function celVoce(o, m) {
     var righe = m.cw < 90 ? 2 : 1, h = righe * m.cw + (righe - 1) * m.rgap, s = Math.floor(h - 40);
     var quanti = Math.max(1, Math.floor((m.W - 20 + 10) / (s + 10)));
     var vis = c.pids.length > quanti ? c.pids.slice(0, quanti - 1) : c.pids;
-    return '<div class="cel" style="grid-column:1/-1;grid-row:span ' + righe + '" data-k="' + k + '" data-lp="voce"><div class="cart l">' + testaC +
+    return '<div class="cel" style="grid-column:1/-1;grid-row:span ' + righe + '" data-k="' + k + '" data-lp="voce" data-a="apriCart" data-id="' + o.id + '"><div class="cart l">' + testaC +
       '<div class="in l" style="height:' + s + 'px">' + vis.map(function (pid) { return '<div style="width:' + s + 'px;height:' + s + 'px;flex:none">' + copIn(pid, s) + '</div>'; }).join('') +
       (c.pids.length > quanti ? '<div style="width:' + s + 'px;height:' + s + 'px;flex:none">' + grappolo(c.pids.slice(quanti - 1)) + '</div>' : '') + '</div></div></div>';
   }
@@ -305,7 +305,7 @@ function celVoce(o, m) {
   var d = 2, sz = (lato - 8) / 2;
   if (o.dim === 'grande' && (lato - 12) / 3 >= 44) { d = 3; sz = (lato - 12) / 3; }
   var posti = d * d, mostra = c.pids.length > posti ? c.pids.slice(0, posti - 1) : c.pids;
-  return '<div class="cel" style="grid-column:span 2;grid-row:span 2" data-k="' + k + '" data-lp="voce"><div class="cart">' + testaC +
+  return '<div class="cel" style="grid-column:span 2;grid-row:span 2" data-k="' + k + '" data-lp="voce" data-a="apriCart" data-id="' + o.id + '"><div class="cart">' + testaC +
     '<div class="in" style="grid-template-columns:repeat(' + d + ',' + sz + 'px);grid-auto-rows:' + sz + 'px;gap:' + (d === 3 ? 6 : 8) + 'px">' +
     mostra.map(function (pid) { return copIn(pid, sz); }).join('') + (c.pids.length > posti ? grappolo(c.pids.slice(posti - 1)) : '') + '</div></div></div>';
 }
