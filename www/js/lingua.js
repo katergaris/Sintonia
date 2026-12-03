@@ -61,6 +61,13 @@ Coda|Queue|Cola|File|Liste
 Coda vuota|Queue is empty|Cola vacía|File vide|Liste ist leer
 Codice sorgente|Source code|Código fuente|Code source|Quellcode
 Privacy|Privacy|Privacidad|Confidentialité|Datenschutz
+Sincronizzazione|Sync|Sincronización|Synchronisation|Synchronisierung
+Sincronizza ora|Sync now|Sincronizar ahora|Synchroniser|Jetzt synchronisieren
+Non riuscita|Failed|Fallida|Échec|Fehlgeschlagen
+Accesso a Google non disponibile|Google sign-in unavailable|Acceso a Google no disponible|Connexion Google indisponible|Google-Anmeldung nicht verfügbar
+Sincronizzazione non riuscita|Sync failed|Sincronización fallida|Échec de la synchronisation|Synchronisierung fehlgeschlagen
+Sincronizzazione attiva|Sync on|Sincronización activada|Synchronisation activée|Synchronisierung aktiv
+Eliminare anche i dati su Google Drive?|Also delete the data on Google Drive?|¿Borrar también los datos de Google Drive?|Supprimer aussi les données sur Google Drive ?|Auch die Daten in Google Drive löschen?
 Colonne|Columns|Columnas|Colonnes|Spalten
 Conferma|Confirm|Confirmar|Confirmer|Bestätigen
 Continua|Continue|Continuar|Continuer|Weiter

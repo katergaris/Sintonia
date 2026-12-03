@@ -21,6 +21,15 @@ import android.os.StatFs;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.google.android.gms.auth.GoogleAuthUtil;
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.common.api.ApiException;
+import com.google.android.gms.common.api.Scope;
 import androidx.annotation.OptIn;
 import androidx.core.content.ContextCompat;
 import androidx.media3.common.MediaItem;
@@ -198,6 +207,7 @@ public class PlayerPlugin extends Plugin {
 
     @Override
     public void load() {
+        consensoDrive = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::consensoDriveFinito);
         avvisoInAttesa = avvisoDa(getActivity().getIntent());
         ScaricaWorker.ascolto = o -> notifyListeners("download", o);
         getActivity().runOnUiThread(() -> getActivity().getOnBackPressedDispatcher().addCallback(getActivity(),
@@ -625,6 +635,58 @@ public class PlayerPlugin extends Plugin {
         try { for (int i = 0; i < l.length(); i++) { String f = l.getString(i); if (f != null && f.startsWith("/") && !new File(f).exists()) m.put(f); } }
         catch (Exception e) { call.reject(e.getMessage()); return; }
         JSObject o = new JSObject(); o.put("mancanti", m); call.resolve(o);
+    }
+
+    // ---------- Google Drive: solo la cartella nascosta dell'app (sincronizzazione) ----------
+    // Nessun ID client nel codice: Google riconosce l'app da nome del pacchetto e impronta della firma (client Android
+    // nel progetto Google Cloud). Il token dura circa un'ora; authorize lo rinnova da solo senza chiedere niente.
+
+    private ActivityResultLauncher<IntentSenderRequest> consensoDrive;
+    private PluginCall chiamataDrive;
+
+    private AuthorizationRequest richiestaDrive() {
+        return AuthorizationRequest.builder()
+            .setRequestedScopes(java.util.Arrays.asList(new Scope("https://www.googleapis.com/auth/drive.appdata"), new Scope("email")))
+            .build();
+    }
+
+    private void rispondiDrive(PluginCall call, AuthorizationResult r) {
+        JSObject o = new JSObject();
+        o.put("token", r.getAccessToken());
+        try { com.google.android.gms.auth.api.signin.GoogleSignInAccount a = r.toGoogleSignInAccount(); if (a != null) o.put("email", a.getEmail()); } catch (Exception ignored) {}
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void driveToken(PluginCall call) {
+        boolean interattivo = call.getBoolean("interattivo", false);
+        Identity.getAuthorizationClient(getActivity()).authorize(richiestaDrive())
+            .addOnSuccessListener(r -> {
+                if (r.hasResolution()) {
+                    if (!interattivo || r.getPendingIntent() == null) { call.reject("consenso", "consenso"); return; }
+                    chiamataDrive = call;
+                    consensoDrive.launch(new IntentSenderRequest.Builder(r.getPendingIntent().getIntentSender()).build());
+                } else rispondiDrive(call, r);
+            })
+            .addOnFailureListener(e -> call.reject(e instanceof ApiException ? "google " + ((ApiException) e).getStatusCode() : String.valueOf(e.getMessage()), "errore"));
+    }
+
+    private void consensoDriveFinito(ActivityResult res) {
+        PluginCall call = chiamataDrive; chiamataDrive = null;
+        if (call == null) return;
+        if (res.getResultCode() != Activity.RESULT_OK || res.getData() == null) { call.reject("annullato", "annullato"); return; }
+        try { rispondiDrive(call, Identity.getAuthorizationClient(getActivity()).getAuthorizationResultFromIntent(res.getData())); }
+        catch (ApiException e) { call.reject("google " + e.getStatusCode(), "errore"); }
+    }
+
+    /** Il token è stato rifiutato da Drive: lo si toglie dalla cache così authorize ne dà uno nuovo. */
+    @PluginMethod
+    public void driveTokenScaduto(PluginCall call) {
+        String t = call.getString("token");
+        new Thread(() -> {
+            try { if (t != null) GoogleAuthUtil.clearToken(getContext(), t); } catch (Exception ignored) {}
+            call.resolve();
+        }).start();
     }
 
     // ---------- salvataggio file (OPML, copia completa) ----------

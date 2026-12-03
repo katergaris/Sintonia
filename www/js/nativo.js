@@ -158,3 +158,12 @@ var Sistema = (function () {
     temaSistema: function () { return Promise.resolve({}); }, barre: function (s) { window._barre = s; return Promise.resolve(); }, testi: function (o) { window._testi = o; return Promise.resolve(); }
   };
 })();
+
+/* Accesso a Google Drive (solo la cartella nascosta dell'app) per la sincronizzazione. */
+var Drive = {
+  token: function (interattivo) {
+    if (!(NATIVO && Plug)) return Promise.reject({ code: 'nondisponibile', message: 'nondisponibile' });
+    return Plug.driveToken({ interattivo: !!interattivo });
+  },
+  scaduto: function (t) { return NATIVO && Plug ? Plug.driveTokenScaduto({ token: t }) : Promise.resolve(); }
+};

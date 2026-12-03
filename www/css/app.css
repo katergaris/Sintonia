@@ -506,3 +506,5 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; w
 #vista .griglia { padding-top: 7px; }
 .pod2 .vel { background: linear-gradient(180deg, transparent 28%, #000c 72%, #000e); }
 .radio2 .vel { background: linear-gradient(180deg, transparent 70%, #1f1c18 70%); }
+.voce .t small { display: block; font-size: 12px; font-weight: 400; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.voce .t { min-width: 0; }
