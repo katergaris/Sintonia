@@ -184,7 +184,14 @@ await prova('Copia completa', async () => {
   await js(() => { S.imp.zavorra = ''; window.conferma = () => Promise.resolve(true); });
   await manda('Runtime.evaluate', { expression: 'AZ.ripristina()', userGesture: true }); // la scelta del file vuole un gesto
   await aspetta(3500); foto('ripristino-scelta');
-  const f = toccaTesto(/^sintonia-[\d-]+.*\.json$/); await aspetta(5000);
+  let f = toccaTesto(/^sintonia-[\d-]+.*\.json$/);
+  if (!f) { // la scelta si apre altrove: menu delle posizioni → Download → Sintonia
+    sh('uiautomator dump /sdcard/u.xml'); const x = sh('cat /sdcard/u.xml'); const m = /content-desc="(Show roots|Mostra radici|Mostra origini)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(x);
+    if (m) { sh(`input tap ${(+m[2] + +m[4]) >> 1} ${(+m[3] + +m[5]) >> 1}`); await aspetta(1500); }
+    toccaTesto(/^(Downloads|Download)$/); await aspetta(2000); toccaTesto(/^Sintonia$/); await aspetta(2000); foto('ripristino-cartella');
+    f = toccaTesto(/^sintonia-[\d-]+.*\.json$/);
+  }
+  await aspetta(5000);
   v('ripristino: file scelto', f, sh('cat /sdcard/u.xml').slice(0, 300));
   v('ripristino: libreria e impostazioni tornano', await fino(n => (S.imp.zavorra || '').length === 12000000 && Object.keys(S.podcast).length === n, 8000, info), await js(() => [(S.imp.zavorra || '').length, Object.keys(S.podcast).length]));
   await js(() => { delete S.imp.zavorra; salvaStato(); });
@@ -193,5 +200,21 @@ await prova('Uscita e ritorno', async () => {
   await js(() => { vaiScheda('libreria'); window._e = S.corrente; ascolta(S.corrente); }); await fino(() => playing, 8000); sh('input keyevent 4'); await aspetta(1500); v('indietro dalla libreria: app dietro, audio continua', inRiproduzione() && !/sintonia/.test((/mResumedActivity[^\n]*|topResumedActivity[^\n]*/.exec(sh('dumpsys activity activities')) || [''])[0]), media().stato);
   avvia(); await aspetta(2500); await collega(); v('al ritorno il mini lettore è allineato', await js(() => playing && !!document.querySelector('#mini .mini')));
   sh(`am force-stop ${PK}`); await aspetta(1500); avvia(); await aspetta(5000); await collega(); v('dopo l\'arresto: libreria e posizione conservate', await js(() => Object.keys(S.podcast).length === 20 && S.corrente && puntata(S.corrente).pos > 0), await js(() => [Object.keys(S.podcast).length, S.corrente, S.corrente && puntata(S.corrente).pos])); foto('riavvio');
+});
+await prova('Backup di Android', async () => {
+  // trasporto locale: stesso limite di 25 MB del backup su Google Drive
+  sh('bmgr enable true'); sh('bmgr transport com.android.localtransport/.LocalTransport'); await aspetta(1000);
+  const prima = await js(() => ({ n: Object.keys(S.podcast).length, scaricate: scaricate().length, pos: (puntata(S.corrente) || {}).pos || 0, lingua: localStorage.getItem('sintonia-lingua') }));
+  const ext = sh(`du -sk /sdcard/Android/data/${PK}/files 2>/dev/null`); console.log('scaricate prima', JSON.stringify(prima), 'spazio esterno', ext.trim());
+  const b = sh(`bmgr backupnow ${PK}`); console.log(b.trim().split('\n').slice(-3).join(' | '));
+  v('backup: riuscito sotto i 25 MB', /Success/i.test(b) && !/quota|rejected|error/i.test(b), b.slice(-400));
+  sh(`pm clear ${PK}`); await aspetta(2000);
+  const r = sh(`bmgr restore ${PK}`); console.log('ripristino', r.trim().split('\n').slice(-2).join(' | '));
+  avvia(); await aspetta(7000); await collega(); await aspetta(2000);
+  const dopo = await fino(() => Object.keys(S.podcast).length && { n: Object.keys(S.podcast).length, scaricate: scaricate().length, pos: (puntata(S.corrente) || {}).pos || 0, lingua: localStorage.getItem('sintonia-lingua'), cop: Object.values(S.podcast).filter(p => p.cop).length }, 15000);
+  console.log('dopo', JSON.stringify(dopo));
+  v('backup: libreria ripristinata', dopo && dopo.n === prima.n, [prima, dopo]);
+  v('backup: avanzamento ripristinato', dopo && Math.abs(dopo.pos - prima.pos) < 30, [prima.pos, dopo && dopo.pos]);
+  v('backup: nessuna puntata scaricata fantasma', dopo && dopo.scaricate === 0, dopo);
 });
 console.log('\nERRORI JS:', [...new Set(console_)].join('\n') || 'nessuno'); console.log(`\nTOTALE ${esiti.filter(x => x[0]).length}/${esiti.length}`); process.exit(0);
