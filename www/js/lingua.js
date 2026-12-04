@@ -408,6 +408,55 @@ brani aggiunti a|tracks added to|canciones añadidas a|titres ajoutés à|Titel 
 brano|track|canción|titre|Titel
 casuale|shuffle|aleatorio|aléatoire|zufällig
 Brano non riproducibile|Track can't be played|No se puede reproducir la canción|Titre illisible|Titel kann nicht abgespielt werden
+Album non trovato|Album not found|Álbum no encontrado|Album introuvable|Album nicht gefunden
+Anno|Year|Año|Année|Jahr
+Applica|Apply|Aplicar|Appliquer|Anwenden
+Applica tutte|Apply all|Aplicar todas|Tout appliquer|Alle anwenden
+Applicare tutte le correzioni?|Apply all corrections?|¿Aplicar todas las correcciones?|Appliquer toutes les corrections ?|Alle Korrekturen anwenden?
+Artista|Artist|Artista|Artiste|Künstler
+Cambia copertina|Change cover|Cambiar portada|Changer la pochette|Cover ändern
+Cerca dati e copertina|Find details and cover|Buscar datos y portada|Chercher infos et pochette|Daten und Cover suchen
+Controlla i nuovi album|Check new albums|Revisar álbumes nuevos|Vérifier les nouveaux albums|Neue Alben prüfen
+Controllo dei dati|Checking details|Revisando datos|Vérification des infos|Daten werden geprüft
+Controllo dei nuovi album spento|New album check off|Revisión de álbumes nuevos desactivada|Vérification des nouveaux albums désactivée|Prüfung neuer Alben aus
+Controllo fermato|Check stopped|Revisión detenida|Vérification arrêtée|Prüfung angehalten
+Copertina cambiata|Cover changed|Portada cambiada|Pochette changée|Cover geändert
+Correggi dati e copertine|Fix details and covers|Corregir datos y portadas|Corriger infos et pochettes|Daten und Cover korrigieren
+Da controllare|To review|Por revisar|À vérifier|Zu prüfen
+Dati corretti|Details corrected|Datos corregidos|Infos corrigées|Daten korrigiert
+Dati già corretti|Details already correct|Datos ya correctos|Infos déjà correctes|Daten bereits korrekt
+Dati originali|Original details|Datos originales|Infos d'origine|Originaldaten
+Ferma il controllo|Stop checking|Detener la revisión|Arrêter la vérification|Prüfung anhalten
+I file non sono stati toccati|The files were not changed|Los archivos no se han modificado|Les fichiers n'ont pas été modifiés|Die Dateien wurden nicht verändert
+I nuovi album si controllano da soli|New albums are checked automatically|Los álbumes nuevos se revisan solos|Les nouveaux albums sont vérifiés automatiquement|Neue Alben werden automatisch geprüft
+Ignora|Ignore|Ignorar|Ignorer|Ignorieren
+Modifica dati|Edit details|Editar datos|Modifier les infos|Daten bearbeiten
+Nessuna copertina trovata|No cover found|No se encontró ninguna portada|Aucune pochette trouvée|Kein Cover gefunden
+Niente da controllare|Nothing to review|Nada por revisar|Rien à vérifier|Nichts zu prüfen
+Numero|Number|Número|Numéro|Nummer
+Originale|Original|Original|Originale|Original
+Ricerca in corso…|Searching…|Buscando…|Recherche…|Suche läuft…
+Rileggi la musica del telefono|Rescan phone music|Volver a leer la música del teléfono|Relire la musique du téléphone|Musik auf dem Telefon neu einlesen
+Scrittura non riuscita|Writing failed|No se pudo escribir|Échec de l'écriture|Schreiben fehlgeschlagen
+Scrivere i dati corretti e la copertina nei file?|Write the corrected details and cover to the files?|¿Escribir los datos corregidos y la portada en los archivos?|Écrire les infos corrigées et la pochette dans les fichiers ?|Korrigierte Daten und Cover in die Dateien schreiben?
+Scrivi|Write|Escribir|Écrire|Schreiben
+Scrivi nei file|Write to files|Escribir en los archivos|Écrire dans les fichiers|In Dateien schreiben
+Senza rete|No connection|Sin conexión|Pas de connexion|Keine Verbindung
+Senza rete: controllo sospeso|No connection: check paused|Sin conexión: revisión en pausa|Pas de connexion : vérification en pause|Keine Verbindung: Prüfung pausiert
+Serve Android 11 o successivo|Requires Android 11 or later|Requiere Android 11 o posterior|Nécessite Android 11 ou plus récent|Erfordert Android 11 oder neuer
+Titolo|Title|Título|Titre|Titel
+Togli tutte le correzioni|Remove all corrections|Quitar todas las correcciones|Retirer toutes les corrections|Alle Korrekturen entfernen
+Togliere tutte le correzioni?|Remove all corrections?|¿Quitar todas las correcciones?|Retirer toutes les corrections ?|Alle Korrekturen entfernen?
+Tutti gli album sono già controllati|All albums already checked|Todos los álbumes ya están revisados|Tous les albums sont déjà vérifiés|Alle Alben sind bereits geprüft
+album|album|álbumes|albums|Alben
+album corretti|albums corrected|álbumes corregidos|albums corrigés|Alben korrigiert
+album da controllare|album to review|álbum por revisar|album à vérifier|Album zu prüfen
+album da controllare |albums to review|álbumes por revisar|albums à vérifier|Alben zu prüfen
+da controllare|to review|por revisar|à vérifier|zu prüfen
+file aggiornati|files updated|archivos actualizados|fichiers mis à jour|Dateien aktualisiert
+file aggiornato|file updated|archivo actualizado|fichier mis à jour|Datei aktualisiert
+non riusciti|failed|fallidos|échoués|fehlgeschlagen
+album corretto|album corrected|álbum corregido|album corrigé|Album korrigiert
 `;
 var TRADUZIONI = {};
 (function () {

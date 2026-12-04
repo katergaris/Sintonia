@@ -540,3 +540,31 @@ h3.sez.mus-su > button:first-child span { overflow: hidden; text-overflow: ellip
 .mus-elenco button span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mus-elenco button.ora { color: var(--arancio); }
 h3.sez.mus-su .ib { color: var(--ink2); height: 44px; }
+.mus-ver { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 6px 12px 14px; margin: 0 0 12px; border-radius: 14px; background: var(--carta2); overflow: hidden; text-align: left; }
+.mus-ver .t { flex: 1; min-width: 0; }
+.mus-ver .t b { display: block; font-size: 14px; }
+.mus-ver .t span { display: block; font-size: 12.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mus-ver > i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--arancio); transition: width .3s; }
+.mus-ver.dub { color: var(--ink); padding-right: 14px; }
+.mus-ver.dub .t b { color: var(--arancio); }
+.mus-corr { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--ink2); }
+.mus-tasti.uno { grid-template-columns: 1fr; }
+.prop { padding: 12px 0 14px; border-bottom: 1px solid var(--linea); }
+.prop .pt { display: flex; gap: 12px; align-items: center; }
+.prop .pt .c { width: 72px; height: 72px; flex: none; font-size: 14px; }
+.prop .pt .t { min-width: 0; }
+.prop .pt s, .cambi s { display: block; color: var(--ink3); font-size: 13px; }
+.cambi s { display: inline; }
+.prop .pt b { display: block; font-size: 16px; overflow-wrap: anywhere; }
+.prop .pt span { display: block; font-size: 12.5px; color: var(--ink2); margin-top: 2px; }
+.cambi { margin: 10px 0 0; padding: 0 0 0 16px; font-size: 13.5px; line-height: 1.45; }
+.cambi .piu { list-style: none; color: var(--ink2); }
+.prop .az { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.mus-copie { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; max-height: 60vh; overflow-y: auto; }
+.mus-copie button { aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--carta2); }
+.mus-copie img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mus-copie .togli { display: grid; place-items: center; align-content: center; gap: 4px; color: var(--ink2); font-size: 12px; font-weight: 600; }
+.mus-copie .vuoto { grid-column: 1 / -1; }
+.campi-m { display: grid; gap: 10px; margin-top: 10px; }
+.campi-m label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--ink2); }
+.campi-m .due { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
