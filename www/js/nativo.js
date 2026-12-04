@@ -198,7 +198,8 @@ var Musica = (function () {
     permesso: function (chiedi) { return Plug.musicaPermesso({ chiedi: chiedi !== false }).then(function (r) { return !!(r && r.concesso); }, function () { return false; }); },
     brani: function () { return Plug.musicaBrani().then(function (r) { return (r && r.brani) || []; }); },
     copertine: function (ids, brani) { return Plug.musicaCopertine({ ids: ids, brani: brani || [] }).then(function (r) { return (r && r.cop) || {}; }); },
-    impostazioni: function () { return Plug.apriImpostazioniApp().catch(function () {}); }
+    impostazioni: function () { return Plug.apriImpostazioniApp().catch(function () {}); },
+    scriviTag: function (voci, cop, albumId) { return Plug.musicaScriviTag({ voci: voci, cop: cop || '', albumId: String(albumId || '') }); }
   };
   var permesso = window._musicaPermesso != null ? window._musicaPermesso : true;
   return {
@@ -212,7 +213,13 @@ var Musica = (function () {
       return Promise.resolve(l);
     },
     copertine: function (ids) { var r = {}; ids.forEach(function (i) { r[i] = ''; }); return Promise.resolve(r); },
-    impostazioni: function () { window._impostazioniAperte = true; return Promise.resolve(); }
+    impostazioni: function () { window._impostazioniAperte = true; return Promise.resolve(); },
+    scriviTag: function (voci, cop) { // modifica i brani finti come farebbe la scansione dopo la scrittura
+      if (window._scritturaNegata) return Promise.resolve({ annullato: true });
+      var l = window._musicaFinta; window._tagScritti = { voci: voci, cop: cop };
+      if (l) voci.forEach(function (v) { var b = l.find(function (x) { return x.id === v.id; }); if (b) { b.titolo = v.titolo; b.artista = v.artista; b.album = v.album; if (v.anno) b.anno = v.anno; if (v.n) b.traccia = v.n; } });
+      return Promise.resolve({ scritti: voci.length, ok: voci.map(function (v) { return v.id; }), errori: [] });
+    }
   };
 })();
 

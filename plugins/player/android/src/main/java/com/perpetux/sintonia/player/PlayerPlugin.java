@@ -214,6 +214,7 @@ public class PlayerPlugin extends Plugin {
     @Override
     public void load() {
         consensoDrive = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::consensoDriveFinito);
+        consensoScrittura = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::scritturaConcessa);
         avvisoInAttesa = avvisoDa(getActivity().getIntent());
         ScaricaWorker.ascolto = o -> notifyListeners("download", o);
         getActivity().runOnUiThread(() -> getActivity().getOnBackPressedDispatcher().addCallback(getActivity(),
@@ -589,6 +590,109 @@ public class PlayerPlugin extends Plugin {
             o.put("cop", r);
             call.resolve(o);
         });
+    }
+
+    // ---------- scrittura dei dati corretti nei file (su richiesta) ----------
+    // Android 11+: MediaStore.createWriteRequest mostra la conferma di sistema per i file di altre app.
+    // Il file si copia in cache, si modifica con jaudiotagger e si riscrive con il ContentResolver.
+
+    private ActivityResultLauncher<IntentSenderRequest> consensoScrittura;
+    private PluginCall chiamataScrittura;
+
+    @PluginMethod
+    public void musicaScriviTag(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 30) { call.reject("versione", "versione"); return; }
+        JSArray voci = call.getArray("voci", new JSArray());
+        List<Uri> uris = new ArrayList<>();
+        for (int i = 0; i < voci.length(); i++) {
+            org.json.JSONObject o = voci.optJSONObject(i);
+            if (o != null) uris.add(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, o.optLong("id")));
+        }
+        if (uris.isEmpty()) { call.reject("vuoto"); return; }
+        try {
+            android.app.PendingIntent pi = MediaStore.createWriteRequest(getContext().getContentResolver(), uris);
+            chiamataScrittura = call;
+            consensoScrittura.launch(new IntentSenderRequest.Builder(pi.getIntentSender()).build());
+        } catch (Exception e) {
+            call.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+        }
+    }
+
+    private void scritturaConcessa(ActivityResult res) {
+        PluginCall call = chiamataScrittura; chiamataScrittura = null;
+        if (call == null) return;
+        if (res.getResultCode() != Activity.RESULT_OK) { JSObject o = new JSObject(); o.put("annullato", true); call.resolve(o); return; }
+        poolCopertine.submit(() -> scriviTag(call));
+    }
+
+    private static void campo(org.jaudiotagger.tag.Tag t, org.jaudiotagger.tag.FieldKey k, String v) throws Exception {
+        if (v != null && !v.isEmpty()) t.setField(k, v);
+    }
+
+    private void scriviTag(PluginCall call) {
+        org.jaudiotagger.tag.TagOptionSingleton.getInstance().setAndroid(true);
+        java.util.logging.Logger.getLogger("org.jaudiotagger").setLevel(java.util.logging.Level.OFF);
+        android.content.ContentResolver cr = getContext().getContentResolver();
+        JSArray voci = call.getArray("voci", new JSArray());
+        String cop = call.getString("cop", "");
+        byte[] img = null;
+        if (cop != null && !cop.isEmpty()) { try { img = scaricaBytes(cop, 15 * 1024 * 1024); } catch (Exception e) { img = null; } }
+        JSArray ok = new JSArray(), err = new JSArray();
+        List<String> percorsi = new ArrayList<>();
+        for (int i = 0; i < voci.length(); i++) {
+            org.json.JSONObject v = voci.optJSONObject(i);
+            if (v == null) continue;
+            long id = v.optLong("id");
+            Uri u = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
+            String nome = "", dato = null;
+            try (Cursor c = cr.query(u, new String[]{ MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.DATA }, null, null, null)) {
+                if (c != null && c.moveToFirst()) { nome = c.getString(0); dato = c.getString(1); }
+            } catch (Exception e) { }
+            int p = nome == null ? -1 : nome.lastIndexOf('.');
+            String est = p > 0 ? nome.substring(p).toLowerCase() : ".mp3";
+            File tmp = new File(getContext().getCacheDir(), "tag" + id + est);
+            try {
+                try (InputStream in = cr.openInputStream(u); OutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[64 * 1024]; int n;
+                    while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                }
+                org.jaudiotagger.audio.AudioFile af = org.jaudiotagger.audio.AudioFileIO.read(tmp);
+                org.jaudiotagger.tag.Tag t = af.getTagOrCreateAndSetDefault();
+                campo(t, org.jaudiotagger.tag.FieldKey.TITLE, v.optString("titolo"));
+                campo(t, org.jaudiotagger.tag.FieldKey.ARTIST, v.optString("artista"));
+                campo(t, org.jaudiotagger.tag.FieldKey.ALBUM, v.optString("album"));
+                if (v.optInt("anno") > 0) campo(t, org.jaudiotagger.tag.FieldKey.YEAR, String.valueOf(v.optInt("anno")));
+                if (v.optInt("n") > 0) campo(t, org.jaudiotagger.tag.FieldKey.TRACK, String.valueOf(v.optInt("n")));
+                if (img != null) {
+                    org.jaudiotagger.tag.images.Artwork a = org.jaudiotagger.tag.images.ArtworkFactory.getNew();
+                    a.setBinaryData(img);
+                    a.setMimeType(img.length > 3 && (img[0] & 0xff) == 0x89 ? "image/png" : "image/jpeg");
+                    a.setPictureType(3); // copertina
+                    a.setDescription("");
+                    t.deleteArtworkField();
+                    t.setField(a);
+                }
+                af.commit();
+                try (InputStream in = new java.io.FileInputStream(tmp); OutputStream out = cr.openOutputStream(u, "wt")) {
+                    byte[] buf = new byte[64 * 1024]; int n;
+                    while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                }
+                ok.put(id);
+                if (dato != null) percorsi.add(dato);
+            } catch (Throwable e) {
+                err.put(id + ": " + e);
+            } finally {
+                tmp.delete();
+            }
+        }
+        String alb = call.getString("albumId", "");
+        if (alb != null && alb.matches("\\d+")) new File(new File(getContext().getFilesDir(), "album"), alb + ".jpg").delete();
+        if (!percorsi.isEmpty()) android.media.MediaScannerConnection.scanFile(getContext(), percorsi.toArray(new String[0]), null, null);
+        JSObject r = new JSObject();
+        r.put("scritti", ok.length());
+        r.put("ok", ok);
+        r.put("errori", err);
+        call.resolve(r);
     }
 
     private static int modoRipeti(String r) {

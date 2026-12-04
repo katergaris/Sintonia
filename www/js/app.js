@@ -893,7 +893,7 @@ function esportaCopia() {
     ep[pid] = S.ep[pid].map(function (e) { var c = {}; for (var k in e) if (k !== 'note' && k !== 'file' && k !== 'fileBytes') c[k] = e[k]; return c; });
   });
   var copia = { app: 'sintonia', formato: 1, data: new Date().toISOString(), podcast: S.podcast, ep: ep,
-    stato: { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp, radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, playlist: S.playlist } };
+    stato: { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp, radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, playlist: S.playlist, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb } };
   var d = new Date(), nome = 'sintonia-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
   Scarichi.salvaFile(nome, 'application/json', JSON.stringify(copia)).then(function (r) { if (r && r.salvato) toast(T('Copia salvata') + (r.percorso ? ': ' + r.percorso : '')); }, function () { toast(T('Salvataggio non riuscito')); });
 }
@@ -912,7 +912,7 @@ function ripristinaCopia(testo) {
     Object.keys(S.podcast).forEach(function (pid) { var p = S.podcast[pid]; delete p.cop; delete p.copDa; delete p.copV; });
     var st = c.stato || {};
     S.ordine = st.ordine || []; S.cartelle = st.cartelle || {}; S.coda = st.coda || []; S.corrente = st.corrente || null; S.segnalibri = st.segnalibri || [];
-    S.radio = st.radio || {}; S.ordineR = st.ordineR || []; S.recentiR = st.recentiR || []; S.brani = st.brani || []; S.radioOra = null; brano = ''; S.playlist = st.playlist || {}; S.musicaOra = null;
+    S.radio = st.radio || {}; S.ordineR = st.ordineR || []; S.recentiR = st.recentiR || []; S.brani = st.brani || []; S.radioOra = null; brano = ''; S.playlist = st.playlist || {}; S.musicaOra = null; S.musicaFix = st.musicaFix || {}; S.musicaAlb = st.musicaAlb || {}; S.musicaVer = {}; S.musicaProp = {}; M.grezzi = null; M.brani = null;
     if (st.imp) for (var k in st.imp) S.imp[k] = st.imp[k];
     rifaiIndice();
     DB.scrivi('podcast', S.podcast);
@@ -1485,7 +1485,7 @@ var AZ = {
   },
   vaiCoda: function () { chiudiStrato('lettore').then(function () { vaiScheda('coda'); }); }
 };
-Object.assign(AZ, AZR, AZC, AZM);
+Object.assign(AZ, AZR, AZC, AZM, AZD);
 
 /* ---------- clic, pressione lunga e trascinamento ---------- */
 var sopprimi = false, sopprimiFino = 0, clickGestito = 0;

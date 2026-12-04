@@ -16,6 +16,10 @@ var S = {
   ordineR: [],          // come ordine, per la griglia delle radio
   recentiR: [], brani: [], radioOra: null,
   playlist: {},         // plid -> {nome, k:[artista|titolo], creata}  (sezione Musica)
+  musicaFix: {},        // chiave originale del brano (artista|titolo|album) -> {titolo, artista, album, anno, n, auto|manuale}
+  musicaAlb: {},        // chiave originale dell'album -> {cop: indirizzo della copertina scelta, copV, mb}
+  musicaVer: {},        // chiave originale dell'album -> {q: quando, e: 'ok'|'auto'|'dubbio'|'nessuno'|'errore'|'manuale'}
+  musicaProp: {},       // chiave originale dell'album -> proposta da controllare
   musicaOra: null,      // {ids:[mNNN], i, pos, casuale, ripeti:'no'|'tutti'|'uno', da, att:{brano in ascolto}}
   dl: {}                // eid -> {letti, totale}  (solo in memoria)
 };
@@ -88,7 +92,7 @@ function assicuraCopertine() { Object.keys(S.podcast).forEach(assicuraCopertina)
 /* ---------- salvataggio ---------- */
 var salvaStato = rimbalzo(function () {
   DB.scrivi('stato', { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp,
-    radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, radioOra: S.radioOra, playlist: S.playlist, musicaOra: S.musicaOra });
+    radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, radioOra: S.radioOra, playlist: S.playlist, musicaOra: S.musicaOra, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb, musicaVer: S.musicaVer, musicaProp: S.musicaProp });
 }, 300);
 var daSalvare = {};
 var salvaPodcastOra = rimbalzo(function () {
@@ -102,7 +106,7 @@ function salvaPuntata(e) { salvaPodcast(e.pid); }
 function caricaTutto() {
   return Promise.all([DB.leggi('stato'), DB.leggi('podcast')]).then(function (r) {
     var st = r[0] || {};
-    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri', 'radio', 'ordineR', 'recentiR', 'brani', 'radioOra', 'playlist', 'musicaOra'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
+    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri', 'radio', 'ordineR', 'recentiR', 'brani', 'radioOra', 'playlist', 'musicaOra', 'musicaFix', 'musicaAlb', 'musicaVer', 'musicaProp'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
     if (st.imp) for (var k in st.imp) S.imp[k] = st.imp[k];
     S.podcast = r[1] || {};
     return Promise.all(Object.keys(S.podcast).map(function (pid) {
