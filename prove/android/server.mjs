@@ -27,6 +27,17 @@ http.createServer((q, r) => {
     }, 1500);
     q.on('close', () => clearInterval(g)); return;
   }
+  // MusicBrainz, Cover Art Archive e iTunes finti per la correzione dei dati della musica
+  if (p.startsWith('/mb/')) {
+    r.setHeader('content-type', 'application/json');
+    const rel = n => ({ id: 'r' + n, title: 'Album ' + n, date: '2020-05-01', 'artist-credit': [{ name: n === 1 ? 'Artista Uno' : 'Artista 2' }], 'release-group': { id: 'rg' + n, 'first-release-date': '2020-05-01' },
+      media: [{ position: 1, tracks: [1, 2, 3].map(t => ({ title: 'Bràno ' + n + t, length: 20000, position: t })) }] });
+    const m = /\/release\/r(\d)/.exec(p); if (m) { r.end(JSON.stringify(rel(+m[1]))); return; }
+    const q = u.searchParams.get('query') || '', n = /Album (\d)/.exec(q);
+    r.end(JSON.stringify({ releases: n ? [{ id: 'r' + n[1], score: 100 }] : [] })); return;
+  }
+  if (p.startsWith('/caa/')) { r.setHeader('content-type', 'application/json'); if (/release\/r2/.test(p)) r.end(JSON.stringify({ images: [{ front: true, image: 'http://127.0.0.1:8765/cop/caa2.png', thumbnails: { 500: 'http://127.0.0.1:8765/cop/caa2.png' } }] })); else { r.statusCode = 404; r.end('{}'); } return; }
+  if (p.startsWith('/itunes')) { r.setHeader('content-type', 'application/json'); r.end('{"results":[]}'); return; }
   if (p.startsWith('/cop/')) { r.setHeader('content-type', 'image/png'); r.end(fs.readFileSync(D + '/cop' + (p.length % 4) + '.png')); return; }
   if (st.audioGiu && p.startsWith('/audio/')) { r.destroy(); return; }
   const f = p.startsWith('/audio/') ? D + '/' + path.basename(p) : p.startsWith('/hls/') ? D + '/hls/' + path.basename(p) : null;

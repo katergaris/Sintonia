@@ -152,6 +152,30 @@ await prova('Musica', async () => {
   const st = await js(() => Lettore.stato()); v('podcast: niente ripetizione né casuale rimasti', st.ripeti == null && st.casuale == null && /Uno/.test(media().descr), [st, media().descr]);
   await js(() => Lettore.pausa());
 });
+await prova('Dati della musica', async () => {
+  await js(() => { Lettore.pausa(); S.imp.sezione = 'musica'; META.mb = 'http://127.0.0.1:8765/mb/'; META.caa = 'http://127.0.0.1:8765/caa/'; META.itunes = 'http://127.0.0.1:8765/itunes'; S.musicaVer = {}; S.musicaFix = {}; S.musicaAlb = {}; M.pila = []; M.f = 'album'; vaiScheda('libreria'); });
+  await fino(() => M.brani && M.brani.length === 6, 10000);
+  await tocca('.testa [data-a="musMenu"]'); await aspetta(600); foto('musica-menu'); await tocca('#foglio [data-a="metaAvvia"]');
+  v('controllo dei 2 album finito', await fino(() => !VER.attiva && Object.keys(S.musicaVer).length === 2, 40000), await js(() => [VER, S.musicaVer]));
+  v('corretti da soli', await js(() => Object.values(S.musicaVer).every(x => x.e === 'auto')), await js(() => S.musicaVer));
+  v('titoli e artista corretti nell\'app', await fino(() => M.brani.some(b => b.titolo === 'Bràno 11') && M.brani.some(b => b.artista === 'Artista Uno') && M.brani.every(b => b.anno === 2020), 8000), await js(() => M.brani.map(b => [b.titolo, b.artista, b.anno])));
+  v('copertina per l\'album che non l\'aveva', await fino(() => { const a = Object.values(M.album).find(a => a.oAlbum === 'Album 2'); return a && M.copFileMio[a.id]; }, 15000), await js(() => [S.musicaAlb, M.copFileMio]));
+  v('album con copertina propria: non cambiata', await js(() => { const a = Object.values(M.album).find(a => a.oAlbum === 'Album 1'); return !(S.musicaAlb[a.k0] || {}).cop; }));
+  const dim0 = +sh('stat -c %s /sdcard/Music/Prova/m21.mp3').trim();
+  v('file non toccati dal controllo', /Brano 21/.test(sh('content query --uri content://media/external/audio/media --projection title')));
+  await aspetta(800); foto('musica-corretta');
+  const a2 = await js(() => Object.values(M.album).find(a => a.oAlbum === 'Album 2').id);
+  await tocca(`.alb[data-v="${a2}"]`); await aspetta(500); await tocca('[data-a="metaAlbMenu"]'); await aspetta(500); await tocca('#foglio [data-a="metaScrivi"]'); await aspetta(500); await tocca('#foglio [data-a="confSi"]'); await aspetta(2500);
+  foto('musica-permesso-scrittura'); const t = toccaTesto(/^(Allow|Consenti|ALLOW)$/); console.log('conferma di sistema:', t);
+  v('conferma di Android per modificare i file', !!t);
+  let ok = false; for (let i = 0; i < 12 && !ok; i++) { await aspetta(2500); ok = /Bràno 21/.test(sh('content query --uri content://media/external/audio/media --projection title')); }
+  v('tag scritti nel file (MediaStore li rilegge)', ok, sh('content query --uri content://media/external/audio/media --projection title:artist:album:year'));
+  v('copertina scritta nel file', +sh('stat -c %s /sdcard/Music/Prova/m21.mp3').trim() > dim0 + 500, [dim0, sh('stat -c %s /sdcard/Music/Prova/m21.mp3').trim()]);
+  await js(() => caricaLib(true)); 
+  v('dopo la scrittura: dati dal file, niente correzioni per quell\'album', await fino(() => M.brani && M.brani.some(b => b.o.titolo === 'Bràno 21') && !M.brani.some(b => b.o.album === 'Album 2' && b.fix), 15000), await js(() => [M.brani.map(b => [b.o.titolo, b.fix]), Object.keys(S.musicaFix)]));
+  foto('musica-scritta');
+  await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); });
+});
 await prova('Download', async () => {
   await cmd('lento=100000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Due'); window._d = S.ep[p.id].slice(0, 2).map(e => e.id); _d.forEach(i => scarica(puntata(i))); vaiScheda('download'); });
   v('avanza', await fino(() => S.dl[_d[0]] && S.dl[_d[0]].letti > 100000, 20000), await js(() => S.dl)); foto('download'); v('notifica del download', notif().some(x => /download/.test(x.canale || '')), notif());
