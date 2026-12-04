@@ -232,8 +232,11 @@ function syncRighe() {
 }
 function syncMessaggio(e) {
   var c = String(e && (e.code || e.message) || e);
-  if (/annullato|consenso/.test(c)) return;
-  toast(/google 10|google 12500|nondisponibile/.test(c) ? T('Accesso a Google non disponibile') : T('Sincronizzazione non riuscita'));
+  if (/consenso/.test(c)) return;
+  // il codice tra parentesi serve a capire il motivo (10 = pacchetto o impronta SHA-1 non registrati nel progetto Google)
+  var cod = (/google (\d+)/.exec(c) || [])[1];
+  if (/annullato/.test(c)) { toast(T('Accesso a Google annullato')); return; }
+  toast((cod || /nondisponibile/.test(c) ? T('Accesso a Google non disponibile') : T('Sincronizzazione non riuscita')) + (cod ? ' (' + cod + ')' : ''));
 }
 AZ.syncInt = function () {
   if (S.imp.sync) {

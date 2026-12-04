@@ -205,7 +205,7 @@ function verificaAlbum(a, manuale) { // -> esito
 /* ---------- controllo di tutta la libreria (mentre l'app è aperta, riprende alla prossima apertura) ---------- */
 var ricostruisci = rimbalzo(function () {
   if (!M.grezzi) return;
-  indicizza(M.grezzi.map(branoDa));
+  indicizza(braniScelti(M.grezzi));
   if (inMusica() && V.scheda === 'libreria' && !foglioAperto) render(); else if (S.musicaOra) renderMini();
 }, 700);
 function avviaVerifica(tutti) {
@@ -326,6 +326,7 @@ var AZD = {
       (VER.attiva ? '<button data-a="metaFerma">' + I('x', 22) + T('Ferma il controllo') + '</button>' : '<button data-a="metaAvvia">' + I('spunta', 22) + T('Correggi dati e copertine') + '</button>') +
       (n ? '<button data-a="metaControlla">' + I('coda', 22) + '<span>' + T('Da controllare') + '<small>' + n + ' ' + T('album') + '</small></span></button>' : '') +
       '<button data-a="metaAuto">' + I('aggiorna', 22) + T('Controlla i nuovi album') + (S.imp.musAuto ? '<span class="dx">' + I('spunta', 22, 2.4) + '</span>' : '') + '</button>' +
+      '<button data-a="cartPagina">' + I('cartella', 22) + '<span>' + T('Cartelle della musica') + '<small>' + (cartScelte() ? T('Scelte') : T('Tutte')) + '</small></span></button>' +
       '<button data-a="musAggiornaF">' + I('aggiorna', 22) + T('Rileggi la musica del telefono') + '</button>' +
       (fix ? '<button class="rosso" data-a="metaAnnullaTutto">' + I('indietroBase', 22) + T('Togli tutte le correzioni') + '</button>' : '') + '</div>');
   },

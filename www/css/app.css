@@ -568,3 +568,20 @@ h3.sez.mus-su .ib { color: var(--ink2); height: 44px; }
 .campi-m { display: grid; gap: 10px; margin-top: 10px; }
 .campi-m label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--ink2); }
 .campi-m .due { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cart-voce { margin: 0 0 6px; }
+.cart-albero { margin-top: 4px; }
+.cart-r { display: flex; align-items: center; min-height: 56px; padding-left: calc(var(--liv) * 18px); border-bottom: 1px solid var(--linea); }
+.cart-ap { width: 36px; height: 44px; flex: none; display: grid; place-items: center; color: var(--ink2); }
+.cart-ap svg { transform: rotate(-90deg); transition: transform .18s; }
+.cart-ap.su svg { transform: none; }
+.cart-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; text-align: left; color: var(--ink2); }
+.cart-t span { min-width: 0; }
+.cart-t b { display: block; color: var(--ink); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cart-t small { display: block; font-size: 12.5px; color: var(--ink2); }
+.cart-r.via .cart-t b { color: var(--ink3); }
+.cart-c { width: 48px; height: 48px; flex: none; position: relative; display: grid; place-items: center; color: #fff; }
+.cart-c::before { content: ""; position: absolute; inset: 12px; border-radius: 6px; border: 2px solid var(--ink3); }
+.cart-c.on::before, .cart-c.parte::before { background: var(--arancio); border-color: var(--arancio); }
+.cart-c svg { position: relative; }
+.cart-c i { position: relative; display: block; width: 12px; height: 3px; margin: auto; border-radius: 2px; background: #fff; }
+@media (prefers-reduced-motion: reduce) { .cart-ap svg { transition: none; } }

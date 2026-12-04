@@ -60,13 +60,79 @@ function indicizza(l) {
   // le copertine non trovate prima del permesso si richiedono
   Object.keys(M.cop).forEach(function (id) { if (!M.cop[id]) delete M.cop[id]; });
 }
+/* ---------- cartelle da cui prendere la musica (modello Poweramp: albero con caselle, le sottocartelle seguono) ---------- */
+/* S.imp.musCart: percorso -> true/false; vale la voce più vicina risalendo l'albero; '' = tutto; nessuna voce = tutto */
+function normCart(p) { return String(p || '').replace(/\/+$/, ''); }
+function padreCart(p) { var k = p.lastIndexOf('/'); return p ? (k > 0 ? p.slice(0, k) : '') : null; }
+function cartInclusa(p) {
+  var m = S.imp.musCart; if (!m) return true;
+  for (var c = normCart(p); c != null; c = padreCart(c)) if (m[c] != null) return m[c];
+  return true;
+}
+function cartScelte() { var m = S.imp.musCart; return !!m && Object.keys(m).some(function (k) { return m[k] === false; }); }
+function braniScelti(grezzi) {
+  var dentro = {};
+  return grezzi.filter(function (x) { var c = normCart(x.cartella); return dentro[c] != null ? dentro[c] : (dentro[c] = cartInclusa(c)); }).map(branoDa);
+}
+/* albero di tutte le cartelle con musica (anche quelle escluse) */
+function alberoCart() {
+  var nodi = { '': { p: '', figli: [], n: 0, propri: 0 } };
+  function nodo(p) {
+    if (nodi[p]) return nodi[p];
+    var n = nodi[p] = { p: p, figli: [], n: 0, propri: 0 };
+    nodo(padreCart(p)).figli.push(n);
+    return n;
+  }
+  (M.grezzi || []).forEach(function (x) {
+    var c = normCart(x.cartella), n = nodo(c); n.propri++;
+    for (var q = c; q != null; q = padreCart(q)) nodi[q].n++;
+  });
+  Object.keys(nodi).forEach(function (k) { nodi[k].figli.sort(function (a, b) { return confr(ultimaParte(a.p), ultimaParte(b.p)); }); });
+  return nodi;
+}
+function statoCart(nodo) { // 'on' | 'off' | 'parte'
+  var su = cartInclusa(nodo.p), m = S.imp.musCart || {}, misto = false;
+  (function giu(n) { n.figli.forEach(function (f) { if (misto) return; if (m[f.p] != null && m[f.p] !== su) misto = true; else giu(f); }); })(nodo);
+  return misto ? 'parte' : su ? 'on' : 'off';
+}
+function cambiaCart(p, si) {
+  var m = S.imp.musCart || (S.imp.musCart = {});
+  Object.keys(m).forEach(function (k) { if (p === '' || k.indexOf(p + '/') === 0) delete m[k]; }); // le sottocartelle seguono
+  if (p === '') { if (si) delete S.imp.musCart; else m[''] = false; }
+  else { delete m[p]; if (cartInclusa(p) !== si) m[p] = si; }
+  if (S.imp.musCart && !Object.keys(S.imp.musCart).length) delete S.imp.musCart;
+  salvaStato();
+}
+function rileggiScelte() {
+  if (M.grezzi) indicizza(braniScelti(M.grezzi));
+  render();
+  if (window.dopoLetturaMusica) dopoLetturaMusica(); // album appena inclusi: controllo dei dati, se acceso
+}
+function pagCartScelta() {
+  var h = testaSottoM(T('Cartelle della musica'));
+  if (!M.grezzi || !M.grezzi.length) return h + vuotoM(T('Nessun brano sul telefono'));
+  var nodi = alberoCart(), radice = nodi[''], aperte = M.cartAperte || (M.cartAperte = {});
+  var cima = radice.propri || radice.figli.length !== 1 ? radice.figli : radice.figli[0].figli.length ? [radice.figli[0]] : radice.figli;
+  if (cima.length === 1 && aperte[cima[0].p] == null) aperte[cima[0].p] = true; // una sola cartella principale: già aperta
+  var tutti = statoCart(radice);
+  function riga(n, liv) {
+    var st = statoCart(n), ap = !!aperte[n.p], fig = n.figli.length;
+    return '<div class="cart-r' + (st === 'off' ? ' via' : '') + '" style="--liv:' + liv + '">' +
+      (fig ? '<button class="cart-ap' + (ap ? ' su' : '') + '" data-a="cartApri" data-p="' + esc(n.p) + '">' + I('giu', 18, 2.4) + '</button>' : '<span class="cart-ap"></span>') +
+      '<button class="cart-t" data-a="' + (fig ? 'cartApri' : 'cartScegli') + '" data-p="' + esc(n.p) + '">' + I('cartella', 22) + '<span><b>' + esc(ultimaParte(n.p)) + '</b><small>' + n.n + ' ' + (n.n === 1 ? T('brano') : T('brani')) + '</small></span></button>' +
+      '<button class="cart-c ' + st + '" data-a="cartScegli" data-p="' + esc(n.p) + '">' + (st === 'on' ? I('spunta', 18, 3) : st === 'parte' ? '<i></i>' : '') + '</button></div>' +
+      (ap ? n.figli.map(function (f) { return riga(f, liv + 1); }).join('') : '');
+  }
+  return h + '<div class="mus-tasti"><button class="btn' + (tutti === 'on' ? '' : ' l') + '" data-a="cartTutte" data-v="1">' + T('Tutte') + '</button><button class="btn' + (tutti === 'off' ? '' : ' l') + '" data-a="cartTutte" data-v="">' + T('Nessuna') + '</button></div>' +
+    '<div class="cart-albero">' + cima.map(function (n) { return riga(n, 0); }).join('') + '</div>';
+}
 function caricaLib(forza) {
   if (M.prom) return M.prom;
   if (M.brani && !forza) return Promise.resolve();
   M.car = true; M.ko = false;
   return M.prom = Musica.permesso(false).then(function (si) {
     M.permesso = si;
-    if (si) return Musica.brani().then(function (l) { M.grezzi = l; indicizza(l.map(branoDa)); if (window.dopoLetturaMusica) dopoLetturaMusica(); });
+    if (si) return Musica.brani().then(function (l) { M.grezzi = l; indicizza(braniScelti(l)); if (window.dopoLetturaMusica) dopoLetturaMusica(); });
   }).catch(function (e) { M.ko = true; console.warn(e); }).then(function () {
     M.car = false; M.prom = null;
     if (inMusica() && V.scheda === 'libreria') render(); else if (S.musicaOra) renderMini();
@@ -314,14 +380,16 @@ function pagMusica(m) {
   }
   if (M.ko && !M.brani) return h + vuotoM(T('Musica non leggibile'), '<button class="btn l" data-a="musAggiorna">' + T('Riprova') + '</button>');
   if (!M.brani) { if (!M.car) caricaLib(); return h + '<div class="vuoto"><div class="carica"></div></div>'; }
-  if (!M.brani.length && M.f !== 'playlist') return h + vuotoM(T('Nessun brano sul telefono'), '<button class="btn l" data-a="musAggiorna">' + T('Aggiorna') + '</button>');
   var s = sottoM();
+  if (s && s.t === 'scegliCart') return h + pagCartScelta();
+  if (!M.brani.length && M.f !== 'playlist') return h + (M.grezzi && M.grezzi.length ? vuotoM(T('Nessuna cartella scelta'), '<button class="btn" data-a="cartPagina">' + T('Scegli le cartelle') + '</button>') :
+    vuotoM(T('Nessun brano sul telefono'), '<button class="btn l" data-a="musAggiorna">' + T('Aggiorna') + '</button>'));
   if (s) return h + pagSottoM(s, m);
   h += barraVer();
   if (M.f === 'cerca') return h + '<input class="campo" id="campo-mus" type="search" enterkeyhint="search" placeholder="' + T('Brano, artista o album') + '" value="' + esc(M.q) + '"><div id="ris-m" style="margin-top:8px">' + risMusicaHtml() + '</div>';
   if (M.f === 'album') return h + grigliaAlbum(Object.keys(M.album).map(function (k) { return M.album[k]; }).sort(function (a, b) { return confr(a.nome, b.nome); }), m);
   if (M.f === 'artisti') return h + Object.keys(M.artisti).map(function (k) { return M.artisti[k]; }).sort(function (a, b) { return (a.k ? 0 : 1) - (b.k ? 0 : 1) || confr(a.nome, b.nome); }).map(rigaArtista).join('');
-  if (M.f === 'cartelle') return h + Object.keys(M.cartelle).sort(confr).map(function (k) { return rigaCartella(M.cartelle[k]); }).join('');
+  if (M.f === 'cartelle') return h + '<button class="voce cart-voce" data-a="cartPagina">' + I('cartella', 22) + '<span class="t">' + T('Cartelle della musica') + '</span><span class="v">' + (cartScelte() ? T('Scelte') : T('Tutte')) + '</span></button>' + Object.keys(M.cartelle).sort(confr).map(function (k) { return rigaCartella(M.cartelle[k]); }).join('');
   if (M.f === 'playlist') {
     var pl = elencoPl();
     return h + (pl.length ? pl.map(rigaPl).join('') : vuotoM(T('Nessuna playlist'))) +
@@ -426,6 +494,13 @@ var AZM = {
     c = $('#chips-m'); if (c) c.scrollLeft = sc;
   },
   musSu: function () { musicaIndietro(); },
+  cartPagina: function () { var go = function () { if (!(sottoM() && sottoM().t === 'scegliCart')) apriM('scegliCart', ''); }; if (foglioAperto) chiudiFoglio().then(go); else go(); },
+  cartApri: function (el) { var p = el.dataset.p, a = M.cartAperte || (M.cartAperte = {}); a[p] = !a[p]; render(); },
+  cartScegli: function (el) {
+    var p = el.dataset.p, n = alberoCart()[p]; if (!n) return;
+    cambiaCart(p, statoCart(n) !== 'on'); rileggiScelte();
+  },
+  cartTutte: function (el) { cambiaCart('', !!el.dataset.v); rileggiScelte(); },
   musAltri: function () { M.quante += 300; render(); },
   musAggiorna: function () { M.permesso = null; caricaLib(true); render(); },
   musPermesso: function () {
