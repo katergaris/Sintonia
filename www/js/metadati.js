@@ -61,7 +61,7 @@ function copCAA(rel, rg) { // indirizzo della copertina anteriore 500 px, o ''
   return jsonDa(META.caa + 'release/' + rel).then(da, function () { return ''; }).then(function (u) {
     if (u || !rg) return u;
     return jsonDa(META.caa + 'release-group/' + rg).then(da, function () { return ''; });
-  }).then(function (u) { return String(u || '').replace(/^http:/, 'https:'); });
+  }).then(function (u) { return String(u || '').replace(/^http:(\/\/[\w.-]*archive\.org\/)/, 'https:$1'); }); // senza https Android non le scarica
 }
 function copItunes(album, artista, quante) { // [{url, album, artista}] in ordine di somiglianza
   var q = encodeURIComponent((artista ? artista + ' ' : '') + album);
