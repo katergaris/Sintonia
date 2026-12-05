@@ -528,6 +528,7 @@ var AZD = {
   musMenu: function () {
     var n = nProposte(), fix = Object.keys(S.musicaFix).length + Object.keys(S.musicaAlb).filter(function (k) { return S.musicaAlb[k].cop; }).length;
     apriFoglio('<h2>' + T('Musica') + '</h2><div class="menu-v">' +
+      (M.f === 'preferiti' && !M.pila.length ? '<button data-a="nuovaCartella">' + I('cartella', 22) + T('Nuova cartella') + '</button><button data-a="selInizia">' + I('selezione', 22) + T('Seleziona') + '</button>' : '') +
       (VER.attiva ? '<button data-a="metaFerma">' + I('x', 22) + T('Ferma il controllo') + '</button>' : '<button data-a="metaAvvia">' + I('spunta', 22) + T('Correggi dati e copertine') + '</button>') +
       (n ? '<button data-a="metaControlla">' + I('coda', 22) + '<span>' + T('Da controllare') + '<small>' + n + ' ' + T('album') + '</small></span></button>' : '') +
       '<button data-a="metaAuto">' + I('aggiorna', 22) + T('Controlla i nuovi album') + (S.imp.musAuto ? '<span class="dx">' + I('spunta', 22, 2.4) + '</span>' : '') + '</button>' +

@@ -100,7 +100,7 @@ const path = require('path');
   await foto('6-altro');
   await clic('[data-a="musSchede"]'); await att(300);
   await clic('#foglio [data-a="musSchedaOn"][data-k="cartelle"]'); await att(200);
-  await clic('#foglio [data-a="musSchedaGiu"][data-i="0"]'); await att(200);
+  await pg.evaluate(() => { const i = schedeM().findIndex(x => x.k === 'album'); document.querySelector('#foglio [data-a="musSchedaGiu"][data-i="' + i + '"]').click(); }); await att(200);
   await foto('7-schede');
   await pg.evaluate(() => chiudiFoglio()); await att(300);
   await clic('#schede [data-v="libreria"]'); await att(300);

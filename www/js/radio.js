@@ -183,9 +183,9 @@ function copR(r) {
   return '<div class="cop cop-r" style="--c:' + coloreR(r.titolo) + '"><span class="nr">' + esc(r.titolo) + '</span>' +
     (r.img ? '<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="' + esc(r.img) + '" onload="this.parentNode.classList.add(\'logo\')" onerror="this.className=\'rotta\'" alt="">' : '') + '</div>';
 }
-function copEl(id) { return S.radio[id] ? copR(S.radio[id]) : cop(S.podcast[id]); } // podcast o radio, per cartelle ed elenchi
-function apriEl(id) { return S.radio[id] ? 'radioTocco' : 'apriPod'; }
-function titoloEl(id) { var x = S.podcast[id] || S.radio[id]; return x ? x.titolo : ''; }
+function copEl(id) { return S.prefM[id] ? copPref(id) : S.radio[id] ? copR(S.radio[id]) : cop(S.podcast[id]); } // podcast o radio, per cartelle ed elenchi
+function apriEl(id) { return S.prefM[id] ? 'musPrefApri' : S.radio[id] ? 'radioTocco' : 'apriPod'; }
+function titoloEl(id) { if (S.prefM[id]) return S.prefM[id].nome; var x = S.podcast[id] || S.radio[id]; return x ? x.titolo : ''; }
 function attrRadio(id) { return S.radio[id] ? ' data-radio="' + id + '"' : ''; }
 function celRadio(o, m, k) {
   var r = S.radio[o.id], on = r.id === S.radioOra && playing, fs = 'font-size:' + Math.round(m.cw / 5) + 'px';
