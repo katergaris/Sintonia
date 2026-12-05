@@ -534,13 +534,14 @@ public class PlayerPlugin extends Plugin {
     public void musicaBrani(PluginCall call) {
         if (getPermissionState(aliasMusica()) != PermissionState.GRANTED) { call.reject("permesso"); return; }
         poolCopertine.submit(() -> {
-            boolean nuovo = Build.VERSION.SDK_INT >= 29;
+            boolean nuovo = Build.VERSION.SDK_INT >= 29, generi = Build.VERSION.SDK_INT >= 30;
             String[] col = {
                     MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST,
                     MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.ALBUM_ID, MediaStore.Audio.Media.DURATION,
                     MediaStore.Audio.Media.TRACK, MediaStore.Audio.Media.YEAR,
                     nuovo ? MediaStore.Audio.Media.RELATIVE_PATH : MediaStore.Audio.Media.DATA,
-                    MediaStore.Audio.Media.DATE_ADDED };
+                    MediaStore.Audio.Media.DATE_ADDED,
+                    generi ? MediaStore.Audio.Media.GENRE : MediaStore.Audio.Media.TITLE };
             JSArray l = new JSArray();
             try (Cursor c = getContext().getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, col,
                     MediaStore.Audio.Media.IS_MUSIC + " != 0", null, null)) {
@@ -562,6 +563,7 @@ public class PlayerPlugin extends Plugin {
                     }
                     o.put("cartella", p);
                     o.put("aggiunto", c.getLong(9));
+                    if (generi) { String g = c.getString(10); o.put("genere", g != null ? g : ""); }
                     l.put(o);
                 }
             } catch (Exception e) {
@@ -579,19 +581,21 @@ public class PlayerPlugin extends Plugin {
     public void musicaCopertine(PluginCall call) {
         JSArray ids = call.getArray("ids", new JSArray());
         JSArray brani = call.getArray("brani", new JSArray()); // un brano per album, se l'album non ha la sua miniatura
+        // perBrano: brani senza un album vero (Android usa il nome della cartella): immagine del singolo file, chiave "b<id>"
+        boolean perBrano = call.getBoolean("perBrano", false);
         poolCopertine.submit(() -> {
             JSObject r = new JSObject();
             File dir = new File(getContext().getFilesDir(), "album");
             if (!dir.exists()) dir.mkdirs();
             for (int i = 0; i < ids.length(); i++) {
-                long id = ids.optLong(i, -1);
-                if (id < 0) continue;
-                String k = String.valueOf(id);
+                long id = perBrano ? -1 : ids.optLong(i, -1);
+                if (id < 0 && !perBrano) continue;
+                String k = perBrano ? "b" + brani.optLong(i, -1) : String.valueOf(id);
                 File f = new File(dir, k + ".jpg");
                 if (f.exists()) { r.put(k, f.getAbsolutePath()); continue; }
                 try {
                     Bitmap b = null;
-                    try {
+                    if (!perBrano) try {
                         if (Build.VERSION.SDK_INT >= 29) {
                             b = getContext().getContentResolver().loadThumbnail(
                                     ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, id), new Size(360, 360), null);

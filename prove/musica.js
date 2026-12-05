@@ -89,8 +89,8 @@ const path = require('path');
 
   while (await pg.evaluate(() => M.pila.length)) { await clic('[data-a="musSu"]'); await att(200); } // nelle pagine interne le schede non ci sono
   await clic('[data-a="musFiltro"][data-v="brani"]'); await att(300);
-  v('brani: 20 e tasti Riproduci/Casuale', await pg.evaluate(() => document.querySelectorAll('.riga.mus').length === 20 && document.querySelectorAll('.mus-tasti button').length === 2));
-  await clic('.mus-tasti [data-casuale]'); await att(500);
+  v('brani: 20 e tasto Casuale fisso', await pg.evaluate(() => document.querySelectorAll('.riga.mus').length === 20 && !!document.querySelector('.fab[data-a="musCasualeTutti"]')));
+  await clic('.fab[data-a="musCasualeTutti"]'); await att(500);
   v('casuale su tutti i brani', await pg.evaluate(() => S.musicaOra.casuale && S.musicaOra.ids.length === 20));
   await clic('[data-a="musFiltro"][data-v="cartelle"]'); await att(300);
   v('cartelle: 3', await pg.evaluate(() => document.querySelectorAll('.riga[data-t="cartella"]').length === 3));
@@ -105,7 +105,7 @@ const path = require('path');
   await pg.evaluate(() => window._indietro()); await att(300);
   v('indietro: elenco delle playlist', await pg.evaluate(() => !M.pila.length && M.f === 'playlist'));
 
-  await clic('.testa [data-a="musFiltro"][data-v="cerca"]'); await att(300);
+  await clic('#schede [data-v="cerca"]'); await att(300);
   await pg.fill('#campo-mus', 'dal vivo'); await att(500);
   v('ricerca "dal vivo": 5 brani', await pg.evaluate(() => document.querySelectorAll('#ris-m .riga.mus').length === 5));
   await foto('12-cerca');
