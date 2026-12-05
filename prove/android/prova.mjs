@@ -165,7 +165,7 @@ await prova('Dati della musica', async () => {
   v('file non toccati dal controllo', /Brano 21/.test(sh('content query --uri content://media/external/audio/media --projection title')));
   await aspetta(800); foto('musica-corretta');
   const a2 = await js(() => Object.values(M.album).find(a => a.oAlbum === 'Album 2').id);
-  await tocca(`.alb[data-v="${a2}"]`); await aspetta(500); await tocca('[data-a="metaAlbMenu"]'); await aspetta(500); await tocca('#foglio [data-a="metaScrivi"]'); await aspetta(500); await tocca('#foglio [data-a="confSi"]'); await aspetta(2500);
+  await tocca(`.alb[data-v="${a2}"]`); await aspetta(500); await tocca('.testa [data-a="musMenuEl"]'); await aspetta(500); await tocca('#foglio [data-a="metaScrivi"]'); await aspetta(500); await tocca('#foglio [data-a="confSi"]'); await aspetta(2500);
   foto('musica-permesso-scrittura'); const t = toccaTesto(/^(Allow|Consenti|ALLOW)$/); console.log('conferma di sistema:', t);
   v('conferma di Android per modificare i file', !!t);
   let ok = false; for (let i = 0; i < 12 && !ok; i++) { await aspetta(2500); ok = /Bràno 21/.test(sh('content query --uri content://media/external/audio/media --projection title')); }
