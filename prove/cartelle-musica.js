@@ -32,27 +32,27 @@ const path = require('path');
   await clic('[data-a="musFiltro"][data-v="cartelle"]'); await att();
   v('scheda Cartelle: voce "Cartelle della musica" = Tutte', await pg.evaluate(() => /Tutte/.test(document.querySelector('.cart-voce').textContent)));
   await clic('.cart-voce'); await att();
-  v('albero: 3 cartelle principali', await pg.evaluate(() => document.querySelectorAll('.cart-r').length === 3));
+  v('albero: 3 cartelle principali', await pg.evaluate(() => document.querySelectorAll('.mc-r').length === 3));
   await foto('1-albero');
   // tolgo Recordings
-  await clic('.cart-c[data-p="Recordings"]'); await att();
+  await clic('.mc-c[data-p="Recordings"]'); await att();
   v('Recordings tolta: 11 brani', await nBrani() === 11);
-  v('casella di Recordings vuota e nome spento', await pg.evaluate(() => document.querySelector('.cart-c[data-p="Recordings"]').className === 'cart-c off' && document.querySelector('.cart-c[data-p="Recordings"]').closest('.cart-r').classList.contains('via')));
+  v('casella di Recordings vuota e nome spento', await pg.evaluate(() => document.querySelector('.mc-c[data-p="Recordings"]').className === 'mc-c off' && document.querySelector('.mc-c[data-p="Recordings"]').closest('.mc-r').classList.contains('via')));
   // apro Music e Artista A, tolgo Secondo album
-  await clic('.cart-ap[data-p="Music"]'); await att();
-  await clic('.cart-ap[data-p="Music/Artista A"]'); await att();
-  v('Music aperta con le sottocartelle', await pg.evaluate(() => !!document.querySelector('.cart-c[data-p="Music/Artista A/Secondo album"]')));
-  await clic('.cart-c[data-p="Music/Artista A/Secondo album"]'); await att();
+  await clic('.mc-ap[data-p="Music"]'); await att();
+  await clic('.mc-ap[data-p="Music/Artista A"]'); await att();
+  v('Music aperta con le sottocartelle', await pg.evaluate(() => !!document.querySelector('.mc-c[data-p="Music/Artista A/Secondo album"]')));
+  await clic('.mc-c[data-p="Music/Artista A/Secondo album"]'); await att();
   v('Secondo album tolto: 8 brani', await nBrani() === 8);
-  v('Music e Artista A a metà', await pg.evaluate(() => /parte/.test(document.querySelector('.cart-c[data-p="Music"]').className) && /parte/.test(document.querySelector('.cart-c[data-p="Music/Artista A"]').className)));
+  v('Music e Artista A a metà', await pg.evaluate(() => /parte/.test(document.querySelector('.mc-c[data-p="Music"]').className) && /parte/.test(document.querySelector('.mc-c[data-p="Music/Artista A"]').className)));
   await foto('2-a-meta');
   // tocco su Music a metà: diventa tutta inclusa
-  await clic('.cart-c[data-p="Music"]'); await att();
+  await clic('.mc-c[data-p="Music"]'); await att();
   v('Music a metà → tutta inclusa: 11 brani', await nBrani() === 11 && await pg.evaluate(() => !S.imp.musCart['Music/Artista A/Secondo album'] && S.imp.musCart['Music/Artista A/Secondo album'] !== false));
   // Nessuna, poi solo Music
   await clic('[data-a="cartTutte"][data-v=""]'); await att();
   v('Nessuna: 0 brani', await nBrani() === 0);
-  await clic('.cart-c[data-p="Music"]'); await att();
+  await clic('.mc-c[data-p="Music"]'); await att();
   v('solo Music: 9 brani', await nBrani() === 9);
   v('Music in, Download fuori', await pg.evaluate(() => cartInclusa('Music/Artista B') && !cartInclusa('Download')));
   await foto('3-solo-music');

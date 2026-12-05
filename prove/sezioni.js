@@ -32,6 +32,11 @@ const path = require('path');
   await pg.waitForSelector('text=Importazione finita', { timeout: 20000 });
   await pg.evaluate(() => { nascondiFoglio(); STRATI = []; });
 
+  // --- cartelle dei podcast: titolo basso, copertine dentro il riquadro (stili della Musica che si sovrapponevano)
+  await pg.evaluate(() => { const p = Object.keys(S.podcast); creaCartella('Uno', p.slice(0, 4)); creaCartella('Due', p.slice(4, 9)); S.ordine.forEach(o => { if (o.t === 'c') o.dim = S.cartelle[o.id].nome === 'Uno' ? 'grande' : 'larga'; }); S.imp.colonne = 4; render(); });
+  await att(300);
+  v('cartelle dei podcast: titolo alto meno di 30 px e copertine dentro', await pg.evaluate(() => [...document.querySelectorAll('#griglia .cart')].every(c => { const t = c.querySelector('.cart-t').getBoundingClientRect(), r = c.getBoundingClientRect(); return t.height < 30 && [...c.querySelectorAll('.in > *')].every(x => x.getBoundingClientRect().bottom <= r.bottom + 1); })));
+  await pg.evaluate(() => { S.imp.colonne = 3; render(); });
   // --- podcast
   v('podcast: 5 schede', await schede() === 'libreria,novita,coda,download,altro');
   await clic('[data-a="scheda"][data-v="altro"]'); await att();

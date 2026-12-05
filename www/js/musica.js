@@ -137,14 +137,14 @@ function pagCartScelta() {
   var tutti = statoCart(radice);
   function riga(n, liv) {
     var st = statoCart(n), ap = !!aperte[n.p], fig = n.figli.length;
-    return '<div class="cart-r' + (st === 'off' ? ' via' : '') + '" style="--liv:' + liv + '">' +
-      (fig ? '<button class="cart-ap' + (ap ? ' su' : '') + '" data-a="cartApri" data-p="' + esc(n.p) + '">' + I('giu', 18, 2.4) + '</button>' : '<span class="cart-ap"></span>') +
-      '<button class="cart-t" data-a="' + (fig ? 'cartApri' : 'cartScegli') + '" data-p="' + esc(n.p) + '">' + I('cartella', 22) + '<span><b>' + esc(ultimaParte(n.p)) + '</b><small>' + n.n + ' ' + (n.n === 1 ? T('brano') : T('brani')) + '</small></span></button>' +
-      '<button class="cart-c ' + st + '" data-a="cartScegli" data-p="' + esc(n.p) + '">' + (st === 'on' ? I('spunta', 18, 3) : st === 'parte' ? '<i></i>' : '') + '</button></div>' +
+    return '<div class="mc-r' + (st === 'off' ? ' via' : '') + '" style="--liv:' + liv + '">' +
+      (fig ? '<button class="mc-ap' + (ap ? ' su' : '') + '" data-a="cartApri" data-p="' + esc(n.p) + '">' + I('giu', 18, 2.4) + '</button>' : '<span class="mc-ap"></span>') +
+      '<button class="mc-t" data-a="' + (fig ? 'cartApri' : 'cartScegli') + '" data-p="' + esc(n.p) + '">' + I('cartella', 22) + '<span><b>' + esc(ultimaParte(n.p)) + '</b><small>' + n.n + ' ' + (n.n === 1 ? T('brano') : T('brani')) + '</small></span></button>' +
+      '<button class="mc-c ' + st + '" data-a="cartScegli" data-p="' + esc(n.p) + '">' + (st === 'on' ? I('spunta', 18, 3) : st === 'parte' ? '<i></i>' : '') + '</button></div>' +
       (ap ? n.figli.map(function (f) { return riga(f, liv + 1); }).join('') : '');
   }
   return h + '<div class="mus-tasti"><button class="btn' + (tutti === 'on' ? '' : ' l') + '" data-a="cartTutte" data-v="1">' + T('Tutte') + '</button><button class="btn' + (tutti === 'off' ? '' : ' l') + '" data-a="cartTutte" data-v="">' + T('Nessuna') + '</button></div>' +
-    '<div class="cart-albero">' + cima.map(function (n) { return riga(n, 0); }).join('') + '</div>';
+    '<div class="mc-albero">' + cima.map(function (n) { return riga(n, 0); }).join('') + '</div>';
 }
 function caricaLib(forza) {
   if (M.prom) return M.prom;
@@ -295,7 +295,7 @@ function nomeLista() {
 function ultimaParte(p) { var l = String(p || '').split('/').filter(Boolean); return l[l.length - 1] || T('Memoria del telefono'); }
 function risultatiM() {
   var q = M.q.trim().toLowerCase(); if (!q || !M.brani) return [];
-  return M.brani.filter(function (b) { return (b.titolo + ' ' + b.artista + ' ' + b.album).toLowerCase().indexOf(q) >= 0; }).slice(0, 300);
+  return M.brani.filter(function (b) { return (b.titolo + ' ' + b.artista + ' ' + b.album).toLowerCase().indexOf(q) >= 0; });
 }
 
 /* ---------- riproduzione ---------- */
@@ -536,7 +536,7 @@ function tastiLista(n) {
   return n ? '<div class="mus-tasti"><button class="btn" data-a="musTutti">' + I('play', 18) + ' ' + T('Riproduci') + '</button><button class="btn l" data-a="musTutti" data-casuale="1">' + I('mischia', 18) + ' ' + T('Casuale') + '</button></div>' : '';
 }
 function righeBrani(l, modo, lettere) {
-  var n = lettere ? l.length : M.quante; // nella scheda Brani tutto l'elenco, per lo scorrimento veloce
+  var n = l.length; // sempre l'elenco completo (le righe fuori schermo non costano: content-visibility)
   return l.slice(0, n).map(function (b, i) { return rigaBrano(b, i, modo, lettere); }).join('') +
     (l.length > n ? '<button class="btn l" style="width:100%;margin-top:12px" data-a="musAltri">' + T('Altri') + ' ' + Math.min(300, l.length - n) + '</button>' : '');
 }
@@ -619,7 +619,7 @@ function righeAlbum(a) {
   var dischi = {}; a.brani.forEach(function (b) { dischi[b.disco] = 1; });
   if (Object.keys(dischi).length < 2) return righeBrani(a.brani, 'album');
   var html = '', prima = null;
-  a.brani.slice(0, M.quante).forEach(function (b, i) {
+  a.brani.forEach(function (b, i) {
     if (b.disco !== prima) { prima = b.disco; html += '<h3 class="sez mus-disco">' + I('nota', 16) + ' ' + T('Disco') + ' ' + (b.disco || 1) + '</h3>'; }
     html += rigaBrano(b, i, 'album');
   });
