@@ -17,6 +17,9 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Copia di sicurezza|Backup|Copia de seguridad|Sauvegarde|Sicherung
+Dati e copertine|Tags and covers|Datos y portadas|Infos et pochettes|Daten und Cover
+Lettura della musica|Reading your music|Leyendo la música|Lecture de la musique|Musik wird gelesen
 A fine coda|At end of queue|Al acabar la cola|En fin de file|Am Ende der Warteschlange
 Aggiorna i podcast|Refresh podcasts|Actualizar podcasts|Actualiser les podcasts|Podcasts aktualisieren
 Aggiornamenti|Updates|Actualizaciones|Mises à jour|Aktualisierung

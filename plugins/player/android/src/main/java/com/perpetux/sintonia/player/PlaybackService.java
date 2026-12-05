@@ -20,11 +20,16 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
+import androidx.media3.extractor.mp3.Mp3Extractor;
 import androidx.media3.extractor.metadata.icy.IcyInfo;
 import androidx.media3.extractor.metadata.id3.ChapterFrame;
 import androidx.media3.extractor.metadata.id3.Id3Frame;
@@ -234,6 +239,73 @@ public class PlaybackService extends MediaSessionService {
         }
     };
 
+    // ---------- posizione delle puntate, salvata dal servizio stesso ----------
+    // L'app (WebView) in secondo piano può essere fermata o uccisa dal sistema mentre l'audio continua:
+    // qui la posizione si scrive ogni 5 s in ascolto, a ogni pausa o salto e alla chiusura; l'app la rilegge all'avvio.
+    static final String POSIZIONI = "sintonia-posizioni";
+
+    private void salvaPosizione() {
+        if (player == null) return;
+        MediaItem m = player.getCurrentMediaItem();
+        if (m == null || !m.mediaId.startsWith("e") || player.getPlaybackState() == Player.STATE_IDLE) return;
+        long d = player.getDuration();
+        getSharedPreferences(POSIZIONI, 0).edit()
+                .putString(m.mediaId, player.getCurrentPosition() + "|" + System.currentTimeMillis() + "|" + (d > 0 ? d : 0))
+                .apply();
+    }
+
+    private final Runnable battitoPos = new Runnable() {
+        @Override public void run() {
+            salvaPosizione();
+            if (player != null && player.isPlaying()) main.postDelayed(this, 5000);
+        }
+    };
+
+    private final Player.Listener ascoltaPos = new Player.Listener() {
+        @Override public void onIsPlayingChanged(boolean si) {
+            main.removeCallbacks(battitoPos);
+            if (si) main.postDelayed(battitoPos, 5000); else salvaPosizione();
+        }
+        @Override public void onPositionDiscontinuity(@NonNull Player.PositionInfo prima, @NonNull Player.PositionInfo dopo, int motivo) {
+            if (motivo == Player.DISCONTINUITY_REASON_SEEK || motivo == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) salvaPosizione();
+        }
+    };
+
+    /** File sul telefono: indice dei tempi costruito leggendo il file, quindi posizione esatta anche negli mp3 a bitrate
+     *  variabile senza intestazione Xing (con la stima a bitrate costante si sbagliava di minuti).
+     *  In streaming resta la stima: l'indice obbligherebbe a scaricare tutto fino al punto di ripresa. */
+    private static final class SceltaSorgente implements MediaSource.Factory {
+        private final MediaSource.Factory rete, locale;
+
+        SceltaSorgente(DataSource.Factory dati) {
+            rete = new DefaultMediaSourceFactory(dati, new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true));
+            locale = new DefaultMediaSourceFactory(dati, new DefaultExtractorsFactory()
+                    .setConstantBitrateSeekingEnabled(true)
+                    .setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING));
+        }
+
+        @NonNull @Override
+        public MediaSource.Factory setDrmSessionManagerProvider(@NonNull DrmSessionManagerProvider p) {
+            rete.setDrmSessionManagerProvider(p); locale.setDrmSessionManagerProvider(p); return this;
+        }
+
+        @NonNull @Override
+        public MediaSource.Factory setLoadErrorHandlingPolicy(@NonNull LoadErrorHandlingPolicy p) {
+            rete.setLoadErrorHandlingPolicy(p); locale.setLoadErrorHandlingPolicy(p); return this;
+        }
+
+        @NonNull @Override
+        public int[] getSupportedTypes() { return rete.getSupportedTypes(); }
+
+        @NonNull @Override
+        public MediaSource createMediaSource(@NonNull MediaItem m) {
+            Uri u = m.localConfiguration != null ? m.localConfiguration.uri : null;
+            String sc = u != null ? u.getScheme() : null;
+            boolean sulTelefono = "file".equals(sc) || "content".equals(sc);
+            return (sulTelefono ? locale : rete).createMediaSource(m);
+        }
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -249,8 +321,7 @@ public class PlaybackService extends MediaSessionService {
         player = new ExoPlayer.Builder(this)
                 // molti mp3 dei podcast (megaphone, con pubblicità inserita) non hanno l'intestazione Xing/Info:
                 // senza il salto a bitrate costante Media3 li considera non posizionabili e riparte sempre da 0
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(dati,
-                        new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)))
+                .setMediaSourceFactory(new SceltaSorgente(dati))
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
@@ -263,6 +334,7 @@ public class PlaybackService extends MediaSessionService {
 
         player.addListener(ascoltaRadio);
         player.addListener(ascoltaVoce);
+        player.addListener(ascoltaPos);
         final ExoPlayer p = player;
         Player conSalti = new ForwardingPlayer(p) {
             // musica: brano precedente/successivo; radio: preferita; puntate: salti indietro/avanti
@@ -301,6 +373,7 @@ public class PlaybackService extends MediaSessionService {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
+        salvaPosizione();
         if (player == null || !player.getPlayWhenReady() || player.getMediaItemCount() == 0) {
             stopSelf();
         }
@@ -308,6 +381,7 @@ public class PlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        salvaPosizione();
         main.removeCallbacksAndMessages(null);
         if (effetto != null) { effetto.release(); effetto = null; }
         if (session != null) {

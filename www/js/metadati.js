@@ -330,11 +330,11 @@ var AZD = {
       '<button data-a="musAggiornaF">' + I('aggiorna', 22) + T('Rileggi la musica del telefono') + '</button>' +
       (fix ? '<button class="rosso" data-a="metaAnnullaTutto">' + I('indietroBase', 22) + T('Togli tutte le correzioni') + '</button>' : '') + '</div>');
   },
-  musAggiornaF: function () { chiudiFoglio().then(function () { M.permesso = null; caricaLib(true); render(); }); },
-  metaAvvia: function () { chiudiFoglio().then(function () { M.f = M.f === 'cerca' ? 'album' : M.f; M.pila = []; render(); avviaVerifica(false); }); },
+  musAggiornaF: function () { chiudiFoglio().then(function () { M.permesso = null; caricaLib(true); render(); toast(T('Lettura della musica')); }); },
+  metaAvvia: function () { (foglioAperto ? chiudiFoglio() : Promise.resolve()).then(function () { if (V.scheda !== 'libreria') vaiScheda('libreria'); M.f = M.f === 'cerca' ? 'album' : M.f; M.pila = []; render(); avviaVerifica(false); }); },
   metaFerma: function () { if (foglioAperto) chiudiFoglio(); VER.ferma = true; S.imp.musVerifica = false; salvaStato(); toast(T('Controllo fermato')); },
-  metaAuto: function () { S.imp.musAuto = !S.imp.musAuto; salvaStato(); chiudiFoglio().then(function () { toast(S.imp.musAuto ? T('I nuovi album si controllano da soli') : T('Controllo dei nuovi album spento')); }); },
-  metaControlla: function () { var go = function () { M.pila = [{ t: 'controlla', v: '' }]; M.quante = 150; V.anim = 'avanti'; render(); vista.scrollTop = 0; }; if (foglioAperto) chiudiFoglio().then(go); else go(); },
+  metaAuto: function () { S.imp.musAuto = !S.imp.musAuto; salvaStato(); if (V.scheda === 'altro') render(); chiudiFoglio().then(function () { toast(S.imp.musAuto ? T('I nuovi album si controllano da soli') : T('Controllo dei nuovi album spento')); }); },
+  metaControlla: function () { var go = function () { if (V.scheda !== 'libreria' || V.pila.length) vaiScheda('libreria'); M.pila = []; if (M.f === 'cerca') M.f = 'album'; apriM('controlla', ''); }; if (foglioAperto) chiudiFoglio().then(go); else go(); },
   metaApplica: function (el) {
     var p = S.musicaProp[el.dataset.k]; if (!p) return;
     applicaProposta(p, false); S.musicaVer[p.k] = { q: Date.now(), e: 'manuale' }; salvaStato(); ricostruisci(); render();

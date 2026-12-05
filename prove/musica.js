@@ -87,6 +87,7 @@ const path = require('path');
   await clic('#foglio [data-a="musInPlV"]'); await att(400);
   v('aggiunto alla playlist esistente', await pg.evaluate(() => Object.values(S.playlist)[0].k.length === 2));
 
+  while (await pg.evaluate(() => M.pila.length)) { await clic('[data-a="musSu"]'); await att(200); } // nelle pagine interne le schede non ci sono
   await clic('[data-a="musFiltro"][data-v="brani"]'); await att(300);
   v('brani: 20 e tasti Riproduci/Casuale', await pg.evaluate(() => document.querySelectorAll('.riga.mus').length === 20 && document.querySelectorAll('.mus-tasti button').length === 2));
   await clic('.mus-tasti [data-casuale]'); await att(500);

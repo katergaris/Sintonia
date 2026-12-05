@@ -45,11 +45,29 @@ Sistema.onIndietro(function () {
   Sistema.esci();
 });
 function apri(p) { V.anim = 'avanti'; V.selEp = null; V.cercaEp = null; V.pila.push(p); apriStrato('pagina'); render(); vista.scrollTop = 0; }
+var scorriSchede = {}; // posizione di ogni scheda di ogni sezione, ritrovata tornandoci
+function chiaveScorri(s) { return (S.imp.sezione || 'podcast') + ':' + s; }
 function vaiScheda(s) {
   var n = STRATI.length;
+  if (s === 'cerca') { vaiCercaSez(); return; }
+  if (!V.pila.length) scorriSchede[chiaveScorri(V.scheda)] = vista.scrollTop;
   if (n) { STRATI = []; ignoraPop = 1; history.go(-n); nascondiFoglio(); $('#lettore').classList.remove('aperto'); $('#cartella').classList.remove('aperto'); V.cartella = null; }
-  if (s !== V.scheda || V.pila.length) V.anim = 'scheda';
+  var stessa = s === V.scheda && !V.pila.length;
+  if (!stessa) V.anim = 'scheda';
+  // dalla ricerca di radio o musica la Libreria torna all'elenco
+  if (s === 'libreria' && filtroCercaSez()) { if (inRadio()) { VR.f = 'pref'; VR.sotto = null; } else { M.f = M.fPrima || 'album'; } }
   V.pila = []; V.scheda = s; V.riordina = false; V.sel = null; V.selEp = null;
+  render();
+  // un secondo tocco sulla scheda già aperta riporta in cima, come nelle app di Android
+  vista.scrollTop = stessa ? 0 : scorriSchede[chiaveScorri(s)] || 0;
+}
+function vaiCercaSez() {
+  if (!V.pila.length && V.scheda === 'libreria' && filtroCercaSez()) return;
+  if (!V.pila.length) scorriSchede[chiaveScorri(V.scheda)] = vista.scrollTop;
+  if (STRATI.length) { var n = STRATI.length; STRATI = []; ignoraPop = 1; history.go(-n); nascondiFoglio(); $('#lettore').classList.remove('aperto'); $('#cartella').classList.remove('aperto'); V.cartella = null; }
+  V.pila = []; V.scheda = 'libreria'; V.sel = null; V.anim = 'scheda';
+  if (inRadio()) { VR.f = 'cerca'; VR.sotto = null; }
+  else if (inMusica()) { if (M.f !== 'cerca') M.fPrima = M.f; M.f = 'cerca'; M.pila = []; M.quante = 150; }
   render(); vista.scrollTop = 0;
 }
 
@@ -579,31 +597,57 @@ function ordinePodcast() {
 function seg(az, valori, att) {
   return '<div class="seg">' + valori.map(function (v) { return '<button class="' + (String(v[0]) === String(att) ? 'on' : '') + '" data-a="' + az + '" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>';
 }
+/* Altro: prima le impostazioni della sezione in cui si è, poi quelle di tutta l'app */
 function pagAltro() {
+  return testa(T('Altro')) + (inMusica() ? altroMusica() : inRadio() ? altroRadio() : altroPodcast()) + altroComune();
+}
+function altroPodcast() {
   var ult = S.imp.ultimoAgg ? dataBreve(S.imp.ultimoAgg) + ' ' + new Date(S.imp.ultimoAgg).toTimeString().slice(0, 5) : '';
-  return testa(T('Altro')) +
-    '<h3 class="sez">' + T('Libreria') + '</h3><div class="lista">' +
+  return '<h3 class="sez">' + T('Podcast') + '</h3><div class="lista">' +
+    '<button class="voce" data-a="aggiornaTutti">' + I('aggiorna', 22) + '<span class="t">' + T('Aggiorna i podcast') + '</span><span class="v">' + (V.aggiornando ? '<div class="carica"></div>' : ult) + '</span></button>' +
     '<button class="voce" data-a="segnalibri">' + I('segnalibro', 22) + '<span class="t">' + T('Segnalibri') + '</span><span class="v">' + S.segnalibri.filter(function (s) { return puntata(s.eid); }).length + '</span></button>' +
+    '<button class="voce" data-a="sceltaBadge">' + I('novita', 22) + '<span class="t">' + T('Numero sulle copertine') + '</span><span class="v">' + ({ nuove: T('Nuove'), daAscoltare: T('Da ascoltare'), pallino: T('Pallino'), nessuno: T('Nessuno') })[S.imp.badge || 'pallino'] + '</span>' + I('giu', 16, 2.2) + '</button>' +
     '<button class="voce" data-a="importaOPML">' + I('importa', 22) + '<span class="t">' + T('Importa OPML') + '</span></button>' +
-    '<button class="voce" data-a="esportaOPML">' + I('esporta', 22) + '<span class="t">' + T('Esporta OPML') + '</span></button>' +
-    '<button class="voce" data-a="esportaCopia">' + I('archivia', 22) + '<span class="t">' + T('Esporta copia completa') + '</span></button>' +
-    '<button class="voce" data-a="ripristina">' + I('aggiorna', 22) + '<span class="t">' + T('Ripristina una copia') + '</span></button></div>' +
-    (window.syncRighe ? syncRighe() : '') +
-    '<h3 class="sez">' + T('Download') + '</h3><div class="lista">' + righeDownload() + '</div>' +
-    '<h3 class="sez">' + T('Notifiche') + '</h3><div class="lista">' +
-    '<div class="voce">' + I('novita', 22) + '<span class="t">' + T('Controlla le puntate nuove') + '</span>' + seg('oreControllo', [[1, '1 h'], [3, '3 h'], [6, '6 h'], [12, '12 h']], S.imp.oreControllo || 1) + '</div>' +
-    '<button class="voce" data-a="provaAvvisi">' + I('aggiorna', 22) + '<span class="t">' + T('Podcast con notifica') + '</span><span class="v">' + Object.keys(S.podcast).filter(function (pid) { return S.podcast[pid].imp && S.podcast[pid].imp.avvisi; }).length + '</span></button></div>' +
-    '<h3 class="sez">' + T('Aspetto') + '</h3><div class="lista"><div class="voce">' + I('griglia', 22) + '<span class="t">' + T('Colonne') + '</span>' + seg('colonne', [[3, '3'], [4, '4'], [5, '5']], S.imp.colonne) + '</div>' +
-    '<div class="voce">' + I('luna', 22) + '<span class="t">' + T('Tema') + '</span>' + seg('tema', [['auto', T('Auto')], ['chiaro', T('Chiaro')], ['scuro', T('Scuro')]], temaScelto()) + '</div>' +
-    '<button class="voce" data-a="sceltaLingua">' + I('lingua', 22) + '<span class="t">' + T('Lingua') + '</span><span class="v">' + LINGUE.find(function (l) { return l[0] === LINGUA; })[1] + '</span>' + I('giu', 16, 2.2) + '</button>' +
-    '<button class="voce" data-a="sceltaBadge">' + I('novita', 22) + '<span class="t">' + T('Numero sulle copertine') + '</span><span class="v">' + ({ nuove: T('Nuove'), daAscoltare: T('Da ascoltare'), pallino: T('Pallino'), nessuno: T('Nessuno') })[S.imp.badge || 'pallino'] + '</span>' + I('giu', 16, 2.2) + '</button></div>' +
+    '<button class="voce" data-a="esportaOPML">' + I('esporta', 22) + '<span class="t">' + T('Esporta OPML') + '</span></button></div>' +
     '<h3 class="sez">' + T('Lettore') + '</h3><div class="lista">' +
     '<div class="voce">' + Isalto(-1, S.imp.indietro, 22) + '<span class="t">' + T('Indietro') + '</span>' + seg('saltoInd', [[10, '10'], [15, '15'], [30, '30']], S.imp.indietro) + '</div>' +
     '<div class="voce">' + Isalto(1, S.imp.avanti, 22) + '<span class="t">' + T('Avanti') + '</span>' + seg('saltoAv', [[15, '15'], [30, '30'], [45, '45'], [60, '60']], S.imp.avanti) + '</div>' +
     '<button class="voce" data-a="silenzi">' + I('silenzio', 22) + '<span class="t">' + T('Togli i silenzi') + '</span><span class="int' + (S.imp.silenzi ? ' on' : '') + '"></span></button>' +
     voceRiga() +
     '<div class="voce">' + I('coda', 22) + '<span class="t">' + T('A fine coda') + '</span>' + seg('fineCoda', [['ferma', T('Fermati')], ['podcast', T('Continua')]], S.imp.fineCoda) + '</div></div>' +
-    '<h3 class="sez">' + T('Aggiornamenti') + '</h3><div class="lista"><button class="voce" data-a="aggiornaTutti">' + I('aggiorna', 22) + '<span class="t">' + T('Aggiorna i podcast') + '</span><span class="v">' + (V.aggiornando ? '<div class="carica"></div>' : ult) + '</span></button></div>' +
+    '<h3 class="sez">' + T('Download') + '</h3><div class="lista">' + righeDownload() + '</div>' +
+    '<h3 class="sez">' + T('Notifiche') + '</h3><div class="lista">' +
+    '<div class="voce">' + I('novita', 22) + '<span class="t">' + T('Controlla le puntate nuove') + '</span>' + seg('oreControllo', [[1, '1 h'], [3, '3 h'], [6, '6 h'], [12, '12 h']], S.imp.oreControllo || 1) + '</div>' +
+    '<button class="voce" data-a="provaAvvisi">' + I('aggiorna', 22) + '<span class="t">' + T('Podcast con notifica') + '</span><span class="v">' + Object.keys(S.podcast).filter(function (pid) { return S.podcast[pid].imp && S.podcast[pid].imp.avvisi; }).length + '</span></button></div>';
+}
+function altroMusica() {
+  var n = window.nProposte && M.brani ? nProposte() : 0, fix = Object.keys(S.musicaFix).length + Object.keys(S.musicaAlb).filter(function (k) { return S.musicaAlb[k].cop; }).length;
+  var ver = window.VER && VER.attiva;
+  return '<h3 class="sez">' + T('Musica') + '</h3><div class="lista">' +
+    '<button class="voce" data-a="cartPagina">' + I('cartella', 22) + '<span class="t">' + T('Cartelle della musica') + '</span><span class="v">' + (cartScelte() ? T('Scelte') : T('Tutte')) + '</span>' + '</button>' +
+    '<button class="voce" data-a="musAggiornaF">' + I('aggiorna', 22) + '<span class="t">' + T('Rileggi la musica del telefono') + '</span><span class="v">' + (M.brani ? M.brani.length + ' ' + (M.brani.length === 1 ? T('brano') : T('brani')) : '') + '</span></button></div>' +
+    '<h3 class="sez">' + T('Dati e copertine') + '</h3><div class="lista">' +
+    (ver ? '<button class="voce" data-a="metaFerma">' + I('x', 22) + '<span class="t">' + T('Ferma il controllo') + '</span><span class="v"><div class="carica"></div></span></button>'
+      : '<button class="voce" data-a="metaAvvia">' + I('spunta', 22) + '<span class="t">' + T('Correggi dati e copertine') + '</span></button>') +
+    '<button class="voce" data-a="metaControlla"' + (n ? '' : ' disabled') + '>' + I('coda', 22) + '<span class="t">' + T('Da controllare') + '</span><span class="v">' + n + '</span>' + '</button>' +
+    '<button class="voce" data-a="metaAuto">' + I('novita', 22) + '<span class="t">' + T('Controlla i nuovi album') + '</span><span class="int' + (S.imp.musAuto ? ' on' : '') + '"></span></button>' +
+    (fix ? '<button class="voce rosso" data-a="metaAnnullaTutto">' + I('indietroBase', 22) + '<span class="t">' + T('Togli tutte le correzioni') + '</span></button>' : '') + '</div>';
+}
+function altroRadio() {
+  var np = radioPreferite().length;
+  return '<h3 class="sez">' + T('Radio') + '</h3><div class="lista">' +
+    '<button class="voce" data-a="radioNuova">' + I('link', 22) + '<span class="t">' + T('Aggiungi da indirizzo') + '</span></button>' +
+    '<div class="voce">' + I('radio', 22) + '<span class="t">' + T('Preferite') + '</span><span class="v">' + np + '</span></div></div>';
+}
+function altroComune() {
+  return '<h3 class="sez">' + T('Aspetto') + '</h3><div class="lista">' +
+    (inRadio() || inMusica() && M.f !== 'album' ? '' : '<div class="voce">' + I('griglia', 22) + '<span class="t">' + T('Colonne') + '</span>' + seg('colonne', [[3, '3'], [4, '4'], [5, '5']], S.imp.colonne) + '</div>') +
+    '<div class="voce">' + I('luna', 22) + '<span class="t">' + T('Tema') + '</span>' + seg('tema', [['auto', T('Auto')], ['chiaro', T('Chiaro')], ['scuro', T('Scuro')]], temaScelto()) + '</div>' +
+    '<button class="voce" data-a="sceltaLingua">' + I('lingua', 22) + '<span class="t">' + T('Lingua') + '</span><span class="v">' + LINGUE.find(function (l) { return l[0] === LINGUA; })[1] + '</span>' + I('giu', 16, 2.2) + '</button></div>' +
+    '<h3 class="sez">' + T('Copia di sicurezza') + '</h3><div class="lista">' +
+    '<button class="voce" data-a="esportaCopia">' + I('archivia', 22) + '<span class="t">' + T('Esporta copia completa') + '</span></button>' +
+    '<button class="voce" data-a="ripristina">' + I('aggiorna', 22) + '<span class="t">' + T('Ripristina una copia') + '</span></button></div>' +
+    (window.syncRighe ? syncRighe() : '') +
     '<h3 class="sez">Sintonia</h3><div class="lista"><div class="voce">' + I('mic', 22) + '<span class="t">' + T('Versione') + '</span><span class="v">' + VERSIONE + '</span></div>' +
     '<a class="voce" href="https://github.com/katergaris/Sintonia" target="_blank" style="color:inherit;text-decoration:none">' + I('link', 22) + '<span class="t">' + T('Codice sorgente') + '</span><span class="v">MIT</span></a>' +
     '<a class="voce" href="https://katergaris.github.io/Sintonia/privacy.html#' + LINGUA + '" target="_blank" style="color:inherit;text-decoration:none">' + I('scudo', 22) + '<span class="t">' + T('Privacy') + '</span></a></div>';
@@ -648,13 +692,42 @@ function render() {
   if (V.cartella) renderCartella();
   if ($('#lettore').classList.contains('aperto')) renderLettore();
 }
+/* barra in basso: ogni sezione ha le sue schede; la Libreria mostra l'icona della sezione e, tenuta premuta, apre il cambio di sezione */
+function schedeSezione() {
+  var icLib = inRadio() ? 'radio' : inMusica() ? 'nota' : 'podcast';
+  if (inRadio() || inMusica()) return [['libreria', icLib, T('Libreria')], ['cerca', 'cerca', T('Cerca')], ['altro', 'altro', T('Altro')]];
+  return [['libreria', icLib, T('Libreria')], ['novita', 'novita', T('Novità')], ['coda', 'coda', T('Coda')], ['download', 'scarica', T('Download')], ['altro', 'altro', T('Altro')]];
+}
+function filtroCercaSez() { return inRadio() ? VR.f === 'cerca' : inMusica() ? M.f === 'cerca' && !M.pila.length : false; }
+function schedaAttiva() {
+  if (V.pila.length) return '';
+  if (V.scheda === 'libreria' && filtroCercaSez()) return 'cerca';
+  return V.scheda;
+}
 function renderSchede() {
-  var n = tutteNuove().length;
-  $('#schede').innerHTML = [['libreria', 'podcast', T('Libreria')], ['novita', 'novita', T('Novità')], ['coda', 'coda', T('Coda')], ['download', 'scarica', T('Download')], ['altro', 'altro', T('Altro')]].map(function (t) {
+  var n = tutteNuove().length, on = schedaAttiva();
+  $('#schede').innerHTML = schedeSezione().map(function (t) {
     var badge = t[0] === 'novita' && n ? '<em>' + (n > 99 ? '99+' : n) + '</em>' : t[0] === 'download' && Object.keys(S.dl).length ? '<em>' + Object.keys(S.dl).length + '</em>' : '';
-    return '<button class="' + (V.scheda === t[0] && !V.pila.length ? 'on' : '') + '" data-a="scheda" data-v="' + t[0] + '">' + I(t[1], 22) + '<span>' + t[2] + '</span>' + badge + '</button>';
+    return '<button class="' + (on === t[0] ? 'on' : '') + '" data-a="scheda" data-v="' + t[0] + '">' + I(t[1], 22) + '<span>' + t[2] + '</span>' + badge + '</button>';
   }).join('');
 }
+/* pressione lunga sulla Libreria = scelta della sezione */
+(function () {
+  var t = null, x0 = 0, y0 = 0;
+  function via() { clearTimeout(t); t = null; }
+  $('#schede').addEventListener('pointerdown', function (ev) {
+    var b = ev.target.closest('button[data-v="libreria"]'); if (!b) return;
+    x0 = ev.clientX; y0 = ev.clientY; via();
+    t = setTimeout(function () {
+      t = null; sopprimiFino = Date.now() + 700;
+      if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+      Sistema.vibra && Sistema.vibra();
+      AZ.sezioni();
+    }, 420);
+  });
+  $('#schede').addEventListener('pointermove', function (ev) { if (t && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 12) via(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { $('#schede').addEventListener(n, via); });
+})();
 function renderMini() {
   var e = S.corrente && puntata(S.corrente), el = $('#mini');
   if (radioOra()) { miniRadio(el); return; }
@@ -738,7 +811,7 @@ function ascolta(eid, pos) {
   if (S.corrente && S.corrente !== eid) { var vec = puntata(S.corrente); if (vec) salvaPuntata(vec); }
   S.corrente = eid;
   S.coda = S.coda.filter(function (x) { return x !== eid; });
-  if (e.ascoltata) { e.ascoltata = false; e.pos = 0; }
+  if (e.ascoltata) { e.ascoltata = false; e.pos = 0; e.posT = Date.now(); }
   e.nuova = false; e.suonata = Date.now();
   playing = true;
   salvaPuntata(e); salvaStato();
@@ -766,7 +839,7 @@ Lettore.on('stato', function (d) {
   if (!e || (d.id && d.id !== e.id)) return;
   var cambiato = d.playing !== playing || !!d.caricamento !== inCarica;
   playing = !!d.playing; inCarica = !!d.caricamento;
-  if (d.pos != null && (d.playing || d.pos > 0)) e.pos = d.pos;
+  if (d.pos != null && (d.playing || d.pos > 0)) { e.pos = d.pos; e.posT = Date.now(); }
   if (d.dur) { e.dur = d.dur; assicuraCapitoli(e); }
   if (d.playing && saltaCapitoli(e)) return;
   var imp = impPod(e.pid);
@@ -1823,12 +1896,13 @@ window.addEventListener('resize', rimbalzo(function () { if (V.scheda === 'libre
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible') {
     temaDiSistema();
+    posizioniNative();
     riprendiDownload(); pulizia(); aggiornaRete().then(scaricaInAttesa);
     if (inMusica() && M.permesso === false) caricaLib(true); // permesso dato dalle impostazioni
     Lettore.stato().then(function (st) { if (S.musicaOra) { if (st && st.pronto) { musicaStato(st); aggiornaPlay(); } return; } if (S.radioOra) { if (st && st.pronto) { radioStato(st); aggiornaPlay(); } return; } if (st && st.pronto && st.id === S.corrente) { playing = !!st.playing; var e = puntata(S.corrente); if (e && st.pos) e.pos = st.pos; aggiornaPlay(); } });
     if (Date.now() - (S.imp.ultimoAgg || 0) > 3 * 36e5 && Object.keys(S.podcast).length) aggiornaTuttiUI(true);
   } else {
-    var e = S.corrente && puntata(S.corrente); if (e) salvaPuntata(e);
+    var e = S.corrente && puntata(S.corrente); if (e) { if (!S.radioOra && !S.musicaOra) Lettore.stato().then(function (st) { if (st && st.id === e.id && st.pos > 0) { e.pos = st.pos; e.posT = Date.now(); } salvaPodcastSubito(e.pid); }); salvaPodcastSubito(e.pid); }
     if (V.scheda === 'libreria' && !V.pila.length) localStorage.setItem('sintonia-scorri', String(vista.scrollTop));
   }
 });
@@ -1860,7 +1934,25 @@ function temaDiSistema() { Sistema.temaSistema().then(function (r) { if (r && r.
 temaDiSistema();
 Sistema.testi({ canale: T('Puntate nuove'), descrizione: T('Avvisi quando esce una puntata dei podcast con il campanello acceso'), nuova: T('Puntata nuova'), ascolta: T('Ascolta'), download: T('Download') });
 primoAvvio();
-caricaTutto().then(controllaFile).then(function () {
+/* il servizio di riproduzione salva da sé la posizione ogni pochi secondi, in pausa e alla chiusura:
+   se l'app è stata chiusa (o uccisa dal sistema) mentre suonava, la posizione giusta è quella */
+function posizioniNative() {
+  return Lettore.posizioni().then(function (l) {
+    var fatti = {}, cambiati = {};
+    l.forEach(function (x) {
+      fatti[x.id] = x.t;
+      var e = puntata(x.id);
+      if (!e || e.ascoltata || !(x.pos >= 0)) return;
+      if (e.posT && e.posT > x.t + 1500) return; // l'app ha già una posizione più recente
+      if (Math.abs((e.pos || 0) - x.pos) < 1) return;
+      e.pos = x.pos; e.posT = x.t; if (x.dur > 0) e.dur = x.dur; cambiati[e.pid] = 1;
+    });
+    Object.keys(cambiati).forEach(function (pid) { salvaPodcastSubito(pid); });
+    if (l.length) Lettore.posizioniLette(fatti);
+    if (Object.keys(cambiati).length) { if ($('#lettore').classList.contains('aperto')) aggiornaTempo(); renderMini(); }
+  }, function () {});
+}
+caricaTutto().then(controllaFile).then(posizioniNative).then(function () {
   assicuraCopertine();
   if (window.sincronizza) { syncPianifica(); if (S.imp.sync) setTimeout(function () { sincronizza('avvio').catch(function () {}); }, 2500); }
   sincronizzaAvvisi();

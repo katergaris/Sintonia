@@ -393,6 +393,47 @@ public class PlayerPlugin extends Plugin {
         });
     }
 
+    // ---------- posizioni salvate dal servizio ----------
+
+    @PluginMethod
+    public void posizioni(PluginCall call) {
+        JSArray l = new JSArray();
+        for (java.util.Map.Entry<String, ?> en : getContext().getSharedPreferences(PlaybackService.POSIZIONI, 0).getAll().entrySet()) {
+            String[] v = String.valueOf(en.getValue()).split("\\|");
+            if (v.length < 2) continue;
+            try {
+                JSObject o = new JSObject();
+                o.put("id", en.getKey());
+                o.put("pos", Long.parseLong(v[0]) / 1000.0);
+                o.put("t", Long.parseLong(v[1]));
+                o.put("dur", v.length > 2 ? Long.parseLong(v[2]) / 1000.0 : 0);
+                l.put(o);
+            } catch (NumberFormatException ignorata) { /* voce rovinata: si salta */ }
+        }
+        JSObject r = new JSObject();
+        r.put("lista", l);
+        call.resolve(r);
+    }
+
+    /** "fatti" = id -> ora della voce letta: si toglie solo se nel frattempo il servizio non l'ha riscritta. */
+    @PluginMethod
+    public void posizioniLette(PluginCall call) {
+        JSObject fatti = call.getObject("fatti", new JSObject());
+        android.content.SharedPreferences sp = getContext().getSharedPreferences(PlaybackService.POSIZIONI, 0);
+        android.content.SharedPreferences.Editor ed = sp.edit();
+        java.util.Iterator<String> it = fatti.keys();
+        while (it.hasNext()) {
+            String id = it.next();
+            String v = sp.getString(id, null);
+            if (v == null) continue;
+            String[] p = v.split("\\|");
+            try { if (p.length > 1 && Long.parseLong(p[1]) <= fatti.optLong(id, 0)) ed.remove(id); }
+            catch (NumberFormatException e) { ed.remove(id); }
+        }
+        ed.apply();
+        call.resolve();
+    }
+
     @PluginMethod public void play(PluginCall call) { conCtl(c -> { c.play(); call.resolve(); }); }
     @PluginMethod public void pausa(PluginCall call) { conCtl(c -> { c.pause(); call.resolve(); }); }
 

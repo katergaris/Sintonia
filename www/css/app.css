@@ -23,6 +23,8 @@ img { display: block; }
 .testa { display: flex; align-items: center; gap: 6px; padding: 12px 0 10px; min-height: 64px; }
 .testa h1 { font-size: 30px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
 .testa .spazio { flex: 1; }
+.testa-sotto h1 { font-size: 22px; letter-spacing: -.02em; min-width: 0; flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.testa-sotto .spazio { flex: 0 0 0; }
 .tb { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); }
 .tb:active { background: var(--carta2); }
 .tb.on { background: var(--ink); color: var(--carta); }

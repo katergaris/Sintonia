@@ -101,6 +101,12 @@ var salvaPodcastOra = rimbalzo(function () {
   daSalvare = {};
 }, 400);
 function salvaPodcast(pid) { if (pid) daSalvare[pid] = 1; salvaPodcastOra(); }
+/* subito, senza attesa: quando l'app va in secondo piano i timer possono non partire più */
+function salvaPodcastSubito(pid) {
+  if (pid) daSalvare[pid] = 1;
+  Object.keys(daSalvare).forEach(function (k) { if (S.ep[k]) DB.scrivi('ep:' + k, S.ep[k]); });
+  daSalvare = {};
+}
 function salvaPuntata(e) { salvaPodcast(e.pid); }
 
 function caricaTutto() {

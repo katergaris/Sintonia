@@ -35,6 +35,9 @@ var Lettore = (function () {
       timer: function (min, fine) { return Plug.timer({ minuti: min || 0, fine: !!fine }); },
       ferma: function () { return Plug.ferma(); },
       stato: function () { return Plug.leggiStato(); },
+      // posizioni delle puntate salvate dal servizio (anche ad app chiusa o uccisa dal sistema)
+      posizioni: function () { return Plug.posizioni().then(function (r) { return r && r.lista || []; }, function () { return []; }); },
+      posizioniLette: function (fatti) { return Plug.posizioniLette({ fatti: fatti }).catch(function () {}); },
       // musica: elenco gestito da Media3
       caricaMusica: function (o) { return Plug.caricaMusica(o); },
       musicaModo: function (casuale, ripeti) { return Plug.musicaModo({ casuale: !!casuale, ripeti: ripeti || 'no' }); },
@@ -109,6 +112,8 @@ var Lettore = (function () {
     },
     ferma: function () { a.pause(); a.removeAttribute('src'); idCorr = null; mus = null; return Promise.resolve(); },
     stato: function () { return Promise.resolve(st()); },
+    posizioni: function () { return Promise.resolve(window._posNative || []); },
+    posizioniLette: function (fatti) { window._posLette = fatti; window._posNative = []; return Promise.resolve(); },
     caricaMusica: function (o) {
       mus = { l: o.elenco.slice(), i: o.indice || 0, casuale: !!o.casuale, ripeti: o.ripeti || 'no' };
       window._musCaricata = o;
