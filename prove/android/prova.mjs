@@ -261,6 +261,21 @@ await prova('Uscita e ritorno', async () => {
   avvia(); await aspetta(2500); await collega(); v('al ritorno il mini lettore è allineato', await js(() => playing && !!document.querySelector('#mini .mini')));
   sh(`am force-stop ${PK}`); await aspetta(1500); avvia(); await aspetta(5000); await collega(); v('dopo l\'arresto: libreria e posizione conservate', await js(() => Object.keys(S.podcast).length === 20 && S.corrente && puntata(S.corrente).pos > 0), await js(() => [Object.keys(S.podcast).length, S.corrente, S.corrente && puntata(S.corrente).pos])); foto('riavvio');
 });
+await prova('Posizione ad app uccisa', async () => {
+  // l'app in secondo piano può essere fermata da Android mentre l'audio continua: la posizione deve venire dal servizio
+  await js(() => { vaiScheda('libreria'); const p = Object.values(S.podcast).find(p => p.titolo === 'Due'); window._e = S.ep[p.id][1].id; ascolta(_e); });
+  await fino(() => playing && puntata(_e).pos > 1, 15000);
+  await js(() => Lettore.vai(100)); await aspetta(1500);
+  // da qui l'app non salva più nulla (come una WebView fermata dal sistema)
+  await js(() => { window.salvaPodcastSubito = function () {}; window.salvaPodcast = function () {}; window.salvaPuntata = function () {}; });
+  const t0 = Date.now(); sh('input keyevent 3'); await aspetta(13000);
+  const dove = await js(() => Lettore.stato().then(s => s.pos)).catch(() => null);
+  sh(`am force-stop ${PK}`); const t1 = Date.now(); await aspetta(1500); avvia(); await aspetta(6000); await collega();
+  const pos = await fino(() => S.corrente && puntata(S.corrente) && puntata(S.corrente).pos, 8000);
+  console.log('posizione prima dell\'arresto', dove, 'dopo', pos, 'secondi passati', (t1 - t0) / 1000);
+  v('dopo l\'arresto la puntata riprende dal punto del servizio (non da 1:40)', pos > 105 && (dove == null || Math.abs(pos - dove) < 7), [dove, pos]);
+  v('lettore preparato su quel punto', await fino(p => Lettore.stato().then(s => s.pronto && Math.abs(s.pos - p) < 3), 10000, pos), await js(() => Lettore.stato()));
+});
 await prova('Backup di Android', async () => {
   // trasporto locale: stesso limite di 25 MB del backup su Google Drive
   sh('bmgr enable true'); sh('bmgr transport com.android.localtransport/.LocalTransport'); await aspetta(1000);
