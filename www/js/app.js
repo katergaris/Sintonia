@@ -2,6 +2,7 @@
 'use strict';
 
 var VERSIONE = '1.0.0';
+var BUILD = ''; // numero della build, messo da GitHub Actions
 var SEZIONI_PROSSIME = false;
 var V = { sel: null, scheda: 'libreria', pila: [], riordina: false, riordinaCart: false, cartella: null, filtroNov: 'tutte', filtroEp: 'tutte', quanteEp: 80, cerca: { q: '', ris: null }, anteprima: null, liberi: 0, aggiornando: false, timerFine: 0, timerEp: false };
 var playing = false, inCarica = false, ultimoSalvataggio = 0, chiaveVista = '';
@@ -247,9 +248,9 @@ function testaLib() {
       '<button class="chip" data-a="selTutti">' + (tuttiScelti() ? T('Nessuno') : T('Tutti')) + '</button></div>';
   }
   if (inMusica()) return testaMusica();
-  if (inRadio()) return '<div class="testa"><button class="sw" data-a="sezioni"><h1>' + T('Radio') + '</h1></button><span class="spazio"></span>' +
+  if (inRadio()) return '<div class="testa"><button class="sw" data-a="sezioni">' + I('radio', 28, 1.8) + '<h1>' + T('Radio') + '</h1></button><span class="spazio"></span>' +
     '<button class="tb" data-a="radioCerca">' + I('cerca', 22) + '</button><button class="tb" data-a="menuPiu">' + I('piu', 22) + '</button></div>';
-  return '<div class="testa"><button class="sw" data-a="sezioni"><h1>' + T('Podcast') + '</h1></button><span class="spazio"></span>' +
+  return '<div class="testa"><button class="sw" data-a="sezioni">' + I('mic', 28, 1.8) + '<h1>' + T('Podcast') + '</h1></button><span class="spazio"></span>' +
     '<button class="tb" data-a="cerca">' + I('cerca', 22) + '</button><button class="tb" data-a="menuPiu">' + I('piu', 22) + '</button></div>';
 }
 function pagLibreria() {
@@ -649,7 +650,7 @@ function altroComune() {
     '<button class="voce" data-a="esportaCopia">' + I('archivia', 22) + '<span class="t">' + T('Esporta copia completa') + '</span></button>' +
     '<button class="voce" data-a="ripristina">' + I('aggiorna', 22) + '<span class="t">' + T('Ripristina una copia') + '</span></button></div>' +
     (window.syncRighe ? syncRighe() : '') +
-    '<h3 class="sez">Sintonia</h3><div class="lista"><div class="voce">' + I('mic', 22) + '<span class="t">' + T('Versione') + '</span><span class="v">' + VERSIONE + '</span></div>' +
+    '<h3 class="sez">Sintonia</h3><div class="lista"><div class="voce">' + I('mic', 22) + '<span class="t">' + T('Versione') + '</span><span class="v">' + VERSIONE + (BUILD ? ' · build ' + BUILD : '') + '</span></div>' +
     '<a class="voce" href="https://github.com/katergaris/Sintonia" target="_blank" style="color:inherit;text-decoration:none">' + I('link', 22) + '<span class="t">' + T('Codice sorgente') + '</span><span class="v">MIT</span></a>' +
     '<a class="voce" href="https://katergaris.github.io/Sintonia/privacy.html#' + LINGUA + '" target="_blank" style="color:inherit;text-decoration:none">' + I('scudo', 22) + '<span class="t">' + T('Privacy') + '</span></a></div>';
 }
@@ -1098,9 +1099,9 @@ var AZ = {
   sezioni: function () {
     // Audiolibri nascosti finché non sono pronti
     function r(id, ic, nome, col, sotto) {
-      return '<button data-a="vaiSezione" data-v="' + id + '"><span class="q" style="background:' + col + '">' + I(ic, 22, 2) + '</span><span>' + nome + '<small>' + sotto + '</small></span>' + (S.imp.sezione === id ? '<span class="dx">' + I('spunta', 22, 2.4) + '</span>' : '') + '</button>';
+      return '<button data-a="vaiSezione" data-v="' + id + '"><span class="q sottile">' + I(ic, 26, 1.8) + '</span><span>' + nome + '<small>' + sotto + '</small></span>' + (S.imp.sezione === id ? '<span class="dx">' + I('spunta', 22, 2.4) + '</span>' : '') + '</button>';
     }
-    function presto(ic, nome, col) { return '<button class="spento" data-a="presto"><span class="q" style="background:' + col + ';opacity:.45">' + I(ic, 22, 2) + '</span><span>' + nome + '<small>' + T('Presto') + '</small></span></button>'; }
+    function presto(ic, nome, col) { return '<button class="spento" data-a="presto"><span class="q sottile" style="opacity:.45">' + I(ic, 26, 1.8) + '</span><span>' + nome + '<small>' + T('Presto') + '</small></span></button>'; }
     var np = radioPreferite().length;
     apriFoglio('<h2>' + T('Sezioni') + '</h2><div class="menu-v">' + r('podcast', 'mic', T('Podcast'), '#e2531f', Object.keys(S.podcast).length + ' ' + T('podcast')) + (SEZIONI_PROSSIME ? presto('libro', T('Audiolibri'), '#3d5a80') : '') +
       r('radio', 'radio', T('Radio'), '#8a5a44', np + (np === 1 ? ' ' + T('preferita') : ' ' + T('preferite'))) + r('musica', 'nota', T('Musica'), '#6d597a', M.brani ? M.brani.length + ' ' + (M.brani.length === 1 ? T('brano') : T('brani')) : '') + '</div>');
