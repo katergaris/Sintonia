@@ -130,6 +130,14 @@ const path = require('path');
   await att(300);
   v('posizione scritta subito nell\'archivio', await pg.evaluate(eid => DB.leggi('ep:' + puntata(eid).pid).then(l => l.find(x => x.id === eid).pos === 777), eid));
 
+  // --- puntata dopo una canzone: il tasto play della puntata che era in ascolto deve far partire la puntata
+  await pg.evaluate(() => { const e = Object.values(S.ep).flat().filter(e => e.url)[2]; e.ascoltata = false; ascolta(e.id); window._ep = e.id; });
+  await att(800);
+  await pg.evaluate(() => { suonaMusica(M.brani.slice(0, 5), 0); }); await att(800);
+  v('canzone in ascolto, icona della puntata su play', await pg.evaluate(() => !!S.musicaOra && !suonaEp(_ep)));
+  await pg.evaluate(() => { apri({ tipo: 'podcast', id: puntata(_ep).pid }); }); await att(500);
+  await pg.evaluate(() => document.querySelector('[data-a="playEp"][data-id="' + _ep + '"]').click()); await att(900);
+  v('tocco su play della puntata: parte la puntata, non si ferma la canzone', await pg.evaluate(() => !S.musicaOra && S.corrente === _ep && playing && suonaEp(_ep)));
   v('nessun errore di pagina', !err.length);
   if (err.length) console.log(err.join('\n'));
   console.log(ok ? 'TUTTO OK' : 'QUALCOSA NON VA');

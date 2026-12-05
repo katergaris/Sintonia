@@ -713,20 +713,25 @@ function renderSchede() {
 }
 /* pressione lunga sulla Libreria = scelta della sezione */
 (function () {
-  var t = null, x0 = 0, y0 = 0;
-  function via() { clearTimeout(t); t = null; }
+  var t = null, x0 = 0, y0 = 0, scattato = false;
+  function via(ev) {
+    clearTimeout(t); t = null;
+    // il tocco "fantasma" del rilascio non deve aprire la Libreria; i tocchi dopo, sul menu, passano subito
+    if (scattato && ev && ev.type !== 'pointermove') { scattato = false; sopprimiFino = Date.now() + 300; }
+  }
   $('#schede').addEventListener('pointerdown', function (ev) {
     var b = ev.target.closest('button[data-v="libreria"]'); if (!b) return;
-    x0 = ev.clientX; y0 = ev.clientY; via();
+    x0 = ev.clientX; y0 = ev.clientY; scattato = false; via();
     t = setTimeout(function () {
-      t = null; sopprimiFino = Date.now() + 700;
+      t = null; scattato = true; sopprimiFino = Date.now() + 5000;
       if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
       Sistema.vibra && Sistema.vibra();
       AZ.sezioni();
     }, 420);
   });
-  $('#schede').addEventListener('pointermove', function (ev) { if (t && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 12) via(); });
+  $('#schede').addEventListener('pointermove', function (ev) { if (t && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 12) via(ev); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { $('#schede').addEventListener(n, via); });
+  ['pointerup', 'touchend', 'touchcancel'].forEach(function (n) { document.addEventListener(n, function (ev) { if (scattato) via(ev); }, true); });
 })();
 function renderMini() {
   var e = S.corrente && puntata(S.corrente), el = $('#mini');
@@ -991,7 +996,7 @@ function ripristinaCopia(testo) {
     DB.scrivi('podcast', S.podcast);
     Object.keys(S.ep).forEach(function (pid) { DB.scrivi('ep:' + pid, S.ep[pid]); });
     salvaStato(); playing = false;
-    if (S.corrente && puntata(S.corrente)) prepara(puntata(S.corrente), false);
+    if (!S.musicaOra && !S.radioOra && S.corrente && puntata(S.corrente)) prepara(puntata(S.corrente), false);
     vaiScheda('libreria');
     assicuraCopertine();
     toast(T('Copia ripristinata'));
@@ -1428,7 +1433,7 @@ var AZ = {
     if (el.dataset.k === 'dopoAscolto') delete p.imp.cancella;
     if (el.dataset.k === 'auto' && impPod(p.id).auto) { var u = (S.ep[p.id] || []).find(function (e) { return !e.ascoltata; }); if (u && !u.file) scarica(u); }
     salvaPodcast(p.id); applicaTieni(p.id); pulizia();
-    if (el.dataset.k === 'vel' && S.corrente && puntata(S.corrente).pid === p.id) Lettore.velocita(velAttuale(puntata(S.corrente)));
+    if (el.dataset.k === 'vel' && !S.radioOra && !S.musicaOra && S.corrente && puntata(S.corrente).pid === p.id) Lettore.velocita(velAttuale(puntata(S.corrente)));
     foglioImpPod(p.id); render();
   },
   impPodB: function (el) {
@@ -1464,7 +1469,7 @@ var AZ = {
   ep: function (el) { foglioEp(el.dataset.id); },
   playEp: function (el) {
     var id = el.dataset.id;
-    var fai = function () { if (id === S.corrente && !S.radioOra) { if (playing) Lettore.pausa(); else Lettore.play(); } else ascolta(id); };
+    var fai = function () { if (id === S.corrente && !S.radioOra && !S.musicaOra) { if (playing) Lettore.pausa(); else Lettore.play(); } else ascolta(id); };
     if (el.dataset.chiudi) chiudiFoglio().then(fai); else fai();
   },
   dl: function (el) {
@@ -1502,7 +1507,7 @@ var AZ = {
   },
   tempo: function (el) {
     var id = el.dataset.id || (el.closest('.note') && el.closest('.note').dataset.id), t = +el.dataset.t;
-    chiudiFoglio().then(function () { if (id === S.corrente && !S.radioOra) { Lettore.vai(t); Lettore.play(); } else ascolta(id, t); });
+    chiudiFoglio().then(function () { if (id === S.corrente && !S.radioOra && !S.musicaOra) { Lettore.vai(t); Lettore.play(); } else ascolta(id, t); });
   },
   togliCoda: function (el) { S.coda = S.coda.filter(function (x) { return x !== el.dataset.id; }); salvaStato(); render(); },
   svuotaCoda: function () { conferma(T('Svuotare la coda?'), T('Svuota'), true).then(function (si) { if (si) { S.coda = []; salvaStato(); render(); } }); },

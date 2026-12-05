@@ -49,7 +49,7 @@ function bandiera(cc) { return /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(1273
 
 /* ---------- modello ---------- */
 function inRadio() { return S.imp.sezione === 'radio'; }
-function suonaEp(eid) { return playing && !S.radioOra && eid === S.corrente; }
+function suonaEp(eid) { return playing && !S.radioOra && !S.musicaOra && eid === S.corrente; }
 function radioOra() { return S.radioOra ? S.radio[S.radioOra] : null; }
 function preferita(id) { return !!S.ordineR.find(function (o) { return o.t === 'p' && o.id === id; }) || !!cartellaDi(id); }
 function radioPreferite() { // nell'ordine della griglia, cartelle comprese
