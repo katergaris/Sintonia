@@ -1,0 +1,255 @@
+GET /cmd?lento=0 
+GET /feed/Capitoli 
+GET /feed/Uno 
+GET /feed/Serie 
+GET /feed/Due 
+GET /cop/Capitoli.png 
+GET /feed/Cinque 
+GET /cop/Uno.png 
+GET /feed/Sei 
+GET /feed/Sette 
+GET /feed/Otto 
+GET /feed/Nove 
+GET /feed/Dieci 
+GET /feed/Undici 
+GET /feed/Dodici 
+GET /feed/Tredici 
+GET /cop/Serie.png 
+GET /cop/Due.png 
+GET /feed/Quattordici 
+GET /cop/Sei.png 
+GET /feed/Sedici 
+GET /feed/Quindici 
+GET /cop/Cinque.png 
+GET /feed/Diciassette 
+GET /feed/Diciotto 
+GET /cop/Sette.png 
+GET /cop/Otto.png 
+GET /cop/Nove.png 
+GET /feed/Diciannove 
+GET /feed/Venti 
+GET /cop/Dieci.png 
+GET /cop/Undici.png 
+GET /cop/Tredici.png 
+GET /cop/Dodici.png 
+GET /cop/Quattordici.png 
+GET /cop/Quindici.png 
+GET /cop/Sedici.png 
+GET /cop/Diciassette.png 
+GET /cop/Diciotto.png 
+GET /cop/Diciannove.png 
+GET /cop/Sedici.png 
+GET /cop/Diciannove.png 
+GET /cop/Venti.png 
+GET /cop/Quindici.png 
+GET /cop/Diciotto.png 
+GET /cop/Diciassette.png 
+GET /cop/Venti.png 
+GET /cop/Uno.png 
+GET /audio/lungo.mp3?n=40 
+GET /feed/Due 
+GET /feed/Serie 
+GET /feed/Capitoli 
+GET /feed/Uno 
+GET /feed/Sei 
+GET /feed/Cinque 
+GET /feed/Otto 
+GET /feed/Sette 
+GET /feed/Dieci 
+GET /feed/Nove 
+GET /feed/Undici 
+GET /feed/Tredici 
+GET /feed/Dodici 
+GET /feed/Quattordici 
+GET /feed/Quindici 
+GET /feed/Sedici 
+GET /feed/Diciassette 
+GET /feed/Diciotto 
+GET /feed/Diciannove 
+GET /feed/Venti 
+GET /audio/capitoli.mp3?n=40 
+GET /cop/Capitoli.png 
+GET /radio/Alfa 
+GET /cmd 
+GET /radio/Alfa 
+GET /cmd 
+GET /cmd 
+GET /radio/Beta 
+GET /cmd?radioGiu=1 
+GET /radio/Beta 
+GET /radio/Beta 
+GET /radio/Beta 
+GET /radio/Beta 
+GET /radio/Beta 
+GET /radio/Beta 
+GET /cmd?radioGiu=0 
+GET /radio/Beta 
+GET /hls/r.m3u8 
+GET /hls/r0.ts 
+GET /hls/r1.ts 
+GET /hls/r2.ts 
+GET /hls/r3.ts 
+GET /hls/r4.ts 
+GET /hls/r5.ts 
+GET /hls/r6.ts 
+GET /hls/r7.ts 
+GET /hls/r8.ts 
+GET /hls/r9.ts 
+GET /hls/r10.ts 
+GET /hls/r11.ts 
+GET /hls/r12.ts 
+GET /hls/r13.ts 
+GET /cop/Uno.png 
+GET /audio/lungo.mp3?n=40 
+GET /audio/lungo.mp3?n=40 bytes=464441-
+GET /cop/Uno.png 
+GET /audio/lungo.mp3?n=40 
+GET /audio/lungo.mp3?n=40 bytes=466531-
+GET /audio/lungo.mp3?n=40 
+GET /cop/Uno.png 
+GET /audio/lungo.mp3?n=40 bytes=466531-
+GET /mb/release?query=release%3A%22Album%201%22%20AND%20artist%3A%22Artista%201%22&limit=5&fmt=json 
+GET /mb/release/r1?inc=recordings+artist-credits+release-groups&fmt=json 
+GET /mb/release?query=release%3A%22Album%202%22%20AND%20artist%3A%22Artista%202%22&limit=5&fmt=json 
+GET /mb/release/r2?inc=recordings+artist-credits+release-groups&fmt=json 
+GET /caa/release/r2 
+GET /cop/caa2.png 
+GET /cop/caa2.png 
+GET /cmd?lento=100000 
+GET /audio/lungo.mp3?n=40 
+GET /audio/lungo.mp3?n=39 
+GET /cmd?lento=600000 
+GET /audio/lungo.mp3?n=40 
+GET /cop/Uno.png 
+GET /audio/lungo.mp3?n=40 bytes=476563-
+GET /cmd?lento=100000 
+GET /audio/lungo.mp3?n=37 
+GET /cmd?lento=2000000 
+GET /audio/lungo.mp3?n=40 
+GET /cop/Uno.png 
+GET /audio/lungo.mp3?n=40 bytes=476563-
+GET /audio/lungo.mp3?n=37 bytes=80000-
+GET /cmd?lento=0 
+GET /cop/Due.png 
+GET /feed/Uno 
+GET /feed/Serie 
+GET /cmd?nuova=1 
+GET /feed/Uno 
+GET /feed/Serie 
+GET /audio/capitoli.mp3?n=40 
+GET /cop/Capitoli.png 
+GET /audio/capitoli.mp3?n=40 bytes=236389-
+GET /cmd?lento=20000 
+GET /cop/Sei.png 
+GET /audio/lungo.mp3?n=40 
+GET /cmd?audioGiu=1 
+GET /audio/lungo.mp3?n=40 bytes=3200251-
+GET /audio/lungo.mp3?n=40 bytes=32000-
+GET /audio/lungo.mp3?n=40 bytes=32000-
+GET /audio/lungo.mp3?n=40 bytes=32000-
+GET /cmd?audioGiu=0&lento=0 
+GET /audio/lungo.mp3?n=40 
+GET /audio/lungo.mp3?n=40 bytes=3200251-
+GET /cmd?audioGiu=1 
+GET /audio/lungo.mp3?n=40 bytes=800095-
+GET /audio/lungo.mp3?n=40 bytes=800095-
+GET /audio/lungo.mp3?n=40 bytes=4248932-
+GET /audio/lungo.mp3?n=40 bytes=4248932-
+GET /audio/lungo.mp3?n=40 bytes=4248932-
+GET /cmd?audioGiu=0 
+GET /audio/lungo.mp3?n=40 
+GET /audio/lungo.mp3?n=40 bytes=800095-
+GET /audio/capitoli.mp3?n=40 
+GET /cop/Capitoli.png 
+GET /audio/capitoli.mp3?n=40 bytes=272128-
+GET /cop/Due.png 
+GET /cop/Uno.png 
+GET /cop/Capitoli.png 
+GET /cop/Serie.png 
+GET /cop/Sei.png 
+GET /cop/Cinque.png 
+GET /cop/Sette.png 
+GET /cop/Otto.png 
+GET /cop/Nove.png 
+GET /cop/Dieci.png 
+GET /cop/Undici.png 
+GET /cop/Tredici.png 
+GET /cop/Dodici.png 
+GET /cop/Quattordici.png 
+GET /cop/Quindici.png 
+GET /cop/Sedici.png 
+GET /cop/Diciassette.png 
+GET /cop/Diciotto.png 
+GET /feed/Serie 
+GET /feed/Capitoli 
+GET /feed/Uno 
+GET /feed/Due 
+GET /audio/capitoli.mp3?n=40 
+GET /feed/Sei 
+GET /feed/Cinque 
+GET /feed/Sette 
+GET /feed/Otto 
+GET /audio/capitoli.mp3?n=40 bytes=284041-
+GET /feed/Nove 
+GET /feed/Tredici 
+GET /feed/Undici 
+GET /feed/Dieci 
+GET /feed/Dodici 
+GET /feed/Quattordici 
+GET /feed/Quindici 
+GET /feed/Sedici 
+GET /feed/Diciassette 
+GET /feed/Diciotto 
+GET /feed/Venti 
+GET /feed/Diciannove 
+GET /audio/capitoli.mp3?n=40 
+GET /audio/capitoli.mp3?n=40 bytes=284041-
+GET /cop/Capitoli.png 
+GET /audio/capitoli.mp3?n=40 
+GET /audio/capitoli.mp3?n=40 bytes=323542-
+GET /cop/Due.png 
+GET /audio/lungo.mp3?n=40 
+GET /cop/Due.png 
+GET /audio/lungo.mp3?n=40 
+GET /audio/lungo.mp3?n=40 bytes=879097-
+GET /cop/Capitoli.png 
+GET /cop/Uno.png 
+GET /cop/Serie.png 
+GET /cop/Uno.png 
+GET /cop/Capitoli.png 
+GET /cop/Due.png 
+GET /cop/Serie.png 
+GET /cop/Sei.png 
+GET /cop/Sette.png 
+GET /cop/Sei.png 
+GET /cop/Cinque.png 
+GET /cop/Due.png 
+GET /cop/Otto.png 
+GET /cop/Nove.png 
+GET /cop/Dieci.png 
+GET /cop/Undici.png 
+GET /cop/Tredici.png 
+GET /cop/Dodici.png 
+GET /cop/Quattordici.png 
+GET /cop/Quindici.png 
+GET /cop/Sedici.png 
+GET /cop/Diciassette.png 
+GET /cop/Diciotto.png 
+GET /cop/Cinque.png 
+GET /cop/Otto.png 
+GET /cop/Sette.png 
+GET /cop/Nove.png 
+GET /cop/Tredici.png 
+GET /cop/Dieci.png 
+GET /cop/Undici.png 
+GET /cop/Dodici.png 
+GET /cop/Quattordici.png 
+GET /cop/Quindici.png 
+GET /cop/Diciassette.png 
+GET /cop/Sedici.png 
+GET /cop/Diciotto.png 
+GET /cop/Venti.png 
+GET /cop/Diciannove.png 
+GET /audio/lungo.mp3?n=40 
+GET /cop/Due.png 
+GET /audio/lungo.mp3?n=40 bytes=879097-
