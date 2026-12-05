@@ -428,7 +428,7 @@ function chiaveMusica() { var s = sottoM(); return 'musica:' + M.f + (s ? ':' + 
 function testaMusica() {
   if (sottoM() && M.brani && M.permesso !== false) return ''; // le pagine interne hanno la loro testa, con la freccia
   var ord = M.f !== 'cerca' && !sottoM() && M.brani && M.brani.length;
-  return '<div class="testa"><button class="sw" data-a="sezioni"><span class="q" style="background:#6d597a">' + I('nota', 20, 2) + '</span><h1>' + T('Musica') + '</h1><span class="fr">' + I('giu', 22, 2.4) + '</span></button><span class="spazio"></span>' +
+  return '<div class="testa"><button class="sw" data-a="sezioni"><h1>' + T('Musica') + '</h1></button><span class="spazio"></span>' +
     (ord ? '<button class="tb" data-a="musOrdina">' + I('ordina', 22) + '</button>' : '') +
     '<button class="tb" data-a="musMenu">' + (M.car && M.brani ? '<div class="carica"></div>' : I('altro', 22)) + '</button></div>';
 }

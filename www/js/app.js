@@ -247,9 +247,9 @@ function testaLib() {
       '<button class="chip" data-a="selTutti">' + (tuttiScelti() ? T('Nessuno') : T('Tutti')) + '</button></div>';
   }
   if (inMusica()) return testaMusica();
-  if (inRadio()) return '<div class="testa"><button class="sw" data-a="sezioni"><span class="q" style="background:#8a5a44">' + I('radio', 20, 2) + '</span><h1>' + T('Radio') + '</h1><span class="fr">' + I('giu', 22, 2.4) + '</span></button><span class="spazio"></span>' +
+  if (inRadio()) return '<div class="testa"><button class="sw" data-a="sezioni"><h1>' + T('Radio') + '</h1></button><span class="spazio"></span>' +
     '<button class="tb" data-a="radioCerca">' + I('cerca', 22) + '</button><button class="tb" data-a="menuPiu">' + I('piu', 22) + '</button></div>';
-  return '<div class="testa"><button class="sw" data-a="sezioni"><span class="q">' + I('mic', 20, 2) + '</span><h1>' + T('Podcast') + '</h1><span class="fr">' + I('giu', 22, 2.4) + '</span></button><span class="spazio"></span>' +
+  return '<div class="testa"><button class="sw" data-a="sezioni"><h1>' + T('Podcast') + '</h1></button><span class="spazio"></span>' +
     '<button class="tb" data-a="cerca">' + I('cerca', 22) + '</button><button class="tb" data-a="menuPiu">' + I('piu', 22) + '</button></div>';
 }
 function pagLibreria() {
