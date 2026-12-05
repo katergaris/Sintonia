@@ -35,11 +35,16 @@ function segnaSciolti(l) {
   var gruppi = {};
   l.forEach(function (b) { (gruppi[b.alb] || (gruppi[b.alb] = [])).push(b); });
   Object.keys(gruppi).forEach(function (k) {
-    var g = gruppi[k], nome = String(g[0].album || '').trim(), art = {}, uguale = 0;
+    var g = gruppi[k], nome = String(g[0].o.album || '').trim(), art = {}, uguale = 0;
     g.forEach(function (b) { art[b.o.artista.toLowerCase()] = 1; if (nome && nome.toLowerCase() === ultimaParte(b.cart).toLowerCase()) uguale++; });
     var finto = !nome || uguale === g.length && (Object.keys(art).length >= 3 || CARTELLE_COMUNI.test(nome));
     if (!finto) return;
-    g.forEach(function (b) { b.sciolto = true; b.album = ''; b.alb = 'sciolti'; });
+    g.forEach(function (b) {
+      var f = S.musicaFix[b.k0];
+      // album trovato (o scritto a mano) per questo brano: va nel suo album vero, raccolto dall'app
+      if (f && f.album) { b.alb = 'v' + hash((f.album + '|' + (f.artista || b.o.artista)).toLowerCase()); b.virt = true; b.album = f.album; return; }
+      b.sciolto = true; b.album = ''; b.alb = 'sciolti';
+    });
   });
 }
 function chiaveB(b) { return (b.artista + '|' + b.titolo).toLowerCase(); } // le playlist valgono anche su un altro telefono
@@ -70,7 +75,7 @@ function indicizza(l) {
     a.artista = art.length > 2 ? T('Artisti vari') : art[0] || T('Artista sconosciuto');
     // chiave stabile con i dati del file: vale anche dopo una nuova lettura o su un altro telefono
     a.brani.forEach(function (b) { ao[b.o.artista] = (ao[b.o.artista] || 0) + 1; });
-    a.oAlbum = a.sciolti ? '' : a.brani[0].o.album; a.oArtista = Object.keys(ao).sort(function (x, y) { return ao[y] - ao[x]; })[0] || '';
+    a.oAlbum = a.sciolti ? '' : a.brani[0].virt ? a.brani[0].album : a.brani[0].o.album; a.virt = !!a.brani[0].virt; a.oArtista = Object.keys(ao).sort(function (x, y) { return ao[y] - ao[x]; })[0] || '';
     a.k0 = chiaveAlbum(a.oAlbum, a.oArtista); M.albK[a.k0] = a;
     a.fix = a.brani.some(function (b) { return b.fix; }) || !!(S.musicaAlb[a.k0] && S.musicaAlb[a.k0].cop);
     if (S.musicaAlb[a.k0] && S.musicaAlb[a.k0].cop) assicuraCopMia(a);
@@ -221,8 +226,8 @@ function assicuraCopB(b) {
     mostraCop(k, M.copMia[k].src);
   }, function () {});
 }
-function copPer(b) { // copertina da mostrare per un brano (righe, mini lettore, lettore)
-  if (!b.sciolto) return copAlb(b.alb, b.album);
+function copPer(b, singolo) { // copertina da mostrare per un brano (righe, mini lettore, lettore)
+  if (!b.sciolto && !singolo && !(b.alb && b.alb.charAt(0) === 'v')) return copAlb(b.alb, b.album);
   var k = chiaveCopB(b);
   if (b.copB) assicuraCopB(b);
   var mia = M.copMia[k], src = mia && mia.src || M.cop[k];
@@ -230,7 +235,7 @@ function copPer(b) { // copertina da mostrare per un brano (righe, mini lettore,
   return '<div class="cop" data-alb="' + k + '" style="--c:' + coloreR(b.titolo || '?') + '"><span class="ini">' + esc(iniziali(b.titolo || '?')) + '</span>' +
     (src ? '<img decoding="async" loading="lazy" src="' + esc(src) + '" onerror="this.className=\'rotta\'" alt="">' : '') + '</div>';
 }
-function fileCop(b) { if (!b.sciolto) return M.copFileMio[b.alb] || M.copFile[b.alb] || ''; var k = chiaveCopB(b); return M.copFileMio[k] || M.copFile[k] || ''; }
+function fileCop(b) { if (!b.sciolto && !b.virt) return M.copFileMio[b.alb] || M.copFile[b.alb] || ''; var k = chiaveCopB(b); return M.copFileMio[k] || M.copFile[k] || ''; }
 function mostraCop(id, src) {
   document.querySelectorAll('.cop[data-alb="' + id + '"]').forEach(function (c) {
     var im = c.querySelector('img');
@@ -238,6 +243,7 @@ function mostraCop(id, src) {
   });
 }
 function copAlb(id, nome) {
+  if (id.charAt(0) === 'v' && M.album[id]) { var al = M.album[id]; return copPer(al.brani.find(function (b) { return b.copB; }) || al.brani[0], true); }
   if (id === 'sciolti') return '<div class="cop" style="--c:' + coloreR('sciolti') + '"><span class="ini mus-sciolti">' + I('nota', 40, 1.6) + '</span></div>';
   var mia = M.copMia[id], src = mia && mia.src || M.cop[id];
   if (M.cop[id] === undefined) chiediCop(id);
@@ -299,7 +305,7 @@ function risultatiM() {
 }
 
 /* ---------- riproduzione ---------- */
-function infoB(b) { return { id: b.id, titolo: b.titolo, artista: b.artista, album: b.album, alb: b.alb, sciolto: b.sciolto, k0: b.k0, copB: b.copB }; }
+function infoB(b) { return { id: b.id, titolo: b.titolo, artista: b.artista, album: b.album, alb: b.alb, sciolto: b.sciolto, virt: b.virt, k0: b.k0, copB: b.copB }; }
 function branoOra() { var mo = S.musicaOra; if (!mo) return null; var id = mo.ids[mo.i]; return M.perId[id] || (mo.att && mo.att.id === id ? mo.att : null); }
 function suonaBrano(id) { var mo = S.musicaOra; return !!mo && mo.ids[mo.i] === id; }
 function voceLettore(b) { return { id: b.id, url: b.url, titolo: b.titolo, artista: b.artista, album: b.album, img: fileCop(b) }; }
@@ -833,7 +839,7 @@ var AZM = {
       (t !== 'playlist' ? '<button data-a="musElPl">' + I('piu', 22) + T('Aggiungi a una playlist') + '</button>' : '') +
       (dentro ? '' : '<button data-a="musApri" data-t="' + t + '" data-v="' + esc(v) + '">' + I('podcast', 22) + T('Apri') + '</button>') +
       (artK ? '<button data-a="musApri" data-t="artista" data-v="' + esc(artK) + '">' + I('mic', 22) + T('Vai all\'artista') + '</button>' : '') +
-      (a && window.metaAlbVoci ? metaAlbVoci(a) : '') +
+      (a && a.sciolti ? '<button data-a="metaSciolti">' + I('cerca', 22) + T('Cerca dati e copertine dei brani') + '</button>' : a && !a.virt && window.metaAlbVoci ? metaAlbVoci(a) : '') +
       (t === 'playlist' ? '<button data-a="musPlRinominaV" data-id="' + esc(v) + '">' + I('matita', 22) + T('Rinomina') + '</button><button class="rosso" data-a="musPlEliminaV" data-id="' + esc(v) + '">' + I('cestino', 22) + T('Elimina playlist') + '</button>' : '') +
       '</div>');
   },
@@ -862,7 +868,7 @@ var AZM = {
       (s && s.t === 'album' ? '' : '<button data-a="musApri" data-t="album" data-v="' + esc(b.alb) + '">' + I('nota', 22) + T('Vai all\'album') + '</button>') +
       (s && s.t === 'artista' ? '' : '<button data-a="musApri" data-t="artista" data-v="' + esc(b.artista.toLowerCase()) + '">' + I('mic', 22) + T('Vai all\'artista') + '</button>') +
       '<button data-a="metaModifica">' + I('matita', 22) + T('Modifica dati') + '</button>' +
-      (b.sciolto ? '<button data-a="metaCopBrano">' + I('podcast', 22) + T('Cambia copertina') + '</button>' : '') +
+      (b.sciolto || b.virt ? '<button data-a="metaCopBrano">' + I('cerca', 22) + T('Cerca dati e copertina') + '</button>' : '') +
       (b.fix ? '<button data-a="metaOrigBrano">' + I('indietroBase', 22) + T('Dati originali') + '</button>' : '') +
       (inPl ? '<button class="rosso" data-a="musTogliPl">' + I('cestino', 22) + T('Togli dalla playlist') + '</button>' : '') + '</div>');
   },
