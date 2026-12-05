@@ -38,7 +38,8 @@ function annoDa(s) { var m = /^(\d{4})/.exec(s || ''); return m ? +m[1] : 0; }
 function lucene(s) { return String(s || '').replace(/["\\]/g, ' ').trim(); }
 
 /* ---------- MusicBrainz: al massimo una richiesta al secondo, con un nome dell'app riconoscibile ---------- */
-function mbChiedi(percorso) {
+function mbChiedi(percorso, tentativo) {
+  tentativo = tentativo || 0;
   var p = META.coda.then(function () {
     var att = Math.max(0, META.ultima + 1100 - Date.now());
     return new Promise(function (ok) { setTimeout(ok, att); });
@@ -46,12 +47,16 @@ function mbChiedi(percorso) {
     META.ultima = Date.now();
     return fetch(META.mb + percorso + (percorso.indexOf('?') < 0 ? '?' : '&') + 'fmt=json', { headers: { 'User-Agent': 'Sintonia/' + VERSIONE + ' ( https://github.com/katergaris/Sintonia )', 'Accept': 'application/json' } });
   }).then(function (r) {
-    if (r.status === 503) { META.ultima = Date.now() + 2000; throw new Error('occupato'); }
+    if (r.status === 503 || r.status === 429) { META.ultima = Date.now() + 2000 * (tentativo + 1); throw new Error('occupato'); }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
   });
   META.coda = p.catch(function () {});
-  return p;
+  // MusicBrainz occupato (una richiesta al secondo per indirizzo, anche col controllo in corso): si riprova con attese crescenti
+  return p.catch(function (e) {
+    if (e && e.message === 'occupato' && tentativo < 4) return mbChiedi(percorso, tentativo + 1);
+    throw e;
+  });
 }
 function jsonDa(url) { return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
 
@@ -546,7 +551,7 @@ var AZD = {
         if (e === 'dubbio') AZD.metaControlla();
         else toast(e === 'nessuno' ? T('Album non trovato') : T('Dati già corretti'));
         ricostruisci();
-      }, function (err) { toast(err instanceof TypeError ? T('Senza rete') : T('Ricerca non riuscita')); });
+      }, function (err) { console.warn(err); toast(err instanceof TypeError ? T('Senza rete') : err && err.message === 'occupato' ? T('MusicBrainz è occupato: riprova tra poco') : T('Ricerca non riuscita') + (err && err.message ? ' (' + String(err.message).slice(0, 60) + ')' : '')); });
     });
   },
   metaCop: function () {
