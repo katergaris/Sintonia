@@ -43,6 +43,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   });
   await pg.route(/coverartarchive\.org/, r => /abbey/.test(r.request().url()) ? j(r, { images: [{ front: true, image: 'https://finta.test/abbey.png', thumbnails: { 500: 'https://finta.test/abbey500.png' } }] }) : j(r, {}, 404));
   await pg.route(/itunes\.apple\.com\/search/, r => j(r, { results: [{ collectionName: 'Live in Roma 2019', artistName: 'Artista B', artworkUrl100: 'https://finta.test/live100x100bb.png' }, { collectionName: 'Abbey Road', artistName: 'The Beatles', artworkUrl100: 'https://finta.test/ab2100x100bb.png' }] }));
+  let deezerQ = [];
+  await pg.route(/api\.deezer\.com/, r => { const q = new URL(r.request().url()).searchParams.get('q'); deezerQ.push(q); return j(r, /scritta a mano/.test(q) ? { data: [{ title: 'Scritta a mano', artist: { name: 'X' }, cover_xl: 'https://finta.test/mano.png' }] } : { data: [] }); });
   await pg.route(/finta\.test\//, r => r.fulfill({ status: 200, headers: h, contentType: 'image/png', body: PNG }));
 
   await pg.goto('http://127.0.0.1:8765/www/index.html'); await att(800);
@@ -85,6 +87,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   v('etichetta "Dati corretti" nella pagina dell\'album', await pg.evaluate(() => !!document.querySelector('.mus-corr')));
   await clic('[data-a="metaAlbMenu"]'); await att(400); await clic('#foglio [data-a="metaCop"]'); await att(400);
   v('copertine proposte (CAA + iTunes)', await fino(() => document.querySelectorAll('#mus-copie [data-a="metaCopScelta"]').length >= 2, 8000)); await foto('7-copertine');
+  v('campo di ricerca con il nome pulito', await pg.evaluate(() => /abbey road/i.test(document.querySelector('#mus-copt').value)));
+  await pg.evaluate(() => { document.querySelector('#mus-copt').value = 'scritta a mano'; document.querySelector('#mus-copq').requestSubmit(); });
+  v('ricerca scritta a mano: risultati di Deezer', await fino(() => [...document.querySelectorAll('#mus-copie img')].some(i => /mano/.test(i.src)), 8000), deezerQ);
+  await pg.evaluate(() => { const c = S.musicaAlb[Object.values(M.album).find(a => a.nome === 'Abbey Road').k0] || {}; return c; });
+  await clic('[data-a="metaAlbMenu"]').catch(() => {}); await att(200);
+  await pg.evaluate(() => chiudiFoglio()); await att(300);
+  await clic('[data-a="metaAlbMenu"]'); await att(400); await clic('#foglio [data-a="metaCop"]'); await att(400);
+  await fino(() => document.querySelectorAll('#mus-copie [data-a="metaCopScelta"]').length >= 2, 8000);
   await pg.evaluate(() => document.querySelectorAll('#mus-copie [data-a="metaCopScelta"]')[1].click()); await att(1200);
   v('copertina cambiata', await pg.evaluate(() => /ab2600x600bb/.test(S.musicaAlb['abbey road|the beatles'].cop)), await pg.evaluate(() => S.musicaAlb));
 

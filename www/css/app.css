@@ -562,6 +562,9 @@ h3.sez.mus-su .ib { color: var(--ink2); height: 44px; }
 .cambi { margin: 10px 0 0; padding: 0 0 0 16px; font-size: 13.5px; line-height: 1.45; }
 .cambi .piu { list-style: none; color: var(--ink2); }
 .prop .az { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.mus-copq { display: flex; gap: 8px; margin-top: 12px; }
+.mus-copq .campo { flex: 1; min-width: 0; }
+.mus-copq .btn { flex: 0 0 52px; padding: 0; }
 .mus-copie { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; max-height: 60vh; overflow-y: auto; }
 .mus-copie button { aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--carta2); }
 .mus-copie img { width: 100%; height: 100%; object-fit: cover; display: block; }
