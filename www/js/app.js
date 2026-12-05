@@ -625,7 +625,8 @@ function altroMusica() {
   var ver = window.VER && VER.attiva;
   return '<h3 class="sez">' + T('Musica') + '</h3><div class="lista">' +
     '<button class="voce" data-a="cartPagina">' + I('cartella', 22) + '<span class="t">' + T('Cartelle della musica') + '</span><span class="v">' + (cartScelte() ? T('Scelte') : T('Tutte')) + '</span>' + '</button>' +
-    '<button class="voce" data-a="musAggiornaF">' + I('aggiorna', 22) + '<span class="t">' + T('Rileggi la musica del telefono') + '</span><span class="v">' + (M.brani ? M.brani.length + ' ' + (M.brani.length === 1 ? T('brano') : T('brani')) : '') + '</span></button></div>' +
+    '<button class="voce" data-a="musAggiornaF">' + I('aggiorna', 22) + '<span class="t">' + T('Rileggi la musica del telefono') + '</span><span class="v">' + (M.brani ? M.brani.length + ' ' + (M.brani.length === 1 ? T('brano') : T('brani')) : '') + '</span></button>' +
+    righeImpMusica() + '</div>' +
     '<h3 class="sez">' + T('Dati e copertine') + '</h3><div class="lista">' +
     (ver ? '<button class="voce" data-a="metaFerma">' + I('x', 22) + '<span class="t">' + T('Ferma il controllo') + '</span><span class="v"><div class="carica"></div></span></button>'
       : '<button class="voce" data-a="metaAvvia">' + I('spunta', 22) + '<span class="t">' + T('Correggi dati e copertine') + '</span></button>') +
@@ -691,6 +692,7 @@ function render() {
   if (V.sel && V.sel.dove === 'libreria') segnaSel();
   if (V.cartella) renderCartella();
   if ($('#lettore').classList.contains('aperto')) renderLettore();
+  if (window.aggiornaFs) aggiornaFs();
 }
 /* barra in basso: ogni sezione ha le sue schede; la Libreria mostra l'icona della sezione e, tenuta premuta, apre il cambio di sezione */
 function schedeSezione() {
@@ -1897,7 +1899,15 @@ document.addEventListener('pointercancel', function (ev) { if (ev.pointerType ==
 
 /* ---------- avvio ---------- */
 function aggiornaSpazio() { Scarichi.spazio().then(function (s) { V.liberi = s.liberi || 0; if (V.scheda === 'download' && !V.pila.length) render(); }); }
-window.addEventListener('resize', rimbalzo(function () { if (V.scheda === 'libreria' && !V.pila.length) render(); }, 200));
+/* si ridisegna solo se cambia la larghezza (colonne della griglia): la tastiera cambia solo l'altezza, e ridisegnare
+   toglierebbe il fuoco al campo di ricerca → la tastiera si chiude → la finestra cambia di nuovo (tastiera che va su e giù) */
+var largPrima = window.innerWidth;
+window.addEventListener('resize', rimbalzo(function () {
+  if (window.innerWidth === largPrima) return;
+  largPrima = window.innerWidth;
+  var a = document.activeElement; if (a && /INPUT|TEXTAREA/.test(a.tagName)) return;
+  if (V.scheda === 'libreria' && !V.pila.length) render();
+}, 200));
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible') {
     temaDiSistema();

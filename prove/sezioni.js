@@ -73,14 +73,14 @@ const path = require('path');
   v('tasto indietro: stesso punto', Math.abs(await pg.evaluate(() => vista.scrollTop) - 1800) < 4);
   // scheda Brani lunga: "Altri" caricati e punto ritrovato
   await clic('[data-a="musFiltro"][data-v="brani"]'); await att(300);
-  await clic('[data-a="musAltri"]'); await att(300);
+  v('scheda Brani: elenco intero (368) per lo scorrimento veloce', await pg.evaluate(() => document.querySelectorAll('.riga.mus').length === M.brani.length && !document.querySelector('[data-a="musAltri"]')));
   await pg.evaluate(() => { vista.scrollTop = 9000; }); await att(100);
   const pb = await pg.evaluate(() => vista.scrollTop);
   await pg.evaluate(() => { const r = [...document.querySelectorAll('.riga.mus')][200]; r.querySelector('[data-a="musAltro"]').click(); });
   await att(300);
   await clic('[data-a="musApri"][data-t="album"]'); await att(400);
   await clic('[data-a="musSu"]'); await att(300);
-  v('brani: dopo "Vai all\'album" e indietro, stesso punto e stessi brani caricati', await pg.evaluate(pb => Math.abs(vista.scrollTop - pb) < 4 && M.quante > 150, pb));
+  v('brani: dopo "Vai all\'album" e indietro, stesso punto e stessi brani caricati', await pg.evaluate(pb => Math.abs(vista.scrollTop - pb) < 4, pb));
   // cambio di scheda e ritorno
   await clic('[data-a="musFiltro"][data-v="album"]'); await att(300);
   v('Album ritrova il suo punto', Math.abs(await pg.evaluate(() => vista.scrollTop) - 1800) < 4);

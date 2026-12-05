@@ -17,6 +17,29 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Aggiungi alla coda|Add to queue|Añadir a la cola|Ajouter à la file|Zur Warteschlange hinzufügen
+Aggiunto alla coda|Added to queue|Añadido a la cola|Ajouté à la file|Zur Warteschlange hinzugefügt
+brani aggiunti alla coda|songs added to queue|canciones añadidas a la cola|titres ajoutés à la file|Titel zur Warteschlange hinzugefügt
+brani dopo questo|songs after this one|canciones después de esta|titres après celui-ci|Titel nach diesem
+Brani senza album|Songs without album|Canciones sin álbum|Titres sans album|Titel ohne Album
+Genere sconosciuto|Unknown genre|Género desconocido|Genre inconnu|Unbekanntes Genre
+Disco|Disc|Disco|Disque|CD
+Ordina|Sort|Ordenar|Trier|Sortieren
+Crescente|Ascending|Ascendente|Croissant|Aufsteigend
+Decrescente|Descending|Descendente|Décroissant|Absteigend
+Durata|Duration|Duración|Durée|Dauer
+Numero di brani|Song count|Número de canciones|Nombre de titres|Anzahl der Titel
+Data di aggiunta|Date added|Fecha de adición|Date d'ajout|Hinzugefügt am
+Ordinamento intelligente|Intelligent sorting|Orden inteligente|Tri intelligent|Intelligente Sortierung
+Schede della libreria|Library tabs|Pestañas de la biblioteca|Onglets de la bibliothèque|Bibliothek-Tabs
+Brano toccato nella libreria|Song tapped in the library|Canción tocada en la biblioteca|Titre touché dans la bibliothèque|Titel in der Bibliothek angetippt
+Brano toccato in album, artista o genere|Song tapped in album, artist or genre|Canción tocada en álbum, artista o género|Titre touché dans un album, artiste ou genre|Titel in Album, Künstler oder Genre angetippt
+Dall'elenco mostrato|From the list shown|Desde la lista mostrada|Depuis la liste affichée|Aus der angezeigten Liste
+Da tutti i brani|From all songs|Desde todas las canciones|Depuis tous les titres|Aus allen Titeln
+Dall'album|From the album|Desde el álbum|Depuis l'album|Aus dem Album
+Dall'artista|From the artist|Desde el artista|Depuis l'artiste|Vom Künstler
+Dal genere|From the genre|Desde el género|Depuis le genre|Aus dem Genre
+Solo il brano|Only the song|Solo la canción|Le titre seul|Nur den Titel
 Copia di sicurezza|Backup|Copia de seguridad|Sauvegarde|Sicherung
 Dati e copertine|Tags and covers|Datos y portadas|Infos et pochettes|Daten und Cover
 Lettura della musica|Reading your music|Leyendo la música|Lecture de la musique|Musik wird gelesen

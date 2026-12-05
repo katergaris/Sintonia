@@ -7,8 +7,8 @@ var M = {
   brani: null, perId: {}, perChiave: {}, album: {}, artisti: {}, cartelle: {},
   car: false, ko: false, permesso: null, rifiuti: 0, prom: null,
   f: 'album', pila: [], q: '', quante: 150,
-  cop: {}, copFile: {}, copCoda: [], tCop: null, copMia: {}, copFileMio: {}, grezzi: null, albK: {}, perK0: {},
-  pos: 0, dur: 0, nativo: false, salvato: 0, plIdx: [], scF: {}, fPrima: 'album'
+  cop: {}, copFile: {}, copCoda: [], tCop: null, copCodaB: [], tCopB: null, copMia: {}, copFileMio: {}, grezzi: null, albK: {}, perK0: {},
+  pos: 0, dur: 0, nativo: false, salvato: 0, plIdx: [], scF: {}, fPrima: 'album', generi: {}, ver: 0, cacheOrd: {}
 };
 function inMusica() { return S.imp.sezione === 'musica'; }
 function confr(a, b) { return String(a || '').localeCompare(String(b || ''), LINGUA, { sensitivity: 'base', numeric: true }); }
@@ -23,9 +23,24 @@ function branoDa(x) {
     id: 'm' + x.id, k0: k0, o: o, fix: f ? (f.manuale ? 'manuale' : 'auto') : '',
     titolo: c.titolo || o.titolo || T('Senza titolo'), artista: c.artista != null ? c.artista : o.artista,
     album: c.album != null ? c.album : o.album, alb: String(x.albumId || 0), dur: x.dur || 0, n: c.n || o.n, disco: Math.floor(tr / 1000), anno: c.anno || o.anno,
-    cart: String(x.cartella || '').replace(/\/+$/, ''),
+    cart: String(x.cartella || '').replace(/\/+$/, ''), gen: genereDa(x.genere), agg: x.aggiunto || 0, copB: f && f.cop || '',
     url: x.url || (NATIVO ? 'content://media/external/audio/media/' + x.id : '/prove/dati/a' + (x.id % 2 + 1) + '.wav')
   };
+}
+function genereDa(g) { g = String(g || '').split(/\s*;\s*/)[0].trim(); return /^\(?\d+\)?$/.test(g) || /^<?unknown>?$/i.test(g) ? '' : g; }
+/* Brani senza un album vero: Android, se manca il tag, usa come album il nome della cartella ("Music", "Download").
+   Un "album" così, con tanti artisti diversi, non è un album: i suoi brani vanno tra i brani sciolti, ognuno con la sua copertina. */
+var CARTELLE_COMUNI = /^(music|musica|musique|musik|música|download|downloads|scaricati|audio|audios|mp3|songs|canzoni|brani|media|sounds|recordings|registrazioni|telegram audio|whatsapp audio|bluetooth|snaptube|youtube)$/i;
+function segnaSciolti(l) {
+  var gruppi = {};
+  l.forEach(function (b) { (gruppi[b.alb] || (gruppi[b.alb] = [])).push(b); });
+  Object.keys(gruppi).forEach(function (k) {
+    var g = gruppi[k], nome = String(g[0].album || '').trim(), art = {}, uguale = 0;
+    g.forEach(function (b) { art[b.o.artista.toLowerCase()] = 1; if (nome && nome.toLowerCase() === ultimaParte(b.cart).toLowerCase()) uguale++; });
+    var finto = !nome || uguale === g.length && (Object.keys(art).length >= 3 || CARTELLE_COMUNI.test(nome));
+    if (!finto) return;
+    g.forEach(function (b) { b.sciolto = true; b.album = ''; b.alb = 'sciolti'; });
+  });
 }
 function chiaveB(b) { return (b.artista + '|' + b.titolo).toLowerCase(); } // le playlist valgono anche su un altro telefono
 function chiaveBO(b) { return (b.o.artista + '|' + b.o.titolo).toLowerCase(); } // stessa chiave con i dati del file
@@ -33,30 +48,35 @@ function perTraccia(a, b) { return a.disco - b.disco || a.n - b.n || confr(a.tit
 function nomeArtista(b) { return b.artista || T('Artista sconosciuto'); }
 function indicizza(l) {
   l.sort(function (a, b) { return confr(a.titolo, b.titolo); });
-  M.brani = l; M.perId = {}; M.perChiave = {}; M.album = {}; M.artisti = {}; M.cartelle = {}; M.albK = {}; M.perK0 = {};
+  M.brani = l; M.perId = {}; M.perChiave = {}; M.album = {}; M.artisti = {}; M.cartelle = {}; M.albK = {}; M.perK0 = {}; M.generi = {}; M.ver = (M.ver || 0) + 1; M.cacheOrd = {};
+  segnaSciolti(l);
   l.forEach(function (b) {
     M.perId[b.id] = b; M.perK0[b.k0] = b;
     if (!M.perChiave[chiaveB(b)]) M.perChiave[chiaveB(b)] = b;
     if (!M.perChiave[chiaveBO(b)]) M.perChiave[chiaveBO(b)] = b;
-    var a = M.album[b.alb] || (M.album[b.alb] = { id: b.alb, nome: b.album || T('Senza album'), conta: {}, brani: [], anno: 0 });
+    var a = M.album[b.alb] || (M.album[b.alb] = { id: b.alb, nome: b.sciolto ? T('Brani senza album') : b.album || T('Senza album'), conta: {}, brani: [], anno: 0, sciolti: !!b.sciolto });
     a.brani.push(b); a.conta[b.artista] = (a.conta[b.artista] || 0) + 1; if (b.anno > a.anno) a.anno = b.anno;
-    var k = b.artista.toLowerCase(), ar = M.artisti[k] || (M.artisti[k] = { k: k, nome: nomeArtista(b), brani: [], album: {} });
-    ar.brani.push(b); ar.album[b.alb] = 1;
+    a.dur = (a.dur || 0) + (b.dur || 0); if (b.agg > (a.agg || 0)) a.agg = b.agg;
+    var k = b.artista.toLowerCase(), ar = M.artisti[k] || (M.artisti[k] = { k: k, nome: nomeArtista(b), brani: [], album: {}, dur: 0 });
+    ar.brani.push(b); ar.album[b.alb] = 1; ar.dur += b.dur || 0;
+    var gk = b.gen.toLowerCase(), ge = M.generi[gk] || (M.generi[gk] = { k: gk, nome: b.gen || T('Genere sconosciuto'), brani: [], dur: 0 });
+    ge.brani.push(b); ge.dur += b.dur || 0;
     (M.cartelle[b.cart] || (M.cartelle[b.cart] = { k: b.cart, brani: [] })).brani.push(b);
   });
   Object.keys(M.album).forEach(function (k) {
     var a = M.album[k], art = Object.keys(a.conta), ao = {};
-    a.brani.sort(perTraccia);
+    a.brani.sort(a.sciolti ? function (x, y) { return confr(chiaveNome(x.titolo), chiaveNome(y.titolo)); } : perTraccia);
     art.sort(function (x, y) { return a.conta[y] - a.conta[x]; });
     a.artista = art.length > 2 ? T('Artisti vari') : art[0] || T('Artista sconosciuto');
     // chiave stabile con i dati del file: vale anche dopo una nuova lettura o su un altro telefono
     a.brani.forEach(function (b) { ao[b.o.artista] = (ao[b.o.artista] || 0) + 1; });
-    a.oAlbum = a.brani[0].o.album; a.oArtista = Object.keys(ao).sort(function (x, y) { return ao[y] - ao[x]; })[0] || '';
+    a.oAlbum = a.sciolti ? '' : a.brani[0].o.album; a.oArtista = Object.keys(ao).sort(function (x, y) { return ao[y] - ao[x]; })[0] || '';
     a.k0 = chiaveAlbum(a.oAlbum, a.oArtista); M.albK[a.k0] = a;
     a.fix = a.brani.some(function (b) { return b.fix; }) || !!(S.musicaAlb[a.k0] && S.musicaAlb[a.k0].cop);
     if (S.musicaAlb[a.k0] && S.musicaAlb[a.k0].cop) assicuraCopMia(a);
   });
   Object.keys(M.artisti).forEach(function (k) { M.artisti[k].brani.sort(function (a, b) { return confr(a.album, b.album) || perTraccia(a, b); }); });
+  Object.keys(M.generi).forEach(function (k) { M.generi[k].brani.sort(function (a, b) { return confr(chiaveNome(a.artista), chiaveNome(b.artista)) || confr(a.album, b.album) || perTraccia(a, b); }); });
   // le copertine non trovate prima del permesso si richiedono
   Object.keys(M.cop).forEach(function (id) { if (!M.cop[id]) delete M.cop[id]; });
 }
@@ -171,6 +191,46 @@ function assicuraCopMia(a) {
     mostraCop(id, M.copMia[id].src);
   }, function () {});
 }
+/* copertina di un singolo brano sciolto: quella scelta nell'app, se c'è, altrimenti l'immagine dentro il file */
+function chiaveCopB(b) { return 'b' + b.id.slice(1); }
+function chiediCopB(k) {
+  if (M.cop[k] !== undefined || M.copCodaB.indexOf(k) >= 0) return;
+  M.copCodaB.push(k);
+  clearTimeout(M.tCopB);
+  M.tCopB = setTimeout(function () {
+    var ks = M.copCodaB.splice(0, 60);
+    ks.forEach(function (x) { M.cop[x] = ''; });
+    Musica.copertine([], ks.map(function (x) { return +x.slice(1); }), true).then(function (r) {
+      ks.forEach(function (x) {
+        var f = r[x] || ''; M.copFile[x] = f;
+        M.cop[x] = f && NATIVO && window.Capacitor && Capacitor.convertFileSrc ? Capacitor.convertFileSrc(f) : '';
+        if (M.cop[x] && !(M.copMia[x] && M.copMia[x].src)) mostraCop(x, M.cop[x]);
+      });
+    }, function () {});
+    if (M.copCodaB.length) chiediCopB(M.copCodaB.pop());
+  }, 40);
+}
+function assicuraCopB(b) {
+  var k = chiaveCopB(b), u = b.copB;
+  if (!u || M.copMia[k] && M.copMia[k].da === u) return;
+  M.copMia[k] = { da: u, src: NATIVO ? '' : u };
+  if (!NATIVO) return;
+  Scarichi.copertina('mb' + hash(b.k0 + '|' + u), u).then(function (r) {
+    if (!r || !r.file || !M.copMia[k] || M.copMia[k].da !== u) return;
+    M.copMia[k].src = Capacitor.convertFileSrc(r.file); M.copFileMio[k] = r.file;
+    mostraCop(k, M.copMia[k].src);
+  }, function () {});
+}
+function copPer(b) { // copertina da mostrare per un brano (righe, mini lettore, lettore)
+  if (!b.sciolto) return copAlb(b.alb, b.album);
+  var k = chiaveCopB(b);
+  if (b.copB) assicuraCopB(b);
+  var mia = M.copMia[k], src = mia && mia.src || M.cop[k];
+  if (M.cop[k] === undefined) chiediCopB(k);
+  return '<div class="cop" data-alb="' + k + '" style="--c:' + coloreR(b.titolo || '?') + '"><span class="ini">' + esc(iniziali(b.titolo || '?')) + '</span>' +
+    (src ? '<img decoding="async" loading="lazy" src="' + esc(src) + '" onerror="this.className=\'rotta\'" alt="">' : '') + '</div>';
+}
+function fileCop(b) { if (!b.sciolto) return M.copFileMio[b.alb] || M.copFile[b.alb] || ''; var k = chiaveCopB(b); return M.copFileMio[k] || M.copFile[k] || ''; }
 function mostraCop(id, src) {
   document.querySelectorAll('.cop[data-alb="' + id + '"]').forEach(function (c) {
     var im = c.querySelector('img');
@@ -178,10 +238,11 @@ function mostraCop(id, src) {
   });
 }
 function copAlb(id, nome) {
+  if (id === 'sciolti') return '<div class="cop" style="--c:' + coloreR('sciolti') + '"><span class="ini mus-sciolti">' + I('nota', 40, 1.6) + '</span></div>';
   var mia = M.copMia[id], src = mia && mia.src || M.cop[id];
   if (M.cop[id] === undefined) chiediCop(id);
   return '<div class="cop" data-alb="' + esc(id) + '" style="--c:' + coloreR(nome || '?') + '"><span class="ini">' + esc(iniziali(nome || '?')) + '</span>' +
-    (src ? '<img decoding="async" src="' + esc(src) + '" onerror="this.className=\'rotta\'" alt="">' : '') + '</div>';
+    (src ? '<img decoding="async" loading="lazy" src="' + esc(src) + '" onerror="this.className=\'rotta\'" alt="">' : '') + '</div>';
 }
 
 /* ---------- playlist ---------- */
@@ -217,15 +278,17 @@ function listaAttuale() {
   if (s && s.t === 'album') return M.album[s.v] ? M.album[s.v].brani : [];
   if (s && s.t === 'artista') return M.artisti[s.v] ? M.artisti[s.v].brani : [];
   if (s && s.t === 'cartella') return M.cartelle[s.v] ? M.cartelle[s.v].brani : [];
+  if (s && s.t === 'genere') return M.generi[s.v] ? M.generi[s.v].brani : [];
   if (s && s.t === 'playlist') return S.playlist[s.v] ? braniPl(S.playlist[s.v]) : [];
   if (M.f === 'cerca') return risultatiM();
-  return M.brani;
+  return braniOrdinati();
 }
 function nomeLista() {
   var s = sottoM();
   if (s && s.t === 'album') return M.album[s.v] ? M.album[s.v].nome : '';
   if (s && s.t === 'artista') return M.artisti[s.v] ? M.artisti[s.v].nome : '';
   if (s && s.t === 'cartella') return ultimaParte(s.v);
+  if (s && s.t === 'genere') return M.generi[s.v] ? M.generi[s.v].nome : '';
   if (s && s.t === 'playlist') return S.playlist[s.v] ? S.playlist[s.v].nome : '';
   return M.f === 'cerca' ? M.q.trim() : T('Tutti i brani');
 }
@@ -236,10 +299,10 @@ function risultatiM() {
 }
 
 /* ---------- riproduzione ---------- */
-function infoB(b) { return { id: b.id, titolo: b.titolo, artista: b.artista, album: b.album, alb: b.alb }; }
+function infoB(b) { return { id: b.id, titolo: b.titolo, artista: b.artista, album: b.album, alb: b.alb, sciolto: b.sciolto, k0: b.k0, copB: b.copB }; }
 function branoOra() { var mo = S.musicaOra; if (!mo) return null; var id = mo.ids[mo.i]; return M.perId[id] || (mo.att && mo.att.id === id ? mo.att : null); }
 function suonaBrano(id) { var mo = S.musicaOra; return !!mo && mo.ids[mo.i] === id; }
-function voceLettore(b) { return { id: b.id, url: b.url, titolo: b.titolo, artista: b.artista, album: b.album, img: M.copFileMio[b.alb] || M.copFile[b.alb] || '' }; }
+function voceLettore(b) { return { id: b.id, url: b.url, titolo: b.titolo, artista: b.artista, album: b.album, img: fileCop(b) }; }
 function suonaMusica(lista, i, opz) {
   opz = opz || {};
   if (!lista.length) return;
@@ -256,7 +319,7 @@ function suonaMusica(lista, i, opz) {
   Lettore.caricaMusica({ elenco: lista.map(voceLettore), indice: i, pos: opz.pos || 0, play: true, casuale: casuale, ripeti: ripeti })
     .then(function () { return Lettore.silenzi(false); })
     .catch(function (err) { playing = false; inCarica = false; aggiornaPlay(); toast(T('Riproduzione non riuscita')); console.error(err); });
-  render();
+  if (inMusica() && V.scheda === 'libreria' && !V.pila.length && !$('#lettore').classList.contains('aperto')) aggiornaMusica(); else render(); // elenchi lunghi: solo le righe cambiano
 }
 function ppMusica() {
   var mo = S.musicaOra; if (!mo) return;
@@ -323,7 +386,7 @@ function musicaFinita() { playing = false; inCarica = false; aggiornaPlay(); }
 function miniMusica(el) {
   var b = branoOra(), nuovo = !el.firstChild;
   if (!b) { el.innerHTML = ''; return; }
-  el.innerHTML = '<div class="mini' + (nuovo ? ' entra' : '') + '" data-a="apriLettore"><div class="c">' + copAlb(b.alb, b.album) + '</div><div class="t"><b>' + esc(b.titolo) + '</b><span>' + esc(nomeArtista(b)) + '</span></div>' +
+  el.innerHTML = '<div class="mini' + (nuovo ? ' entra' : '') + '" data-a="apriLettore"><div class="c">' + copPer(b) + '</div><div class="t"><b>' + esc(b.titolo) + '</b><span>' + esc(nomeArtista(b)) + '</span></div>' +
     '<button class="pp" data-a="pp" id="mini-pp">' + tastoPP(22) + '</button><i class="p" id="mini-p" style="width:' + (M.dur ? M.pos / M.dur * 100 : 0) + '%"></i></div>';
 }
 function lettoreMusica(el) {
@@ -332,8 +395,8 @@ function lettoreMusica(el) {
   var perc = M.dur ? Math.min(100, M.pos / M.dur * 100) : 0, rip = mo.ripeti || 'no';
   var tm = V.timerFine ? Math.max(1, Math.ceil((V.timerFine - Date.now()) / 60000)) + '′' : '';
   el.innerHTML = '<button class="lt-giu" data-a="chiudiLettore">' + I('giu', 30, 2.2) + '</button>' +
-    '<div class="lt-cop">' + copAlb(b.alb, b.album) + '</div>' +
-    '<div class="lt-tit">' + esc(b.titolo) + '</div><div class="lt-pod" data-a="musApri" data-t="album" data-v="' + esc(b.alb) + '">' + esc([nomeArtista(b), b.album].filter(Boolean).join(' · ')) + '</div>' +
+    '<div class="lt-cop">' + copPer(b) + '</div>' +
+    '<div class="lt-tit">' + esc(b.titolo) + '</div><div class="lt-pod" data-a="musApri" data-t="' + (b.sciolto ? 'artista' : 'album') + '" data-v="' + esc(b.sciolto ? b.artista.toLowerCase() : b.alb) + '">' + esc([nomeArtista(b), b.album].filter(Boolean).join(' · ')) + '</div>' +
     '<div class="lt-barra" id="lt-barra"><div class="bg"></div><div class="fg" id="lt-fg" style="width:' + perc + '%"></div><div class="pal" id="lt-pal" style="left:' + perc + '%"></div></div>' +
     '<div class="lt-tempi"><span id="lt-pos">' + durata(M.pos) + '</span><span id="lt-rest">−' + durata(Math.max(0, M.dur - M.pos)) + '</span></div>' +
     '<div class="lt-ctrl cinque"><button class="s p' + (mo.casuale ? ' on' : '') + '" data-a="musCasuale">' + I('mischia', 24) + '</button>' +
@@ -364,16 +427,80 @@ ICONE.ripeti1 = ICONE.ripeti + '<path d="M11 10.5l1.5-1v5" stroke-width="1.8"/>'
 function chiaveMusica() { var s = sottoM(); return 'musica:' + M.f + (s ? ':' + s.t + ':' + s.v : ''); }
 function testaMusica() {
   if (sottoM() && M.brani && M.permesso !== false) return ''; // le pagine interne hanno la loro testa, con la freccia
+  var ord = M.f !== 'cerca' && !sottoM() && M.brani && M.brani.length;
   return '<div class="testa"><button class="sw" data-a="sezioni"><span class="q" style="background:#6d597a">' + I('nota', 20, 2) + '</span><h1>' + T('Musica') + '</h1><span class="fr">' + I('giu', 22, 2.4) + '</span></button><span class="spazio"></span>' +
-    '<button class="tb" data-a="musFiltro" data-v="cerca">' + I('cerca', 22) + '</button><button class="tb" data-a="musMenu">' + (M.car && M.brani ? '<div class="carica"></div>' : I('altro', 22)) + '</button></div>';
+    (ord ? '<button class="tb" data-a="musOrdina">' + I('ordina', 22) + '</button>' : '') +
+    '<button class="tb" data-a="musMenu">' + (M.car && M.brani ? '<div class="carica"></div>' : I('altro', 22)) + '</button></div>';
 }
+
+/* ---------- schede (nascondibili e riordinabili), ordinamento, lettere (modello Auxio) ---------- */
+var SCHEDE_M = [['album', 'Album'], ['artisti', 'Artisti'], ['brani', 'Brani'], ['generi', 'Generi'], ['playlist', 'Playlist'], ['cartelle', 'Cartelle']];
+function nomeSchedaM(k) { var x = SCHEDE_M.find(function (q) { return q[0] === k; }); return x ? T(x[1]) : k; }
+function schedeM() { // [{k, on}] nell'ordine scelto
+  var l = (S.imp.musSchede || []).filter(function (x) { return SCHEDE_M.some(function (q) { return q[0] === x.k; }); }).map(function (x) { return { k: x.k, on: x.on !== false }; });
+  SCHEDE_M.forEach(function (q) { if (!l.some(function (x) { return x.k === q[0]; })) l.push({ k: q[0], on: true }); });
+  return l;
+}
+function schedeVisibili() { var l = schedeM().filter(function (x) { return x.on; }).map(function (x) { return x.k; }); return l.length ? l : ['album']; }
 function chipsMusica() {
-  return '<div class="chips" id="chips-m">' + [['album', T('Album')], ['artisti', T('Artisti')], ['brani', T('Brani')], ['cartelle', T('Cartelle')], ['playlist', T('Playlist')]].map(function (c) {
-    return '<button class="chip' + (M.f === c[0] && !M.pila.length ? ' on' : '') + '" data-a="musFiltro" data-v="' + c[0] + '">' + c[1] + '</button>';
+  return '<div class="chips" id="chips-m">' + schedeVisibili().map(function (k) {
+    return '<button class="chip' + (M.f === k && !M.pila.length ? ' on' : '') + '" data-a="musFiltro" data-v="' + k + '">' + nomeSchedaM(k) + '</button>';
   }).join('') + '</div>';
 }
+var ORD_M = {
+  album: [['nome', 'Nome'], ['artista', 'Artista'], ['anno', 'Anno'], ['durata', 'Durata'], ['n', 'Numero di brani'], ['aggiunti', 'Data di aggiunta']],
+  artisti: [['nome', 'Nome'], ['n', 'Numero di brani'], ['durata', 'Durata']],
+  brani: [['nome', 'Titolo'], ['artista', 'Artista'], ['album', 'Album'], ['anno', 'Anno'], ['durata', 'Durata'], ['aggiunti', 'Data di aggiunta']],
+  generi: [['nome', 'Nome'], ['n', 'Numero di brani'], ['durata', 'Durata']],
+  playlist: [['nome', 'Nome'], ['n', 'Numero di brani']],
+  cartelle: [['nome', 'Nome'], ['n', 'Numero di brani']]
+};
+function ordM(f) {
+  var o = (S.imp.musOrd || {})[f] || {}, ok = (ORD_M[f] || []).some(function (x) { return x[0] === o.k; });
+  return { k: ok ? o.k : 'nome', giu: !!o.giu };
+}
+/* ordinamento intelligente: senza articoli iniziali e simboli ("The Beatles" sotto B) */
+var ARTICOLI = /^(the|an|il|lo|la|gli|le|el|los|las|les|der|die|das)\s+|^(l|dell|d)['’]\s*/i;
+function chiaveNome(t) { t = String(t || '').trim(); if (S.imp.musIntell === false) return t; var c = t.replace(ARTICOLI, '').replace(/^[^\p{L}\p{N}]+/u, ''); return c || t; }
+function valM(f, x, k) {
+  if (k === 'nome') return f === 'brani' ? x.titolo : f === 'cartelle' ? ultimaParte(x.k) : x.nome;
+  if (k === 'artista') return f === 'brani' ? nomeArtista(x) : x.artista;
+  if (k === 'album') return x.album;
+  if (k === 'anno') return x.anno || 0;
+  if (k === 'durata') return x.dur || 0;
+  if (k === 'n') return f === 'playlist' ? (M.brani ? braniPl(x).length : x.k.length) : x.brani.length;
+  if (k === 'aggiunti') return x.agg || 0;
+  return 0;
+}
+function ordinaM(l, f) {
+  var o = ordM(f), testo = o.k === 'nome' || o.k === 'artista' || o.k === 'album', segno = o.giu ? -1 : 1;
+  var v = l.map(function (x) { var y = valM(f, x, o.k); return { x: x, v: testo ? chiaveNome(y) : y, n: chiaveNome(valM(f, x, 'nome')) }; });
+  v.sort(function (a, b) {
+    var c = testo ? confr(a.v, b.v) : a.v - b.v;
+    if (c) return c * segno;
+    if (f === 'brani' && o.k === 'album') return perTraccia(a.x, b.x);
+    return confr(a.n, b.n);
+  });
+  return v.map(function (q) { return q.x; });
+}
+function cache(f, fn) { // liste ordinate ricalcolate solo se cambiano libreria o ordinamento
+  var o = ordM(f), firma = M.ver + '|' + o.k + '|' + o.giu + '|' + (S.imp.musIntell !== false);
+  var c = M.cacheOrd[f]; if (c && c.firma === firma) return c.l;
+  var l = fn(); M.cacheOrd[f] = { firma: firma, l: l }; return l;
+}
+function braniOrdinati() { return M.brani ? cache('brani', function () { return ordinaM(M.brani, 'brani'); }) : []; }
+function lettera(f, x) { // per lo scorrimento veloce
+  var k = ordM(f).k;
+  if (k === 'anno') return String(valM(f, x, k) || '—');
+  if (k !== 'nome' && k !== 'artista' && k !== 'album') return '';
+  var c = chiaveNome(valM(f, x, k)).normalize('NFD').replace(/[̀-ͯ]/g, '').charAt(0).toUpperCase();
+  return /[A-Z]/.test(c) ? c : /\d/.test(c) ? '#' : c || '#';
+}
+function dl(f, x) { var c = lettera(f, x); return c ? ' data-l="' + esc(c) + '"' : ''; }
+
 function vuotoM(testo, tasti) { return '<div class="vuoto">' + I('nota', 48, 1.4) + '<span>' + testo + '</span>' + (tasti || '') + '</div>'; }
 function pagMusica(m) {
+  if (M.f !== 'cerca' && schedeVisibili().indexOf(M.f) < 0) M.f = schedeVisibili()[0];
   var h = M.f === 'cerca' && !M.pila.length ? '' : chipsMusica();
   if (M.permesso === false) {
     return h + vuotoM(T('Nessun accesso alla musica'), '<button class="btn" data-a="musPermesso">' + T('Consenti l\'accesso') + '</button>' +
@@ -388,76 +515,115 @@ function pagMusica(m) {
   if (s) return pagSottoM(s, m);
   h += barraVer();
   if (M.f === 'cerca') return h + '<input class="campo" id="campo-mus" type="search" enterkeyhint="search" placeholder="' + T('Brano, artista o album') + '" value="' + esc(M.q) + '"><div id="ris-m" style="margin-top:8px">' + risMusicaHtml() + '</div>';
-  if (M.f === 'album') return h + grigliaAlbum(Object.keys(M.album).map(function (k) { return M.album[k]; }).sort(function (a, b) { return confr(a.nome, b.nome); }), m);
-  if (M.f === 'artisti') return h + Object.keys(M.artisti).map(function (k) { return M.artisti[k]; }).sort(function (a, b) { return (a.k ? 0 : 1) - (b.k ? 0 : 1) || confr(a.nome, b.nome); }).map(rigaArtista).join('');
-  if (M.f === 'cartelle') return h + '<button class="voce cart-voce" data-a="cartPagina">' + I('cartella', 22) + '<span class="t">' + T('Cartelle della musica') + '</span><span class="v">' + (cartScelte() ? T('Scelte') : T('Tutte')) + '</span></button>' + Object.keys(M.cartelle).sort(confr).map(function (k) { return rigaCartella(M.cartelle[k]); }).join('');
+  var fab = '<div class="fab-w"><button class="fab" data-a="musCasualeTutti" aria-label="' + T('Casuale') + '">' + I('mischia', 26, 2.2) + '</button></div>';
+  if (M.f === 'album') return h + grigliaAlbum(cache('album', function () { // i brani senza album in fondo
+    var l = ordinaM(Object.keys(M.album).map(function (k) { return M.album[k]; }), 'album');
+    return l.filter(function (a) { return !a.sciolti; }).concat(l.filter(function (a) { return a.sciolti; }));
+  }), m, true) + fab;
+  if (M.f === 'artisti') return h + cache('artisti', function () { return ordinaM(Object.keys(M.artisti).map(function (k) { return M.artisti[k]; }), 'artisti'); }).map(rigaArtista).join('') + fab;
+  if (M.f === 'generi') return h + cache('generi', function () { return ordinaM(Object.keys(M.generi).map(function (k) { return M.generi[k]; }), 'generi'); }).map(rigaGenere).join('') + fab;
+  if (M.f === 'cartelle') return h + '<button class="voce cart-voce" data-a="cartPagina">' + I('cartella', 22) + '<span class="t">' + T('Cartelle della musica') + '</span><span class="v">' + (cartScelte() ? T('Scelte') : T('Tutte')) + '</span></button>' +
+    cache('cartelle', function () { return ordinaM(Object.keys(M.cartelle).map(function (k) { return M.cartelle[k]; }), 'cartelle'); }).map(rigaCartella).join('') + fab;
   if (M.f === 'playlist') {
-    var pl = elencoPl();
+    var pl = ordinaM(elencoPl(), 'playlist');
     return h + (pl.length ? pl.map(rigaPl).join('') : vuotoM(T('Nessuna playlist'))) +
-      '<button class="btn l" style="width:100%;margin-top:12px" data-a="musNuovaPl">' + I('piu', 20, 2.2) + ' ' + T('Nuova playlist') + '</button>';
+      '<button class="btn l" style="width:100%;margin-top:12px" data-a="musNuovaPl">' + I('piu', 20, 2.2) + ' ' + T('Nuova playlist') + '</button>' + fab;
   }
-  return h + tastiLista(M.brani.length) + righeBrani(M.brani, '');
+  var l = braniOrdinati();
+  return h + righeBrani(l, '', true) + fab;
 }
 function tastiLista(n) {
   return n ? '<div class="mus-tasti"><button class="btn" data-a="musTutti">' + I('play', 18) + ' ' + T('Riproduci') + '</button><button class="btn l" data-a="musTutti" data-casuale="1">' + I('mischia', 18) + ' ' + T('Casuale') + '</button></div>' : '';
 }
-function righeBrani(l, modo) {
-  return l.slice(0, M.quante).map(function (b, i) { return rigaBrano(b, i, modo); }).join('') +
-    (l.length > M.quante ? '<button class="btn l" style="width:100%;margin-top:12px" data-a="musAltri">' + T('Altri') + ' ' + Math.min(300, l.length - M.quante) + '</button>' : '');
+function righeBrani(l, modo, lettere) {
+  var n = lettere ? l.length : M.quante; // nella scheda Brani tutto l'elenco, per lo scorrimento veloce
+  return l.slice(0, n).map(function (b, i) { return rigaBrano(b, i, modo, lettere); }).join('') +
+    (l.length > n ? '<button class="btn l" style="width:100%;margin-top:12px" data-a="musAltri">' + T('Altri') + ' ' + Math.min(300, l.length - n) + '</button>' : '');
 }
-function rigaBrano(b, i, modo) {
-  var att = suonaBrano(b.id), sx = modo === 'album' ? '<span class="mus-n">' + (b.n || '') + '</span>' : '<div class="c">' + copAlb(b.alb, b.album) + '</div>';
+function rigaBrano(b, i, modo, lettere) {
+  var att = suonaBrano(b.id), sx = modo === 'album' && !b.sciolto ? '<span class="mus-n">' + (b.n || '') + '</span>' : '<div class="c">' + copPer(b) + '</div>';
   var sotto = modo === 'album' ? [b.artista] : modo === 'artista' ? [b.album] : [nomeArtista(b)];
-  return '<div class="riga mus' + (att ? ' attuale' : '') + (att && playing ? ' inonda' : '') + '" data-a="musTocco" data-i="' + i + '" data-mid="' + b.id + '">' + sx +
+  return '<div class="riga mus' + (att ? ' attuale' : '') + (att && playing ? ' inonda' : '') + '" data-a="musTocco" data-i="' + i + '" data-mid="' + b.id + '"' + (lettere ? dl('brani', b) : '') + '>' + sx +
     '<div class="t"><b>' + esc(b.titolo) + '</b><span>' + esc(sotto.concat([durata(b.dur)]).filter(Boolean).join(' · ')) + '</span></div>' + ONDE +
     '<button class="ib" data-a="musAltro" data-i="' + i + '">' + I('altro', 20) + '</button></div>';
 }
-function grigliaAlbum(l, m) {
+function grigliaAlbum(l, m, lettere) {
   if (!l.length) return vuotoM(T('Nessun album'));
   return '<div class="mus-alb" style="grid-template-columns:repeat(' + Math.max(2, m.n - 1) + ',1fr)">' + l.map(function (a) {
-    return '<div class="alb" data-a="musApri" data-t="album" data-v="' + esc(a.id) + '"><div class="c">' + copAlb(a.id, a.nome) + '</div><b>' + esc(a.nome) + '</b><span>' + esc(a.artista) + '</span></div>';
+    return '<div class="alb" data-a="musApri" data-t="album" data-v="' + esc(a.id) + '"' + (lettere ? dl('album', a) : '') + '><div class="c">' + copAlb(a.id, a.nome) + '</div>' +
+      '<div class="alb-t"><div><b>' + esc(a.nome) + '</b><span>' + esc(a.artista) + '</span></div><button class="ib" data-a="musMenuEl" data-t="album" data-v="' + esc(a.id) + '">' + I('altro', 18) + '</button></div></div>';
   }).join('') + '</div>';
 }
+function contaBrani(n) { return n + ' ' + (n === 1 ? T('brano') : T('brani')); }
 function rigaArtista(ar) {
-  return '<div class="riga" data-a="musApri" data-t="artista" data-v="' + esc(ar.k) + '"><div class="c"><div class="mus-av" style="--c:' + coloreR(ar.nome) + '">' + esc(iniziali(ar.nome)) + '</div></div>' +
-    '<div class="t"><b>' + esc(ar.nome) + '</b><span>' + ar.brani.length + ' ' + (ar.brani.length === 1 ? T('brano') : T('brani')) + '</span></div></div>';
+  var na = Object.keys(ar.album).length;
+  return '<div class="riga" data-a="musApri" data-t="artista" data-v="' + esc(ar.k) + '"' + dl('artisti', ar) + '><div class="c"><div class="mus-av" style="--c:' + coloreR(ar.nome) + '">' + esc(iniziali(ar.nome)) + '</div></div>' +
+    '<div class="t"><b>' + esc(ar.nome) + '</b><span>' + na + ' ' + T('album') + ' · ' + contaBrani(ar.brani.length) + '</span></div>' +
+    '<button class="ib" data-a="musMenuEl" data-t="artista" data-v="' + esc(ar.k) + '">' + I('altro', 20) + '</button></div>';
+}
+function rigaGenere(g) {
+  return '<div class="riga" data-a="musApri" data-t="genere" data-v="' + esc(g.k) + '"' + dl('generi', g) + '><span class="mus-ic">' + I('nota', 24) + '</span>' +
+    '<div class="t"><b>' + esc(g.nome) + '</b><span>' + contaBrani(g.brani.length) + ' · ' + durataBreve(g.dur) + '</span></div>' +
+    '<button class="ib" data-a="musMenuEl" data-t="genere" data-v="' + esc(g.k) + '">' + I('altro', 20) + '</button></div>';
 }
 function rigaCartella(c) {
   var su = c.k.split('/').filter(Boolean).slice(0, -1).join('/');
-  return '<div class="riga" data-a="musApri" data-t="cartella" data-v="' + esc(c.k) + '"><span class="mus-ic">' + I('cartella', 24) + '</span>' +
-    '<div class="t"><b>' + esc(ultimaParte(c.k)) + '</b><span>' + esc([su, c.brani.length + ' ' + (c.brani.length === 1 ? T('brano') : T('brani'))].filter(Boolean).join(' · ')) + '</span></div></div>';
+  return '<div class="riga" data-a="musApri" data-t="cartella" data-v="' + esc(c.k) + '"' + dl('cartelle', c) + '><span class="mus-ic">' + I('cartella', 24) + '</span>' +
+    '<div class="t"><b>' + esc(ultimaParte(c.k)) + '</b><span>' + esc([su, contaBrani(c.brani.length)].filter(Boolean).join(' · ')) + '</span></div>' +
+    '<button class="ib" data-a="musMenuEl" data-t="cartella" data-v="' + esc(c.k) + '">' + I('altro', 20) + '</button></div>';
 }
 function rigaPl(p) {
   var n = M.brani ? braniPl(p).length : p.k.length;
-  return '<div class="riga" data-a="musApri" data-t="playlist" data-v="' + esc(p.id) + '"><span class="mus-ic">' + I('coda', 24) + '</span>' +
-    '<div class="t"><b>' + esc(p.nome) + '</b><span>' + n + ' ' + (n === 1 ? T('brano') : T('brani')) + '</span></div></div>';
+  return '<div class="riga" data-a="musApri" data-t="playlist" data-v="' + esc(p.id) + '"' + dl('playlist', p) + '><span class="mus-ic">' + I('coda', 24) + '</span>' +
+    '<div class="t"><b>' + esc(p.nome) + '</b><span>' + contaBrani(n) + '</span></div>' +
+    '<button class="ib" data-a="musMenuEl" data-t="playlist" data-v="' + esc(p.id) + '">' + I('altro', 20) + '</button></div>';
 }
 /* pagina interna (album, artista, cartella, playlist…): testa con freccia e nome, come la pagina di un podcast */
 function testaSottoM(nome, extra) {
   return '<div class="testa testa-sotto"><button class="indietro" data-a="musSu">' + I('indietroFreccia', 24, 2.2) + '</button><h1>' + esc(nome) + '</h1><span class="spazio"></span>' + (extra || '') + '</div>';
 }
-function totale(l) { return durataBreve(l.reduce(function (s, b) { return s + (b.dur || 0); }, 0)); }
+function menuTesta(t, v) { return '<button class="tb" data-a="musMenuEl" data-t="' + t + '" data-v="' + esc(v) + '">' + I('altro', 22) + '</button>'; }
+function totale(l) { return durataBreve(l.reduce(function (q, b) { return q + (b.dur || 0); }, 0)); }
 function pagSottoM(s, m) {
   if (s.t === 'controlla') return pagControlla();
   if (s.t === 'album') {
     var a = M.album[s.v]; if (!a) return testaSottoM(T('Album')) + vuotoM(T('Nessun brano'));
-    return testaSottoM('', '<button class="tb" data-a="metaAlbMenu" data-id="' + esc(a.id) + '">' + I('altro', 20) + '</button>') + '<div class="mus-testa"><div class="c">' + copAlb(a.id, a.nome) + '</div><div class="t"><b>' + esc(a.nome) + '</b><span>' +
-      esc([a.artista, a.anno || '', a.brani.length + ' ' + (a.brani.length === 1 ? T('brano') : T('brani')), totale(a.brani)].filter(Boolean).join(' · ')) + '</span>' +
+    return testaSottoM('', menuTesta('album', a.id)) + '<div class="mus-testa"><div class="c">' + copAlb(a.id, a.nome) + '</div><div class="t"><b>' + esc(a.nome) + '</b>' +
+      (M.artisti[a.artista.toLowerCase()] ? '<span class="mus-art" data-a="musApri" data-t="artista" data-v="' + esc(a.artista.toLowerCase()) + '">' + esc(a.artista) + '</span>' : '<span>' + esc(a.artista) + '</span>') + '<span>' +
+      esc([a.anno || '', contaBrani(a.brani.length), totale(a.brani)].filter(Boolean).join(' · ')) + '</span>' +
       (a.fix ? '<small class="mus-corr">' + I('spunta', 13, 2.6) + T('Dati corretti') + '</small>' : '') + '</div></div>' +
-      tastiLista(a.brani.length) + righeBrani(a.brani, 'album');
+      tastiLista(a.brani.length) + righeAlbum(a);
   }
   if (s.t === 'artista') {
     var ar = M.artisti[s.v]; if (!ar) return testaSottoM(T('Artisti')) + vuotoM(T('Nessun brano'));
-    return testaSottoM(ar.nome) + tastiLista(ar.brani.length) + righeBrani(ar.brani, 'artista');
+    var alb = Object.keys(ar.album).map(function (k) { return M.album[k]; }).filter(Boolean).sort(function (x, y) { return (y.anno || 0) - (x.anno || 0) || confr(x.nome, y.nome); });
+    return testaSottoM(ar.nome, menuTesta('artista', ar.k)) + '<div class="sotto mus-info">' + esc(contaBrani(ar.brani.length) + ' · ' + durataBreve(ar.dur)) + '</div>' + tastiLista(ar.brani.length) +
+      (alb.length > 1 || alb.length && alb[0].nome !== T('Senza album') ? '<h3 class="sez">' + T('Album') + '</h3>' + grigliaAlbum(alb, m, false) + '<h3 class="sez">' + T('Brani') + '</h3>' : '') +
+      righeBrani(ar.brani, 'artista');
+  }
+  if (s.t === 'genere') {
+    var g = M.generi[s.v]; if (!g) return testaSottoM(T('Generi')) + vuotoM(T('Nessun brano'));
+    return testaSottoM(g.nome, menuTesta('genere', g.k)) + '<div class="sotto mus-info">' + esc(contaBrani(g.brani.length) + ' · ' + durataBreve(g.dur)) + '</div>' + tastiLista(g.brani.length) + righeBrani(g.brani, '');
   }
   if (s.t === 'cartella') {
     var c = M.cartelle[s.v]; if (!c) return testaSottoM(T('Cartelle')) + vuotoM(T('Nessun brano'));
-    return testaSottoM(ultimaParte(c.k)) + tastiLista(c.brani.length) + righeBrani(c.brani, '');
+    return testaSottoM(ultimaParte(c.k), menuTesta('cartella', c.k)) + tastiLista(c.brani.length) + righeBrani(c.brani, '');
   }
   var p = S.playlist[s.v]; if (!p) return testaSottoM(T('Playlist')) + vuotoM(T('Playlist eliminata'));
   var l = braniPl(p);
-  return testaSottoM(p.nome, '<button class="tb" data-a="musPlMenu" data-id="' + esc(s.v) + '">' + I('altro', 20) + '</button>') +
+  return testaSottoM(p.nome, menuTesta('playlist', s.v)) +
     (l.length ? tastiLista(l.length) + righeBrani(l, 'pl') : vuotoM(T('Playlist vuota')));
+}
+/* brani dell'album, divisi per disco quando ce n'è più di uno */
+function righeAlbum(a) {
+  var dischi = {}; a.brani.forEach(function (b) { dischi[b.disco] = 1; });
+  if (Object.keys(dischi).length < 2) return righeBrani(a.brani, 'album');
+  var html = '', prima = null;
+  a.brani.slice(0, M.quante).forEach(function (b, i) {
+    if (b.disco !== prima) { prima = b.disco; html += '<h3 class="sez mus-disco">' + I('nota', 16) + ' ' + T('Disco') + ' ' + (b.disco || 1) + '</h3>'; }
+    html += rigaBrano(b, i, 'album');
+  });
+  return html;
 }
 function risMusicaHtml() {
   if (!M.q.trim()) return '';
@@ -493,8 +659,117 @@ function foglioPl(brani) {
   }).join('') + '<button data-a="musNuovaPl" data-agg="1">' + I('piu', 22) + T('Nuova playlist') + '</button></div>');
 }
 
+/* brani di un album, artista, genere, cartella o playlist */
+function braniDi(t, v) {
+  if (t === 'album') return M.album[v] ? M.album[v].brani : null;
+  if (t === 'artista') return M.artisti[v] ? M.artisti[v].brani : null;
+  if (t === 'genere') return M.generi[v] ? M.generi[v].brani : null;
+  if (t === 'cartella') return M.cartelle[v] ? M.cartelle[v].brani : null;
+  if (t === 'playlist') return S.playlist[v] ? braniPl(S.playlist[v]) : null;
+  return null;
+}
+function nomeDi(t, v) { var x = t === 'album' ? M.album[v] : t === 'artista' ? M.artisti[v] : t === 'genere' ? M.generi[v] : t === 'playlist' ? S.playlist[v] : null; return x ? x.nome : ultimaParte(v); }
+/* "riproduci da…" (Auxio): toccando un brano nella scheda Brani o nella ricerca, oppure dentro album, artista, genere… */
+function daDove(l, i, b) {
+  var s = sottoM(), regola = s ? (S.imp.musDaDett || 'mostrato') : (S.imp.musDaLib || 'mostrato');
+  var altro = regola === 'tutti' ? braniOrdinati() : regola === 'album' ? braniDi('album', b.alb) : regola === 'artista' ? braniDi('artista', b.artista.toLowerCase()) : regola === 'genere' ? braniDi('genere', b.gen.toLowerCase()) : null;
+  if (regola === 'solo') return { l: [b], i: 0, da: b.titolo };
+  if (altro && altro.length) { var j = altro.indexOf(b); if (j >= 0) return { l: altro, i: j, da: regola === 'tutti' ? T('Tutti i brani') : nomeDi(regola, regola === 'album' ? b.alb : regola === 'artista' ? b.artista.toLowerCase() : b.gen.toLowerCase()) }; }
+  return { l: l, i: i, da: nomeLista() };
+}
+/* "Riproduci dopo" e "Aggiungi alla coda"; se non suona niente, l'elenco parte */
+function mettiInCoda(l, dopo) {
+  var mo = S.musicaOra;
+  if (!mo || !M.nativo && NATIVO) { suonaMusica(l, 0); return; }
+  Lettore.musicaAggiungi(l.map(voceLettore), dopo);
+  var ids = l.map(function (b) { return b.id; });
+  if (dopo) mo.ids.splice.apply(mo.ids, [mo.i + 1, 0].concat(ids)); else mo.ids = mo.ids.concat(ids);
+  salvaStato();
+  toast(dopo ? (l.length === 1 ? T('Dopo questo brano') : l.length + ' ' + T('brani dopo questo')) : (l.length === 1 ? T('Aggiunto alla coda') : l.length + ' ' + T('brani aggiunti alla coda')));
+}
+
+/* ---------- scorrimento veloce con la lettera (elenchi lunghi della libreria, come Auxio) ---------- */
+var FS = { el: null, presa: false, voci: null, tNasc: 0 };
+function creaFs() {
+  var el = FS.el = document.createElement('div');
+  el.id = 'fs'; el.innerHTML = '<i class="fs-pol"></i><b class="fs-bolla"></b>';
+  $('#app').appendChild(el);
+  function y(ev) { var t = ev.touches ? ev.touches[0] : ev; return t.clientY; }
+  function vai(cy) {
+    var r = el.getBoundingClientRect(), f = Math.max(0, Math.min(1, (cy - r.top) / r.height));
+    var max = vista.scrollHeight - vista.clientHeight; vista.scrollTop = f * max;
+    var top = vista.scrollTop + 90, l = FS.voci, lo = 0, hi = l.length - 1, k = 0;
+    while (lo <= hi) { var mid = (lo + hi) >> 1; if (l[mid].y <= top) { k = mid; lo = mid + 1; } else hi = mid - 1; }
+    var b = el.querySelector('.fs-bolla'); b.textContent = l[k] ? l[k].c : ''; b.style.top = (f * r.height) + 'px';
+    polFs();
+  }
+  function inizio(ev) {
+    ev.preventDefault(); ev.stopPropagation();
+    var vr = vista.getBoundingClientRect();
+    FS.voci = [].map.call(vista.querySelectorAll('[data-l]'), function (n) { return { y: n.getBoundingClientRect().top - vr.top + vista.scrollTop, c: n.dataset.l }; });
+    FS.presa = true; el.classList.add('presa', 'vivo'); vai(y(ev));
+  }
+  function muovi(ev) { if (!FS.presa) return; ev.preventDefault(); ev.stopPropagation(); vai(y(ev)); }
+  function fine(ev) { if (!FS.presa) return; if (ev) ev.stopPropagation(); FS.presa = false; el.classList.remove('presa'); nascondiFs(); }
+  el.addEventListener('touchstart', inizio, { passive: false });
+  el.addEventListener('touchmove', muovi, { passive: false });
+  el.addEventListener('touchend', fine); el.addEventListener('touchcancel', fine);
+  el.addEventListener('pointerdown', function (ev) { if (ev.pointerType === 'touch') { ev.stopPropagation(); return; } el.setPointerCapture(ev.pointerId); inizio(ev); });
+  el.addEventListener('pointermove', function (ev) { if (ev.pointerType !== 'touch') muovi(ev); });
+  el.addEventListener('pointerup', function (ev) { if (ev.pointerType !== 'touch') fine(ev); });
+  vista.addEventListener('scroll', function () { if (!el.classList.contains('on')) return; polFs(); el.classList.add('vivo'); nascondiFs(); }, { passive: true });
+}
+function polFs() {
+  var el = FS.el, h = el.clientHeight, max = vista.scrollHeight - vista.clientHeight;
+  el.querySelector('.fs-pol').style.transform = 'translateY(' + (max > 0 ? vista.scrollTop / max * (h - 44) : 0) + 'px)';
+}
+function nascondiFs() { clearTimeout(FS.tNasc); FS.tNasc = setTimeout(function () { if (!FS.presa && FS.el) FS.el.classList.remove('vivo'); }, 1400); }
+function aggiornaFs() {
+  var on = inMusica() && V.scheda === 'libreria' && !V.pila.length && !M.pila.length && M.f !== 'cerca' && vista.querySelectorAll('[data-l]').length > 30 && vista.scrollHeight > vista.clientHeight * 3;
+  if (!FS.el) { if (!on) return; creaFs(); }
+  FS.el.classList.toggle('on', on);
+  if (!on) return;
+  var r = vista.getBoundingClientRect(), a = $('#app').getBoundingClientRect();
+  FS.el.style.top = (r.top - a.top + 84) + 'px'; FS.el.style.height = Math.max(120, r.height - 110) + 'px';
+  polFs();
+}
+
+/* ---------- impostazioni della Musica (Altro) ---------- */
+var DA_M = [['mostrato', 'Dall\'elenco mostrato'], ['tutti', 'Da tutti i brani'], ['album', 'Dall\'album'], ['artista', 'Dall\'artista'], ['genere', 'Dal genere'], ['solo', 'Solo il brano']];
+function nomeDa(v) { var x = DA_M.find(function (q) { return q[0] === (v || 'mostrato'); }); return T(x ? x[1] : DA_M[0][1]); }
+function righeImpMusica() {
+  return '<button class="voce" data-a="musSchede">' + I('griglia', 22) + '<span class="t">' + T('Schede della libreria') + '</span><span class="v">' + schedeVisibili().length + '</span></button>' +
+    '<button class="voce" data-a="musIntell">' + I('ordina', 22) + '<span class="t">' + T('Ordinamento intelligente') + '</span><span class="int' + (S.imp.musIntell !== false ? ' on' : '') + '"></span></button>' +
+    '<button class="voce" data-a="musDa" data-k="musDaLib">' + I('play', 22) + '<span class="t">' + T('Brano toccato nella libreria') + '<small>' + nomeDa(S.imp.musDaLib) + '</small></span>' + I('giu', 16, 2.2) + '</button>' +
+    '<button class="voce" data-a="musDa" data-k="musDaDett">' + I('play', 22) + '<span class="t">' + T('Brano toccato in album, artista o genere') + '<small>' + nomeDa(S.imp.musDaDett) + '</small></span>' + I('giu', 16, 2.2) + '</button>';
+}
+function foglioSchede() {
+  var l = schedeM();
+  apriFoglio('<h2>' + T('Schede della libreria') + '</h2><div class="menu-v schede-m">' + l.map(function (x, i) {
+    return '<div class="sch-r"><button class="sch-t" data-a="musSchedaOn" data-k="' + x.k + '"><span class="int' + (x.on ? ' on' : '') + '"></span><span>' + nomeSchedaM(x.k) + '</span></button>' +
+      '<button class="ib" data-a="musSchedaSu" data-i="' + i + '"' + (i ? '' : ' disabled') + '>' + I('su', 20, 2.2) + '</button>' +
+      '<button class="ib" data-a="musSchedaGiu" data-i="' + i + '"' + (i < l.length - 1 ? '' : ' disabled') + '>' + I('giu', 20, 2.2) + '</button></div>';
+  }).join('') + '</div>');
+}
+
 /* ---------- azioni (aggiunte ad AZ da app.js) ---------- */
 var AZM = {
+  musSchede: function () { foglioSchede(); },
+  musSchedaOn: function (el) {
+    var l = schedeM(), x = l.find(function (q) { return q.k === el.dataset.k; });
+    if (x.on && l.filter(function (q) { return q.on; }).length === 1) return; // almeno una
+    x.on = !x.on; S.imp.musSchede = l; salvaStato(); foglioSchede(); render();
+  },
+  musSchedaSu: function (el) { var l = schedeM(), i = +el.dataset.i; if (i < 1) return; l.splice(i - 1, 0, l.splice(i, 1)[0]); S.imp.musSchede = l; salvaStato(); foglioSchede(); render(); },
+  musSchedaGiu: function (el) { var l = schedeM(), i = +el.dataset.i; if (i >= l.length - 1) return; l.splice(i + 1, 0, l.splice(i, 1)[0]); S.imp.musSchede = l; salvaStato(); foglioSchede(); render(); },
+  musIntell: function () { S.imp.musIntell = S.imp.musIntell === false; salvaStato(); render(); },
+  musDa: function (el) {
+    var k = el.dataset.k, att = S.imp[k] || 'mostrato';
+    apriFoglio('<h2>' + (k === 'musDaLib' ? T('Brano toccato nella libreria') : T('Brano toccato in album, artista o genere')) + '</h2><div class="menu-v">' + DA_M.map(function (x) {
+      return '<button data-a="musDaV" data-k="' + k + '" data-v="' + x[0] + '"><span>' + T(x[1]) + '</span>' + (att === x[0] ? '<span class="dx">' + I('spunta', 22, 2.4) + '</span>' : '') + '</button>';
+    }).join('') + '</div>');
+  },
+  musDaV: function (el) { S.imp[el.dataset.k] = el.dataset.v; salvaStato(); chiudiFoglio().then(render); },
   musFiltro: function (el) {
     var v = el.dataset.v, prima = M.f;
     if (!M.pila.length) M.scF[prima] = { torna: vista.scrollTop, quante: M.quante };
@@ -528,32 +803,71 @@ var AZM = {
     if (foglioAperto) chiudiFoglio().then(function () { apriM(t, v); }); else apriM(t, v);
   },
   musTocco: function (el) {
+    if (foglioAperto && el.closest('#foglio')) { chiudiFoglio().then(function () { AZM.musTocco({ dataset: { i: el.dataset.i } }); }); return; }
     var l = listaAttuale(), i = +el.dataset.i, b = l[i]; if (!b) return;
-    if (suonaBrano(b.id) && S.musicaOra.ids.length === l.length) { ppMusica(); return; }
-    suonaMusica(l, i);
+    var x = daDove(l, i, b);
+    if (suonaBrano(b.id) && S.musicaOra.ids.length === x.l.length) { ppMusica(); return; }
+    suonaMusica(x.l, x.i, { da: x.da });
   },
+  musCasualeTutti: function () { var l = braniOrdinati(); if (l.length) suonaMusica(l, null, { casuale: true, da: T('Tutti i brani') }); },
+  musOrdina: function () {
+    var f = M.f, o = ordM(f);
+    apriFoglio('<h2>' + T('Ordina') + '</h2><div class="sotto">' + nomeSchedaM(f) + '</div><div class="menu-v">' + (ORD_M[f] || []).map(function (x) {
+      return '<button data-a="musOrdV" data-k="' + x[0] + '">' + '<span>' + T(x[1]) + '</span>' + (o.k === x[0] ? '<span class="dx">' + I('spunta', 22, 2.4) + '</span>' : '') + '</button>';
+    }).join('') + '</div>' + seg('musOrdDir', [['su', T('Crescente')], ['giu', T('Decrescente')]], o.giu ? 'giu' : 'su'));
+  },
+  musOrdV: function (el) { var m = S.imp.musOrd || (S.imp.musOrd = {}), o = ordM(M.f); m[M.f] = { k: el.dataset.k, giu: o.giu }; salvaStato(); chiudiFoglio().then(function () { render(); vista.scrollTop = 0; }); },
+  musOrdDir: function (el) { var m = S.imp.musOrd || (S.imp.musOrd = {}), o = ordM(M.f); m[M.f] = { k: o.k, giu: el.dataset.v === 'giu' }; salvaStato(); chiudiFoglio().then(function () { render(); vista.scrollTop = 0; }); },
+  /* menu uguale per album, artisti, generi, cartelle e playlist (come Auxio) */
+  musMenuEl: function (el) {
+    var t = el.dataset.t, v = el.dataset.v, l = braniDi(t, v); if (!l) return;
+    window._musEl = { t: t, v: v };
+    var nome = t === 'album' ? M.album[v].nome : t === 'artista' ? M.artisti[v].nome : t === 'genere' ? M.generi[v].nome : t === 'cartella' ? ultimaParte(v) : S.playlist[v].nome;
+    var sotto = t === 'album' ? M.album[v].artista : contaBrani(l.length);
+    var a = t === 'album' ? M.album[v] : null, artK = a && M.artisti[a.artista.toLowerCase()] ? a.artista.toLowerCase() : '';
+    var dentro = sottoM() && sottoM().t === t && sottoM().v === v;
+    apriFoglio('<h2>' + esc(nome) + '</h2><div class="sotto">' + esc(sotto) + '</div><div class="menu-v">' +
+      '<button data-a="musElPlay">' + I('play', 22) + T('Riproduci') + '</button>' +
+      '<button data-a="musElPlay" data-casuale="1">' + I('mischia', 22) + T('Casuale') + '</button>' +
+      (S.musicaOra ? '<button data-a="musElCoda" data-dopo="1">' + I('coda', 22) + T('Riproduci dopo') + '</button><button data-a="musElCoda">' + I('coda', 22) + T('Aggiungi alla coda') + '</button>' : '') +
+      (t !== 'playlist' ? '<button data-a="musElPl">' + I('piu', 22) + T('Aggiungi a una playlist') + '</button>' : '') +
+      (dentro ? '' : '<button data-a="musApri" data-t="' + t + '" data-v="' + esc(v) + '">' + I('podcast', 22) + T('Apri') + '</button>') +
+      (artK ? '<button data-a="musApri" data-t="artista" data-v="' + esc(artK) + '">' + I('mic', 22) + T('Vai all\'artista') + '</button>' : '') +
+      (a && window.metaAlbVoci ? metaAlbVoci(a) : '') +
+      (t === 'playlist' ? '<button data-a="musPlRinominaV" data-id="' + esc(v) + '">' + I('matita', 22) + T('Rinomina') + '</button><button class="rosso" data-a="musPlEliminaV" data-id="' + esc(v) + '">' + I('cestino', 22) + T('Elimina playlist') + '</button>' : '') +
+      '</div>');
+  },
+  musElPlay: function (el) {
+    var x = window._musEl, l = x && braniDi(x.t, x.v); if (!l || !l.length) return;
+    var cas = !!el.dataset.casuale;
+    chiudiFoglio().then(function () { suonaMusica(l, null, { casuale: cas, da: nomeDi(x.t, x.v) }); });
+  },
+  musElCoda: function (el) {
+    var x = window._musEl, l = x && braniDi(x.t, x.v); if (!l || !l.length) return;
+    var dopo = !!el.dataset.dopo;
+    chiudiFoglio().then(function () { mettiInCoda(l, dopo); });
+  },
+  musElPl: function () { var x = window._musEl, l = x && braniDi(x.t, x.v); if (!l) return; chiudiFoglio().then(function () { foglioPl(l); }); },
+  musPlRinominaV: function (el) { window._musPl = el.dataset.id; AZM.musPlRinomina(); },
+  musPlEliminaV: function (el) { window._musPl = el.dataset.id; AZM.musPlElimina(); },
   musTutti: function (el) { var l = listaAttuale(); if (l.length) suonaMusica(l, null, { casuale: !!el.dataset.casuale }); },
   musAltro: function (el) {
     var i = +el.dataset.i, b = listaAttuale()[i]; if (!b) return;
     var s = sottoM(), inPl = s && s.t === 'playlist';
     window._musB = { b: b, i: i, pl: inPl ? s.v : null, ki: inPl ? M.plIdx[i] : -1 };
     apriFoglio('<h2>' + esc(b.titolo) + '</h2><div class="sotto">' + esc(nomeArtista(b)) + '</div><div class="menu-v">' +
-      (S.musicaOra && M.nativo && !suonaBrano(b.id) ? '<button data-a="musDopo">' + I('coda', 22) + T('Riproduci dopo') + '</button>' : '') +
+      '<button data-a="musTocco" data-i="' + i + '">' + I('play', 22) + T('Riproduci') + '</button>' +
+      (S.musicaOra && !suonaBrano(b.id) ? '<button data-a="musDopo">' + I('coda', 22) + T('Riproduci dopo') + '</button><button data-a="musInCoda">' + I('coda', 22) + T('Aggiungi alla coda') + '</button>' : '') +
       '<button data-a="musInPl">' + I('piu', 22) + T('Aggiungi a una playlist') + '</button>' +
       (s && s.t === 'album' ? '' : '<button data-a="musApri" data-t="album" data-v="' + esc(b.alb) + '">' + I('nota', 22) + T('Vai all\'album') + '</button>') +
       (s && s.t === 'artista' ? '' : '<button data-a="musApri" data-t="artista" data-v="' + esc(b.artista.toLowerCase()) + '">' + I('mic', 22) + T('Vai all\'artista') + '</button>') +
       '<button data-a="metaModifica">' + I('matita', 22) + T('Modifica dati') + '</button>' +
+      (b.sciolto ? '<button data-a="metaCopBrano">' + I('podcast', 22) + T('Cambia copertina') + '</button>' : '') +
       (b.fix ? '<button data-a="metaOrigBrano">' + I('indietroBase', 22) + T('Dati originali') + '</button>' : '') +
       (inPl ? '<button class="rosso" data-a="musTogliPl">' + I('cestino', 22) + T('Togli dalla playlist') + '</button>' : '') + '</div>');
   },
-  musDopo: function () {
-    var x = window._musB, mo = S.musicaOra; if (!x || !mo) return;
-    chiudiFoglio().then(function () {
-      Lettore.musicaAggiungi([voceLettore(x.b)], true);
-      mo.ids.splice(mo.i + 1, 0, x.b.id); salvaStato();
-      toast(T('Dopo questo brano'));
-    });
-  },
+  musDopo: function () { var x = window._musB; if (!x) return; chiudiFoglio().then(function () { mettiInCoda([x.b], true); }); },
+  musInCoda: function () { var x = window._musB; if (!x) return; chiudiFoglio().then(function () { mettiInCoda([x.b], false); }); },
   musInPl: function () { var x = window._musB; if (!x) return; chiudiFoglio().then(function () { foglioPl([x.b]); }); },
   musPlOra: function () { var b = branoOra(); if (b && M.perId[b.id]) foglioPl([M.perId[b.id]]); else if (b) caricaLib().then(function () { if (M.perId[b.id]) foglioPl([M.perId[b.id]]); }); },
   musInPlV: function (el) { var id = el.dataset.id, l = window._musPlB || []; chiudiFoglio().then(function () { aggiungiAPl(id, l); if (inMusica()) render(); }); },
