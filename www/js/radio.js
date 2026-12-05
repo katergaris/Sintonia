@@ -278,10 +278,11 @@ function collegaRadio(fuoco) { // dopo il disegno della pagina
 }
 function radioIndietro() { // tasto indietro di Android; true = gestito
   if (!inRadio() || V.scheda !== 'libreria') return false;
-  if (VR.sotto) VR.sotto = null;
+  var t = 0;
+  if (VR.sotto) { t = VR.sotto.torna || 0; VR.sotto = null; }
   else if (VR.f !== 'pref') VR.f = 'pref';
   else return false;
-  render(); vista.scrollTop = 0;
+  render(); vista.scrollTop = t;
   return true;
 }
 function indirizzoRadio(u) { // i file .pls e .m3u contengono l'indirizzo vero
@@ -316,8 +317,8 @@ var AZR = {
     c = $('#chips-r'); if (c) c.scrollLeft = sc;
   },
   radioCerca: function () { chiudiFoglio().then(function () { VR.f = 'cerca'; VR.sotto = null; render(); vista.scrollTop = 0; }); },
-  radioSotto: function (el) { VR.sotto = { v: el.dataset.v, nome: el.dataset.n }; render(); vista.scrollTop = 0; },
-  radioSu: function () { VR.sotto = null; render(); vista.scrollTop = 0; },
+  radioSotto: function (el) { VR.sotto = { v: el.dataset.v, nome: el.dataset.n, torna: vista.scrollTop }; render(); vista.scrollTop = 0; },
+  radioSu: function () { var t = VR.sotto && VR.sotto.torna || 0; VR.sotto = null; render(); vista.scrollTop = t; },
   radioAltre: function () { caricaLista(chiaveLista()); var c = $('#ris-r'); if (c) c.innerHTML = listaRadio(); },
   radioRiprova: function () { RB.server = null; VR.paesiKo = false; delete VR.liste[chiaveLista()]; render(); },
   radioTocco: function (el) {

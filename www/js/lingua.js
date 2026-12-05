@@ -17,6 +17,9 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Copia di sicurezza|Backup|Copia de seguridad|Sauvegarde|Sicherung
+Dati e copertine|Tags and covers|Datos y portadas|Infos et pochettes|Daten und Cover
+Lettura della musica|Reading your music|Leyendo la música|Lecture de la musique|Musik wird gelesen
 A fine coda|At end of queue|Al acabar la cola|En fin de file|Am Ende der Warteschlange
 Aggiorna i podcast|Refresh podcasts|Actualizar podcasts|Actualiser les podcasts|Podcasts aktualisieren
 Aggiornamenti|Updates|Actualizaciones|Mises à jour|Aktualisierung
@@ -64,6 +67,7 @@ Privacy|Privacy|Privacidad|Confidentialité|Datenschutz
 Sincronizzazione|Sync|Sincronización|Synchronisation|Synchronisierung
 Sincronizza ora|Sync now|Sincronizar ahora|Synchroniser|Jetzt synchronisieren
 Non riuscita|Failed|Fallida|Échec|Fehlgeschlagen
+Accesso a Google annullato|Google sign-in cancelled|Acceso a Google cancelado|Connexion Google annulée|Google-Anmeldung abgebrochen
 Accesso a Google non disponibile|Google sign-in unavailable|Acceso a Google no disponible|Connexion Google indisponible|Google-Anmeldung nicht verfügbar
 Sincronizzazione non riuscita|Sync failed|Sincronización fallida|Échec de la synchronisation|Synchronisierung fehlgeschlagen
 Sincronizzazione attiva|Sync on|Sincronización activada|Synchronisation activée|Synchronisierung aktiv
@@ -436,6 +440,10 @@ Niente da controllare|Nothing to review|Nada por revisar|Rien à vérifier|Nicht
 Numero|Number|Número|Numéro|Nummer
 Originale|Original|Original|Originale|Original
 Ricerca in corso…|Searching…|Buscando…|Recherche…|Suche läuft…
+Cartelle della musica|Music folders|Carpetas de música|Dossiers de musique|Musikordner
+Nessuna cartella scelta|No folder selected|Ninguna carpeta elegida|Aucun dossier choisi|Kein Ordner ausgewählt
+Scegli le cartelle|Choose folders|Elegir carpetas|Choisir les dossiers|Ordner auswählen
+Scelte|Selected|Elegidas|Choisis|Ausgewählt
 Rileggi la musica del telefono|Rescan phone music|Volver a leer la música del teléfono|Relire la musique du téléphone|Musik auf dem Telefon neu einlesen
 Scrittura non riuscita|Writing failed|No se pudo escribir|Échec de l'écriture|Schreiben fehlgeschlagen
 Scrivere i dati corretti e la copertina nei file?|Write the corrected details and cover to the files?|¿Escribir los datos corregidos y la portada en los archivos?|Écrire les infos corrigées et la pochette dans les fichiers ?|Korrigierte Daten und Cover in die Dateien schreiben?
