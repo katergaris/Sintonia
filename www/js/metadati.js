@@ -38,7 +38,8 @@ function annoDa(s) { var m = /^(\d{4})/.exec(s || ''); return m ? +m[1] : 0; }
 function lucene(s) { return String(s || '').replace(/["\\]/g, ' ').trim(); }
 
 /* ---------- MusicBrainz: al massimo una richiesta al secondo, con un nome dell'app riconoscibile ---------- */
-function mbChiedi(percorso) {
+function mbChiedi(percorso, tentativo) {
+  tentativo = tentativo || 0;
   var p = META.coda.then(function () {
     var att = Math.max(0, META.ultima + 1100 - Date.now());
     return new Promise(function (ok) { setTimeout(ok, att); });
@@ -46,12 +47,16 @@ function mbChiedi(percorso) {
     META.ultima = Date.now();
     return fetch(META.mb + percorso + (percorso.indexOf('?') < 0 ? '?' : '&') + 'fmt=json', { headers: { 'User-Agent': 'Sintonia/' + VERSIONE + ' ( https://github.com/katergaris/Sintonia )', 'Accept': 'application/json' } });
   }).then(function (r) {
-    if (r.status === 503) { META.ultima = Date.now() + 2000; throw new Error('occupato'); }
+    if (r.status === 503 || r.status === 429) { META.ultima = Date.now() + 2000 * (tentativo + 1); throw new Error('occupato'); }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.json();
   });
   META.coda = p.catch(function () {});
-  return p;
+  // MusicBrainz occupato (una richiesta al secondo per indirizzo, anche col controllo in corso): si riprova con attese crescenti
+  return p.catch(function (e) {
+    if (e && e.message === 'occupato' && tentativo < 4) return mbChiedi(percorso, tentativo + 1);
+    throw e;
+  });
 }
 function jsonDa(url) { return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
 
@@ -163,14 +168,14 @@ function valuta(o, rel) {
     var mig = -1, mp = 0;
     mt.forEach(function (t, i) {
       if (usati[i]) return;
-      var s = somiglia(b.titolo, t.titolo);
+      var s = Math.max(somiglia(b.titolo, t.titolo), simTitolo(analizzaTitolo(b.titolo, '').titolo, t.titolo));
       if (b.dur && t.dur) { var d = Math.abs(b.dur - t.dur); if (d > 7 || d > 4 && s < 0.95) s -= 0.5; }
       if (s > mp) { mp = s; mig = i; }
     });
     if (mig >= 0 && mp >= 0.8) { usati[mig] = 1; abb.push({ b: b, t: mt[mig], s: mp }); }
   });
   var artRel = crediti(rel['artist-credit']), frac = o.brani.length ? abb.length / o.brani.length : 0;
-  var sa = somiglia(o.album, rel.title), sr = o.artista ? Math.max(somiglia(o.artista, artRel), /various|vari/i.test(artRel) && o.brani.length > 2 ? 0.7 : 0) : 0.7;
+  var sa = Math.max(somiglia(o.album, rel.title), simile(pulisciAlbum(o.album, o.artista), pulisciAlbum(rel.title, artRel))), sr = o.artista ? Math.max(somiglia(o.artista, artRel), /various|vari/i.test(artRel) && o.brani.length > 2 ? 0.7 : 0) : 0.7;
   return { rel: rel, mt: mt, abb: abb, frac: frac, sa: sa, sr: sr, punti: frac * 0.6 + sa * 0.25 + sr * 0.15 };
 }
 function sicura(o, v) {
@@ -185,21 +190,50 @@ function propostaDa(a, o, v) {
     brani: v.abb.map(function (x) { return { k0: x.b.k0, titolo: x.t.titolo, artista: x.t.artista, n: x.t.n }; })
   };
 }
-function cercaAlbum(a) { // -> { o, v (migliore), sicura }
+/* Deezer e iTunes nello stesso formato di MusicBrainz, così il confronto (valuta) è uno solo */
+function relDeezer(al, brani) {
+  var dischi = {};
+  brani.forEach(function (t) { var d = t.disk_number || 1; (dischi[d] || (dischi[d] = [])).push({ title: t.title, length: (t.duration || 0) * 1000, position: t.track_position || 0, 'artist-credit': [{ name: t.artist && t.artist.name || '' }] }); });
+  return { id: 'dz' + al.id, title: al.title, date: al.release_date || '', 'artist-credit': [{ name: al.artist && al.artist.name || '' }], 'release-group': {}, cop: al.cover_xl || al.cover_big || '',
+    media: Object.keys(dischi).map(function (d) { return { position: +d, tracks: dischi[d] }; }) };
+}
+function relItunes(al, brani) {
+  var dischi = {};
+  brani.forEach(function (t) { var d = t.discNumber || 1; (dischi[d] || (dischi[d] = [])).push({ title: t.trackName, length: t.trackTimeMillis || 0, position: t.trackNumber || 0, 'artist-credit': [{ name: t.artistName || '' }] }); });
+  return { id: 'it' + al.collectionId, title: al.collectionName, date: al.releaseDate || '', 'artist-credit': [{ name: al.artistName || '' }], 'release-group': {}, cop: String(al.artworkUrl100 || '').replace(/100x100bb/, '600x600bb'),
+    media: Object.keys(dischi).map(function (d) { return { position: +d, tracks: dischi[d] }; }) };
+}
+function albumAltrove(o) { // [rel] da Deezer e iTunes per gli album che MusicBrainz non conosce
+  var al = pulisciAlbum(o.album, o.artista), ar = pulisciArtista(o.artista), q = (ar ? ar + ' ' : '') + al;
+  var dz = jsonDa(META.deezer + '?limit=5&q=' + encodeURIComponent(ar ? 'artist:"' + ar + '" album:"' + al + '"' : 'album:"' + al + '"')).then(function (j) {
+    var c = (j.data || []).filter(function (x) { return punteggio(o.album, o.artista, x.title, x.artist && x.artist.name) >= 0.7; }).slice(0, 2);
+    return Promise.all(c.map(function (x) { return jsonDa('https://api.deezer.com/album/' + x.id + '/tracks?limit=200').then(function (t) { return relDeezer(x, t.data || []); }, function () { return null; }); }));
+  }, function () { return []; });
+  var it = jsonDa(META.itunes + '?media=music&entity=album&limit=5&term=' + encodeURIComponent(q)).then(function (j) {
+    var c = (j.results || []).filter(function (x) { return punteggio(o.album, o.artista, x.collectionName, x.artistName) >= 0.7; }).slice(0, 2);
+    return Promise.all(c.map(function (x) { return jsonDa('https://itunes.apple.com/lookup?entity=song&limit=200&id=' + x.collectionId).then(function (t) { return relItunes(x, (t.results || []).filter(function (r) { return r.wrapperType === 'track'; })); }, function () { return null; }); }));
+  }, function () { return []; });
+  return Promise.all([dz, it]).then(function (r) { return r[0].concat(r[1]).filter(Boolean); });
+}
+function cercaAlbum(a) { // -> { o, v (migliore), sicura }; MusicBrainz, poi Deezer e iTunes
   var o = datiFile(a);
   var al = pulisciAlbum(o.album, o.artista), ar = pulisciArtista(o.artista);
   var q = 'release:"' + lucene(al) + '"' + (ar ? ' AND artist:"' + lucene(ar) + '"' : '');
-  return mbChiedi('release?query=' + encodeURIComponent(q) + '&limit=5').then(function (r) {
+  var daMb = mbChiedi('release?query=' + encodeURIComponent(q) + '&limit=5').then(function (r) {
     var cand = (r.releases || []).filter(function (x) { return (x.score || 0) >= 60; }).slice(0, 3);
     return Promise.all(cand.map(function (x) {
       return mbChiedi('release/' + x.id + '?inc=recordings+artist-credits+release-groups').then(function (rel) { return valuta(o, rel); }, function () { return null; });
     }));
+  }, function (e) { if (e instanceof TypeError) throw e; return []; }); // MusicBrainz occupato o in errore: restano le altre fonti
+  return daMb.then(function (l) {
+    var v = l.filter(Boolean).sort(function (x, y) { return y.punti - x.punti; })[0] || null;
+    if (v && v.punti >= 0.75 && sicura(o, v)) return l;
+    return albumAltrove(o).then(function (rels) { return l.concat(rels.map(function (rel) { return valuta(o, rel); })); });
   }).then(function (l) {
     var v = l.filter(Boolean).sort(function (x, y) { return y.punti - x.punti; })[0] || null;
     return { o: o, v: v, sicura: !!v && sicura(o, v) };
   });
 }
-/* brani senza album: si correggono solo titolo e artista, uno per uno */
 /* brani sciolti (scaricati da YouTube e simili): spesso "Artista – Titolo (Official Video)" con il canale come artista */
 function analizzaTitolo(t, artista) {
   t = String(t || '').replace(/_/g, ' ').trim();
@@ -216,7 +250,7 @@ function brDeezer(x, q) { // brani di Deezer: [{titolo, artista, album, dur, url
   return jsonDa('https://api.deezer.com/search/track?limit=10&q=' + encodeURIComponent(q)).then(function (j) {
     return (j.data || []).map(function (d) {
       var ar = d.artist && d.artist.name || '', p = simTitolo(x.titolo, d.title) * 0.6 + (x.artista ? Math.max(simile(x.artista, ar), simile(pulisciArtista(x.artista), pulisciArtista(ar))) : 0.5) * 0.4;
-      return { titolo: d.title, artista: ar, album: d.album && d.album.title || '', dur: d.duration || 0, url: d.album && (d.album.cover_xl || d.album.cover_big) || '', p: p };
+      return { titolo: d.title, artista: ar, album: d.album && d.album.title || '', dur: d.duration || 0, url: d.album && (d.album.cover_xl || d.album.cover_big) || '', mini: d.album && d.album.cover_medium || '', p: p };
     }).sort(function (a, b) { return b.p - a.p; });
   }, function () { return []; });
 }
@@ -224,7 +258,7 @@ function brItunes(x, q) {
   return jsonDa(META.itunes + '?media=music&entity=song&limit=10&term=' + encodeURIComponent(q)).then(function (j) {
     return (j.results || []).map(function (d) {
       var ar = d.artistName || '', p = simTitolo(x.titolo, d.trackName) * 0.6 + (x.artista ? Math.max(simile(x.artista, ar), simile(pulisciArtista(x.artista), pulisciArtista(ar))) : 0.5) * 0.4;
-      return { titolo: d.trackName, artista: ar, album: d.collectionName || '', dur: (d.trackTimeMillis || 0) / 1000, url: String(d.artworkUrl100 || '').replace(/100x100bb/, '600x600bb'), p: p };
+      return { titolo: d.trackName, artista: ar, album: d.collectionName || '', anno: annoDa(d.releaseDate), dur: (d.trackTimeMillis || 0) / 1000, url: String(d.artworkUrl100 || '').replace(/100x100bb/, '600x600bb'), mini: d.artworkUrl100 || '', p: p };
     });
   }, function () { return []; });
 }
@@ -247,13 +281,14 @@ function cercaSciolti(a) {
       if (f0 && f0.manuale) return;
       var serveCop = !b.copB;
       return (serveCop && b.sciolto ? haCopertinaBrano(b) : Promise.resolve(true)).then(function (ha) {
-        if (f0 && f0.auto && (ha || f0.cop)) return; // già sistemato
+        if (f0 && f0.auto && (ha || f0.cop) && (f0.album || !b.sciolto)) return; // già sistemato (dalla build 62 anche l'album)
         return cercaBrano(b).then(function (r) {
           var mig = r.l.filter(function (d) { return d.p >= 0.85 && (!d.dur || !b.dur || Math.abs(d.dur - b.dur) <= 4); })[0];
           if (!mig) return;
           var f = f0 ? JSON.parse(JSON.stringify(f0)) : {};
           if (mig.titolo !== b.o.titolo) f.titolo = mig.titolo;
           if (mig.artista && mig.artista !== b.o.artista) f.artista = mig.artista;
+          if (b.sciolto && mig.album && !f.album) f.album = mig.album; // l'album vero del brano: la copertina segue
           if (!ha && mig.url && !f.cop) f.cop = mig.url;
           if (Object.keys(f).length && JSON.stringify(f) !== JSON.stringify(f0 || {})) { f.auto = true; S.musicaFix[b.k0] = f; cambiati++; }
         });
@@ -307,7 +342,7 @@ function verificaAlbum(a, manuale) { // -> esito
     return haCopertina(a).then(function (ha) {
       var c = S.musicaAlb[a.k0];
       if (ha && !manuale || c && c.cop) return p;
-      return copCAA(p.mb, p.rg).then(function (u) {
+      return (x.v.rel.cop ? Promise.resolve(x.v.rel.cop) : copCAA(p.mb, p.rg)).then(function (u) {
         if (u) return u;
         return cercaCopertine(a.oAlbum, a.oArtista).then(function (l) { return l[0] && l[0].p >= 0.85 ? l[0].url : ''; });
       }).then(function (u) { p.cop = u; return p; });
@@ -319,6 +354,18 @@ function verificaAlbum(a, manuale) { // -> esito
   });
 }
 
+/* brani trovati: copertina, titolo, artista · album · durata (quella del file accanto, per confrontare) */
+function mostraTrovati(b, l) {
+  var visti = {}, el = $('#mus-copie'); if (!el) return;
+  l = l.filter(function (d) { var k = (d.titolo + '|' + d.artista + '|' + d.album).toLowerCase(); if (visti[k]) return false; visti[k] = 1; return true; })
+    .sort(function (x, y) { var dx = b.dur && x.dur ? Math.abs(x.dur - b.dur) <= 4 ? 0.1 : 0 : 0, dy = b.dur && y.dur ? Math.abs(y.dur - b.dur) <= 4 ? 0.1 : 0 : 0; return y.p + dy - (x.p + dx); }).slice(0, 15);
+  window._metaTrovati = l;
+  el.innerHTML = l.length ? l.map(function (d, i) {
+    var ok = b.dur && d.dur && Math.abs(d.dur - b.dur) <= 4;
+    return '<button data-a="metaTrovato" data-i="' + i + '"><span class="tr-c">' + (d.mini || d.url ? '<img decoding="async" referrerpolicy="no-referrer" src="' + esc(d.mini || d.url) + '" alt="">' : '') + '</span>' +
+      '<span>' + esc(d.titolo) + '<small>' + esc([d.artista, d.album].filter(Boolean).join(' · ')) + (d.dur ? ' · <b class="' + (ok ? 'ok' : '') + '">' + durata(d.dur) + '</b>' : '') + '</small></span></button>';
+  }).join('') : vuotoM(T('Nessun brano trovato'));
+}
 function mostraCopieB(b, l) {
   var visti = {}, f = S.musicaFix[b.k0] || {};
   l = l.filter(function (u) { if (!u || visti[u]) return false; visti[u] = 1; return true; }).slice(0, 18);
@@ -481,6 +528,7 @@ var AZD = {
   musMenu: function () {
     var n = nProposte(), fix = Object.keys(S.musicaFix).length + Object.keys(S.musicaAlb).filter(function (k) { return S.musicaAlb[k].cop; }).length;
     apriFoglio('<h2>' + T('Musica') + '</h2><div class="menu-v">' +
+      (M.f === 'preferiti' && !M.pila.length ? '<button data-a="nuovaCartella">' + I('cartella', 22) + T('Nuova cartella') + '</button><button data-a="selInizia">' + I('selezione', 22) + T('Seleziona') + '</button>' : '') +
       (VER.attiva ? '<button data-a="metaFerma">' + I('x', 22) + T('Ferma il controllo') + '</button>' : '<button data-a="metaAvvia">' + I('spunta', 22) + T('Correggi dati e copertine') + '</button>') +
       (n ? '<button data-a="metaControlla">' + I('coda', 22) + '<span>' + T('Da controllare') + '<small>' + n + ' ' + T('album') + '</small></span></button>' : '') +
       '<button data-a="metaAuto">' + I('aggiorna', 22) + T('Controlla i nuovi album') + (S.imp.musAuto ? '<span class="dx">' + I('spunta', 22, 2.4) + '</span>' : '') + '</button>' +
@@ -533,7 +581,7 @@ var AZD = {
         if (e === 'dubbio') AZD.metaControlla();
         else toast(e === 'nessuno' ? T('Album non trovato') : T('Dati già corretti'));
         ricostruisci();
-      }, function (err) { toast(err instanceof TypeError ? T('Senza rete') : T('Ricerca non riuscita')); });
+      }, function (err) { console.warn(err); toast(err instanceof TypeError ? T('Senza rete') : err && err.message === 'occupato' ? T('MusicBrainz è occupato: riprova tra poco') : T('Ricerca non riuscita') + (err && err.message ? ' (' + String(err.message).slice(0, 60) + ')' : '')); });
     });
   },
   metaCop: function () {
@@ -550,7 +598,7 @@ var AZD = {
         });
       });
       var c = S.musicaAlb[a.k0] || {}, mb = c.mb;
-      var trovaMb = mb ? Promise.resolve(mb) : cercaAlbum(a).then(function (x) { return x.v && x.v.punti >= 0.45 ? x.v.rel.id : ''; }, function () { return ''; });
+      var trovaMb = mb && /^[0-9a-f-]{36}$/.test(mb) ? Promise.resolve(mb) : cercaAlbum(a).then(function (x) { return x.v && x.v.punti >= 0.45 ? x.v.rel.id : ''; }, function () { return ''; });
       Promise.all([trovaMb.then(function (id) { return id ? copCAA(id, '') : ''; }, function () { return ''; }), cercaCopertine(a.oAlbum || a.nome, a.oArtista || a.artista)]).then(function (r) {
         mostraCopie(a, (r[0] ? [r[0]] : []).concat(r[1].map(function (x) { return x.url; })));
       });
@@ -559,25 +607,38 @@ var AZD = {
   metaCopBrano: function () {
     var x = window._musB; if (!x) return; var b = x.b;
     window._metaB = b.k0; window._metaA = null;
-    var an = analizzaTitolo(b.o.titolo, b.o.artista), q0 = [an.artista, an.titolo].filter(Boolean).join(' ');
+    var an = analizzaTitolo(b.o.titolo, b.o.artista), q0 = [pulisciArtista(an.artista), an.titolo].filter(Boolean).join(' ');
     chiudiFoglio().then(function () {
-      apriFoglio('<h2>' + T('Cambia copertina') + '</h2><div class="sotto">' + esc(b.titolo) + '</div>' +
+      apriFoglio('<h2>' + T('Cerca dati e copertina') + '</h2><div class="sotto">' + esc(b.o.titolo) + (b.dur ? ' · ' + durata(b.dur) : '') + '</div>' +
         '<form class="mus-copq" id="mus-copq"><input class="campo" id="mus-copt" type="search" enterkeyhint="search" value="' + esc(q0) + '"><button class="btn" type="submit">' + I('cerca', 20, 2.2) + '</button></form>' +
-        '<div class="mus-copie" id="mus-copie"><div class="vuoto"><div class="carica"></div></div></div>', function (f) {
+        '<div class="menu-v mus-trovati" id="mus-copie"><div class="vuoto"><div class="carica"></div></div></div>', function (f) {
         $('#mus-copq', f).addEventListener('submit', function (ev) {
           ev.preventDefault(); var q = $('#mus-copt').value.trim(); if (!q) return;
           $('#mus-copt').blur(); $('#mus-copie').innerHTML = '<div class="vuoto"><div class="carica"></div></div>';
-          Promise.all([brDeezer(an, q), cercaCopertineTesto(q, an.titolo, an.artista)]).then(function (r) { mostraCopieB(b, r[0].map(function (d) { return d.url; }).concat(r[1].map(function (d) { return d.url; }))); });
+          Promise.all([brDeezer(an, q), brItunes(an, q)]).then(function (r) { mostraTrovati(b, r[0].concat(r[1])); });
         });
       });
-      Promise.all([cercaBrano(b), q0 ? cercaCopertineTesto(q0, an.titolo, an.artista) : []]).then(function (r) { mostraCopieB(b, r[0].l.map(function (d) { return d.url; }).concat(r[1].map(function (d) { return d.url; }))); });
+      cercaBrano(b).then(function (r) { mostraTrovati(b, r.l); });
     });
   },
-  metaCopSceltaB: function (el) {
-    var b = M.perK0[window._metaB], u = (window._metaCopie || [])[+el.dataset.i]; if (!b || !u) return;
-    var f = S.musicaFix[b.k0] || (S.musicaFix[b.k0] = { manuale: true }); f.cop = u; salvaStato();
+  metaTrovato: function (el) {
+    var b = M.perK0[window._metaB], d = (window._metaTrovati || [])[+el.dataset.i]; if (!b || !d) return;
+    var f = { manuale: true };
+    if (d.titolo && d.titolo !== b.o.titolo) f.titolo = d.titolo;
+    if (d.artista && d.artista !== b.o.artista) f.artista = d.artista;
+    if (d.album) f.album = d.album;
+    if (d.anno) f.anno = d.anno;
+    if (d.url) f.cop = d.url;
+    S.musicaFix[b.k0] = f; salvaStato();
     delete M.copMia['b' + b.id.slice(1)];
-    chiudiFoglio().then(function () { ricostruisci(); toast(T('Copertina cambiata')); });
+    chiudiFoglio().then(function () { ricostruisci(); toast(T('Dati corretti')); });
+  },
+  metaSciolti: function () {
+    var a = M.album.sciolti; if (!a) return;
+    chiudiFoglio().then(function () {
+      toast(T('Ricerca in corso…'));
+      cercaSciolti(a).then(function () { salvaStato(); ricostruisci(); var n = a.brani.filter(function (b) { var f = S.musicaFix[b.k0]; return f && f.album; }).length; toast(n + ' ' + T('brani messi nel loro album')); }, function () { toast(T('Senza rete')); });
+    });
   },
   metaCopTogliB: function () {
     var b = M.perK0[window._metaB], f = b && S.musicaFix[b.k0]; if (!f) return;
@@ -627,7 +688,8 @@ var AZD = {
   metaSalvaB: function () {
     var b = M.perK0[window._metaB]; if (!b) return;
     var o = b.o, v = { titolo: $('#mm-t').value.trim(), artista: $('#mm-a').value.trim(), album: $('#mm-l').value.trim(), anno: parseInt($('#mm-y').value, 10) || 0, n: parseInt($('#mm-n').value, 10) || 0 };
-    var f = { manuale: true };
+    var f = { manuale: true }, prima = S.musicaFix[b.k0];
+    if (prima && prima.cop) f.cop = prima.cop; // la copertina scelta resta
     if (v.titolo && v.titolo !== o.titolo) f.titolo = v.titolo;
     if (v.artista !== o.artista) f.artista = v.artista;
     if (v.album !== o.album) f.album = v.album;

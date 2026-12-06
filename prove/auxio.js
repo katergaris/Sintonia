@@ -100,7 +100,7 @@ const path = require('path');
   await foto('6-altro');
   await clic('[data-a="musSchede"]'); await att(300);
   await clic('#foglio [data-a="musSchedaOn"][data-k="cartelle"]'); await att(200);
-  await clic('#foglio [data-a="musSchedaGiu"][data-i="0"]'); await att(200);
+  await pg.evaluate(() => { const i = schedeM().findIndex(x => x.k === 'album'); document.querySelector('#foglio [data-a="musSchedaGiu"][data-i="' + i + '"]').click(); }); await att(200);
   await foto('7-schede');
   await pg.evaluate(() => chiudiFoglio()); await att(300);
   await clic('#schede [data-v="libreria"]'); await att(300);
@@ -116,6 +116,26 @@ const path = require('path');
   await pg.evaluate(() => chiudiFoglio()); await att(300);
   await foto('8-sciolti');
   await clic('[data-a="musSu"]'); await att(300);
+
+  // brano sciolto: si cerca il brano (non l'album "Brani senza album"), toccando un risultato si mettono titolo, artista, album e copertina
+  await pg.route(/api\.deezer\.com\/search\/track/, r => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ data: [
+    { title: 'Prima canzone', duration: 200, artist: { name: 'Artista X' }, album: { title: 'Album vero', cover_xl: 'https://finta.test/v.png', cover_medium: 'https://finta.test/v.png' } }] }) }));
+  await pg.route(/itunes\.apple\.com/, r => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"results":[]}' }));
+  await pg.route(/finta\.test/, r => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }));
+  await pg.evaluate(() => { M.f = 'album'; M.pila = []; render(); });
+  await clic('.alb[data-v="sciolti"]'); await att(300);
+  await clic('.testa [data-a="musMenuEl"]'); await att(300);
+  v('menu di "Brani senza album": cerca i brani, niente "Cambia copertina" dell\'album', await pg.evaluate(() => !!document.querySelector('#foglio [data-a="metaSciolti"]') && !document.querySelector('#foglio [data-a="metaCop"]')));
+  await pg.evaluate(() => chiudiFoglio()); await att(300);
+  await pg.evaluate(() => { const r = [...document.querySelectorAll('.riga.mus')].find(x => /Prima canzone/.test(x.textContent)); r.querySelector('[data-a="musAltro"]').click(); }); await att(300);
+  await clic('#foglio [data-a="metaCopBrano"]'); await att(400);
+  v('ricerca del brano: campo "Artista X Prima canzone", risultato con album e durata uguale', await pg.evaluate(() => document.querySelector('#mus-copt').value === 'Artista X Prima canzone') && await pg.evaluate(() => new Promise(ok => { let n = 0; const t = setInterval(() => { const b = document.querySelector('#mus-copie [data-a="metaTrovato"]'); if (b || ++n > 30) { clearInterval(t); ok(!!b && /Album vero/.test(b.textContent) && !!b.querySelector('b.ok')); } }, 100); })));
+  await foto('9-trova-brano');
+  await clic('#mus-copie [data-a="metaTrovato"]'); await att(1200);
+  v('brano messo nel suo album "Album vero" con la copertina', await pg.evaluate(() => { const a = Object.values(M.album).find(a => a.nome === 'Album vero'); return !!a && a.virt && a.brani.length === 1 && a.brani[0].titolo === 'Prima canzone' && a.brani[0].artista === 'Artista X' && /finta/.test(a.brani[0].copB) && M.album.sciolti.brani.length === 6; }));
+  await clic('[data-a="musSu"]').catch(() => {}); await att(300);
+  await pg.evaluate(() => { M.pila = []; M.f = 'album'; render(); }); await att(300);
+  v('"Album vero" nella griglia', await pg.evaluate(() => [...document.querySelectorAll('.mus-alb .alb b')].some(x => x.textContent === 'Album vero')));
 
   // tastiera: con il campo attivo, il cambio d'altezza della finestra (tastiera) non ridisegna
   await clic('#schede [data-v="cerca"]'); await att(400);

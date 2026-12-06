@@ -30,6 +30,9 @@ img { display: block; }
 .tb.on { background: var(--ink); color: var(--carta); }
 .sw { display: flex; align-items: center; gap: 9px; height: 48px; padding: 0 10px 0 4px; margin-left: -4px; border-radius: 16px; min-width: 0; }
 .sw:active { background: var(--tile); }
+.sw > .ic { color: var(--arancio); flex: none; }
+.menu-v button .q.sottile { background: none; color: var(--arancio); }
+.menu-v button .q.sottile .ic { color: var(--arancio); }
 .sw .q { width: 36px; height: 36px; border-radius: 11px; background: var(--arancio); color: #fff; display: grid; place-items: center; flex: none; }
 .sw .fr { color: var(--ink2); margin-top: 3px; }
 .indietro { display: flex; align-items: center; gap: 4px; height: 44px; padding-right: 10px; margin-left: -10px; font-weight: 600; color: var(--ink2); }
@@ -612,3 +615,19 @@ h3.sez.mus-disco { display: flex; align-items: center; gap: 6px; margin-top: 14p
 .schede-m .sch-r { display: flex; align-items: center; gap: 4px; }
 .schede-m .sch-t { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 52px; text-align: left; font-weight: 600; }
 .schede-m .ib[disabled] { opacity: .25; }
+
+.mus-trovati { margin-top: 10px; max-height: 60vh; overflow-y: auto; }
+.mus-trovati button { align-items: center; }
+.mus-trovati .tr-c { width: 52px; height: 52px; flex: none; border-radius: 8px; overflow: hidden; background: var(--carta2); }
+.mus-trovati .tr-c img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mus-trovati small b { font-weight: 600; }
+.mus-trovati small b.ok { color: var(--arancio); }
+
+/* Preferiti della Musica */
+.pref-c { position: relative; width: 100%; height: 100%; }
+.pref-c > .cop { width: 100%; height: 100%; }
+.pref-artista > .cop { border-radius: 50%; }
+.pref-n { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 4px; padding: 14px 7px 6px; border-radius: 0 0 var(--r-cop, 12px) var(--r-cop, 12px); background: linear-gradient(transparent, #000a); color: #fff; font-size: 11.5px; font-weight: 700; pointer-events: none; }
+.pref-artista .pref-n { border-radius: 0 0 50% 50%; justify-content: center; padding-bottom: 10px; }
+.pref-n b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pref-n .ic { flex: none; }

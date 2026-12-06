@@ -20,6 +20,8 @@ var S = {
   musicaAlb: {},        // chiave originale dell'album -> {cop: indirizzo della copertina scelta, copV, mb}
   musicaVer: {},        // chiave originale dell'album -> {q: quando, e: 'ok'|'auto'|'dubbio'|'nessuno'|'errore'|'manuale'}
   musicaProp: {},       // chiave originale dell'album -> proposta da controllare
+  ordineM: [],          // griglia dei Preferiti della Musica: [{t:'p'|'c', id, dim}]
+  prefM: {},            // id -> {t:'album'|'artista'|'genere'|'playlist'|'cartella', k: chiave stabile, nome}
   musicaOra: null,      // {ids:[mNNN], i, pos, casuale, ripeti:'no'|'tutti'|'uno', da, att:{brano in ascolto}}
   dl: {}                // eid -> {letti, totale}  (solo in memoria)
 };
@@ -92,7 +94,7 @@ function assicuraCopertine() { Object.keys(S.podcast).forEach(assicuraCopertina)
 /* ---------- salvataggio ---------- */
 var salvaStato = rimbalzo(function () {
   DB.scrivi('stato', { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp,
-    radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, radioOra: S.radioOra, playlist: S.playlist, musicaOra: S.musicaOra, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb, musicaVer: S.musicaVer, musicaProp: S.musicaProp });
+    radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, radioOra: S.radioOra, playlist: S.playlist, ordineM: S.ordineM, prefM: S.prefM, musicaOra: S.musicaOra, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb, musicaVer: S.musicaVer, musicaProp: S.musicaProp });
 }, 300);
 var daSalvare = {};
 var salvaPodcastOra = rimbalzo(function () {
@@ -112,7 +114,7 @@ function salvaPuntata(e) { salvaPodcast(e.pid); }
 function caricaTutto() {
   return Promise.all([DB.leggi('stato'), DB.leggi('podcast')]).then(function (r) {
     var st = r[0] || {};
-    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri', 'radio', 'ordineR', 'recentiR', 'brani', 'radioOra', 'playlist', 'musicaOra', 'musicaFix', 'musicaAlb', 'musicaVer', 'musicaProp'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
+    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri', 'radio', 'ordineR', 'recentiR', 'brani', 'radioOra', 'playlist', 'ordineM', 'prefM', 'musicaOra', 'musicaFix', 'musicaAlb', 'musicaVer', 'musicaProp'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
     if (st.imp) for (var k in st.imp) S.imp[k] = st.imp[k];
     S.podcast = r[1] || {};
     return Promise.all(Object.keys(S.podcast).map(function (pid) {
@@ -124,6 +126,7 @@ function caricaTutto() {
     S.ordine = S.ordine.filter(function (o) { return o.t === 'c' ? S.cartelle[o.id] : S.podcast[o.id]; });
     Object.keys(S.cartelle).forEach(function (c) { S.cartelle[c].pids = S.cartelle[c].pids.filter(function (p) { return S.podcast[p] || S.radio[p]; }); });
     S.ordineR = S.ordineR.filter(function (o) { return o.t === 'c' ? S.cartelle[o.id] : S.radio[o.id]; });
+    S.ordineM = (S.ordineM || []).filter(function (o) { return o.t === 'c' ? S.cartelle[o.id] : S.prefM[o.id]; });
     if (S.radioOra && !S.radio[S.radioOra]) S.radioOra = null;
     S.coda = S.coda.filter(function (e) { return idx[e]; });
     if (!S.imp.sistemaNuove1) {
@@ -236,10 +239,10 @@ function disiscrivi(pid) {
 
 /* ---------- cartelle e ordine ----------
    ogni sezione ha la sua griglia: S.ordine (podcast) e S.ordineR (radio); le cartelle stanno insieme in S.cartelle */
-function ordineCorr() { return S.imp.sezione === 'radio' ? S.ordineR : S.ordine; }
+function ordineCorr() { return S.imp.sezione === 'radio' ? S.ordineR : S.imp.sezione === 'musica' ? S.ordineM : S.ordine; }
 function ordineCon(t, id) { // la griglia a cui appartiene un elemento
-  if (t === 'c') return S.ordineR.some(function (o) { return o.t === 'c' && o.id === id; }) ? S.ordineR : S.ordine;
-  return S.radio[id] ? S.ordineR : S.ordine;
+  if (t === 'c') return S.ordineR.some(function (o) { return o.t === 'c' && o.id === id; }) ? S.ordineR : S.ordineM.some(function (o) { return o.t === 'c' && o.id === id; }) ? S.ordineM : S.ordine;
+  return S.radio[id] ? S.ordineR : S.prefM[id] ? S.ordineM : S.ordine;
 }
 function cartellaDi(pid) {
   for (var c in S.cartelle) if (S.cartelle[c].pids.indexOf(pid) >= 0) return c;
