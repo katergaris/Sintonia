@@ -222,6 +222,8 @@ var Musica = (function () {
   if (Plug) return {
     permesso: function (chiedi) { return Plug.musicaPermesso({ chiedi: chiedi !== false }).then(function (r) { return !!(r && r.concesso); }, function () { return false; }); },
     brani: function () { return Plug.musicaBrani().then(function (r) { return (r && r.brani) || []; }); },
+    proprieta: function (id) { return Plug.musicaProprieta({ id: id }); },
+    condividi: function (id, titolo) { return Plug.musicaCondividi({ id: id, titolo: titolo || '' }); },
     copertine: function (ids, brani, perBrano) { return Plug.musicaCopertine({ ids: ids, brani: brani || [], perBrano: !!perBrano }).then(function (r) { return (r && r.cop) || {}; }); },
     impostazioni: function () { return Plug.apriImpostazioniApp().catch(function () {}); },
     scriviTag: function (voci, cop, albumId) { return Plug.musicaScriviTag({ voci: voci, cop: cop || '', albumId: String(albumId || '') }); }
@@ -237,6 +239,8 @@ var Musica = (function () {
       });
       return Promise.resolve(l);
     },
+    proprieta: function (id) { return Promise.resolve({ percorso: 'Music/prova/' + id + '.mp3', formato: 'MP3', byte: 4200000, bitrate: 320000, frequenza: 44100 }); },
+    condividi: function (id) { window._condiviso = id; return Promise.resolve(); },
     copertine: function (ids, brani, perBrano) { var r = {}; (perBrano ? (brani || []).map(function (i) { return 'b' + i; }) : ids).forEach(function (i) { r[i] = ''; }); return Promise.resolve(r); },
     impostazioni: function () { window._impostazioniAperte = true; return Promise.resolve(); },
     scriviTag: function (voci, cop) { // modifica i brani finti come farebbe la scansione dopo la scrittura

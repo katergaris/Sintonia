@@ -35,9 +35,12 @@ function segnaSciolti(l) {
   var gruppi = {};
   l.forEach(function (b) { (gruppi[b.alb] || (gruppi[b.alb] = [])).push(b); });
   Object.keys(gruppi).forEach(function (k) {
-    var g = gruppi[k], nome = String(g[0].o.album || '').trim(), art = {}, uguale = 0;
-    g.forEach(function (b) { art[b.o.artista.toLowerCase()] = 1; if (nome && nome.toLowerCase() === ultimaParte(b.cart).toLowerCase()) uguale++; });
-    var finto = !nome || uguale === g.length && (Object.keys(art).length >= 3 || CARTELLE_COMUNI.test(nome));
+    var g = gruppi[k], nome = String(g[0].o.album || '').trim(), art = {}, uguale = 0, senzaN = 0;
+    g.forEach(function (b) { art[kArtista(b.o.artista)] = 1; if (!b.o.n) senzaN++; if (nome && nome.toLowerCase() === ultimaParte(b.cart).toLowerCase()) uguale++; });
+    // album = nome della cartella: è finto se la cartella ha un nome generico ("Music", "Audio"…) oppure se i brani sono di
+    // tanti artisti e quasi tutti senza numero di traccia (scaricati da YouTube e simili). Un album vero in Music/Artista/Album
+    // ha i numeri di traccia, anche se è una compilation o ha brani in collaborazione.
+    var finto = !nome || uguale === g.length && (CARTELLE_COMUNI.test(nome) || Object.keys(art).length >= 3 && senzaN >= g.length * 0.8);
     if (!finto) return;
     g.forEach(function (b) {
       var f = S.musicaFix[b.k0];
@@ -47,6 +50,38 @@ function segnaSciolti(l) {
     });
   });
 }
+/* separatori scelti in Altro (predefiniti: ; / e feat.); "Simon & Garfunkel" resta intero se & non è scelto */
+var SEP_M = [['feat', 'feat. / ft.'], [';', ';'], ['/', '/'], [',', ','], ['&', '&'], ['x', 'x / vs.']];
+function sepScelti() { return S.imp.musSep || ['feat', ';', '/']; }
+function dividiArtisti(s) {
+  s = String(s || '').trim(); if (!s) return [];
+  var sc = sepScelti(), parti = [s];
+  function taglia(re) { var l = []; parti.forEach(function (p) { l = l.concat(p.split(re)); }); parti = l; }
+  if (sc.indexOf('feat') >= 0) taglia(/\s*[([]?\b(?:feat\.?|ft\.?|featuring)\s+/i);
+  if (sc.indexOf('x') >= 0) taglia(/\s+(?:x|vs\.?)\s+/i);
+  if (sc.indexOf(';') >= 0) taglia(/\s*;\s*/);
+  if (sc.indexOf('/') >= 0) taglia(/\s*\/\s*/);
+  if (sc.indexOf(',') >= 0) taglia(/\s*,\s*/);
+  if (sc.indexOf('&') >= 0) taglia(/\s*&\s*/);
+  var visti = {};
+  return parti.map(function (p) { return p.replace(/[)\]]\s*$/, '').replace(/^\s*[&,]\s*/, '').trim(); }).filter(function (p) { var k = p.toLowerCase(); if (!p || visti[k]) return false; visti[k] = 1; return true; });
+}
+function kArtista(nome) { var l = dividiArtisti(nome); return (l[0] || '').toLowerCase(); }
+/* tipo dell'album: dai cataloghi se l'album è stato riconosciuto, altrimenti dedotto da nome, brani e durata */
+var TIPI_M = [['album', 'Album', 'Album'], ['ep', 'EP', 'EP'], ['singolo', 'Singolo', 'Singoli'], ['compilation', 'Compilation', 'Compilation'], ['live', 'Live', 'Live'], ['remix', 'Remix', 'Remix'], ['colonna', 'Colonna sonora', 'Colonne sonore'], ['mixtape', 'Mixtape', 'Mixtape'], ['demo', 'Demo', 'Demo'], ['djmix', 'DJ mix', 'DJ mix']];
+function tipoAlbum(a) {
+  var c = S.musicaAlb[a.k0]; if (c && c.tipo) return c.tipo;
+  if (a.sciolti || a.virt) return 'album';
+  var n = a.nome || '';
+  if (/\b(live|dal vivo|unplugged|in concerto|in concert)\b/i.test(n)) return 'live';
+  if (/\bremix(es|ed)?\b/i.test(n)) return 'remix';
+  if (/\b(soundtrack|o\.?s\.?t\.?|colonna sonora|bande originale)\b/i.test(n)) return 'colonna';
+  if (a.artista === T('Artisti vari')) return 'compilation';
+  if (/ - single$|\(single\)/i.test(n) || a.brani.length <= 3 && (a.dur || 0) < 1800) return 'singolo';
+  if (/ - ep$|\bEP\b/.test(n) || a.brani.length <= 6 && (a.dur || 0) < 1800) return 'ep';
+  return 'album';
+}
+function nomeTipo(t, plurale) { var x = TIPI_M.find(function (q) { return q[0] === t; }) || TIPI_M[0]; return T(plurale ? x[2] : x[1]); }
 function chiaveB(b) { return (b.artista + '|' + b.titolo).toLowerCase(); } // le playlist valgono anche su un altro telefono
 function chiaveBO(b) { return (b.o.artista + '|' + b.o.titolo).toLowerCase(); } // stessa chiave con i dati del file
 function perTraccia(a, b) { return a.disco - b.disco || a.n - b.n || confr(a.titolo, b.titolo); }
@@ -62,8 +97,12 @@ function indicizza(l) {
     var a = M.album[b.alb] || (M.album[b.alb] = { id: b.alb, nome: b.sciolto ? T('Brani senza album') : b.album || T('Senza album'), conta: {}, brani: [], anno: 0, sciolti: !!b.sciolto });
     a.brani.push(b); a.conta[b.artista] = (a.conta[b.artista] || 0) + 1; if (b.anno > a.anno) a.anno = b.anno;
     a.dur = (a.dur || 0) + (b.dur || 0); if (b.agg > (a.agg || 0)) a.agg = b.agg;
-    var k = b.artista.toLowerCase(), ar = M.artisti[k] || (M.artisti[k] = { k: k, nome: nomeArtista(b), brani: [], album: {}, dur: 0 });
-    ar.brani.push(b); ar.album[b.alb] = 1; ar.dur += b.dur || 0;
+    // più artisti nello stesso campo ("A; B", "A feat. B"…): il brano va sotto ognuno (Auxio)
+    b.artisti = dividiArtisti(b.artista); b.kArt = (b.artisti[0] || '').toLowerCase();
+    (b.artisti.length ? b.artisti : ['']).forEach(function (nome, ix) {
+      var k = nome.toLowerCase(), ar = M.artisti[k] || (M.artisti[k] = { k: k, nome: nome || T('Artista sconosciuto'), brani: [], album: {}, dur: 0 });
+      ar.brani.push(b); ar.album[b.alb] = 1; ar.dur += b.dur || 0; if (ix) ar.ospite = (ar.ospite || 0) + 1;
+    });
     var gk = b.gen.toLowerCase(), ge = M.generi[gk] || (M.generi[gk] = { k: gk, nome: b.gen || T('Genere sconosciuto'), brani: [], dur: 0 });
     ge.brani.push(b); ge.dur += b.dur || 0;
     (M.cartelle[b.cart] || (M.cartelle[b.cart] = { k: b.cart, brani: [] })).brani.push(b);
@@ -423,7 +462,7 @@ function lettoreMusica(el) {
   var tm = V.timerFine ? Math.max(1, Math.ceil((V.timerFine - Date.now()) / 60000)) + '′' : '';
   el.innerHTML = '<button class="lt-giu" data-a="chiudiLettore">' + I('giu', 30, 2.2) + '</button>' +
     '<div class="lt-cop">' + copPer(b) + '</div>' +
-    '<div class="lt-tit">' + esc(b.titolo) + '</div><div class="lt-pod" data-a="musApri" data-t="' + (b.sciolto ? 'artista' : 'album') + '" data-v="' + esc(b.sciolto ? b.artista.toLowerCase() : b.alb) + '">' + esc([nomeArtista(b), b.album].filter(Boolean).join(' · ')) + '</div>' +
+    '<div class="lt-tit">' + esc(b.titolo) + '</div><div class="lt-pod" data-a="musApri" data-t="' + (b.sciolto ? 'artista' : 'album') + '" data-v="' + esc(b.sciolto ? b.kArt || kArtista(b.artista) : b.alb) + '">' + esc([nomeArtista(b), b.album].filter(Boolean).join(' · ')) + '</div>' +
     '<div class="lt-barra" id="lt-barra"><div class="bg"></div><div class="fg" id="lt-fg" style="width:' + perc + '%"></div><div class="pal" id="lt-pal" style="left:' + perc + '%"></div></div>' +
     '<div class="lt-tempi"><span id="lt-pos">' + durata(M.pos) + '</span><span id="lt-rest">−' + durata(Math.max(0, M.dur - M.pos)) + '</span></div>' +
     '<div class="lt-ctrl cinque"><button class="s p' + (mo.casuale ? ' on' : '') + '" data-a="musCasuale">' + I('mischia', 24) + '</button>' +
@@ -580,9 +619,9 @@ function rigaBrano(b, i, modo, lettere) {
     '<div class="t"><b>' + esc(b.titolo) + '</b><span>' + esc(sotto.concat([durata(b.dur)]).filter(Boolean).join(' · ')) + '</span></div>' + ONDE +
     '<button class="ib" data-a="musAltro" data-i="' + i + '">' + I('altro', 20) + '</button></div>';
 }
-function grigliaAlbum(l, m, lettere) {
+function grigliaAlbum(l, m, lettere, oriz) {
   if (!l.length) return vuotoM(T('Nessun album'));
-  return '<div class="mus-alb" style="grid-template-columns:repeat(' + Math.max(2, m.n - 1) + ',1fr)">' + l.map(function (a) {
+  return '<div class="mus-alb' + (oriz ? ' oriz' : '') + '"' + (oriz ? '' : ' style="grid-template-columns:repeat(' + Math.max(2, m.n - 1) + ',1fr)"') + '>' + l.map(function (a) {
     return '<div class="alb" data-a="musApri" data-t="album" data-v="' + esc(a.id) + '"' + (lettere ? dl('album', a) : '') + '><div class="c">' + copAlb(a.id, a.nome) + '</div>' +
       '<div class="alb-t"><div><b>' + esc(a.nome) + '</b><span>' + esc(a.artista) + '</span></div><button class="ib" data-a="musMenuEl" data-t="album" data-v="' + esc(a.id) + '">' + I('altro', 18) + '</button></div></div>';
   }).join('') + '</div>';
@@ -621,18 +660,23 @@ function pagSottoM(s, m) {
   if (s.t === 'controlla') return pagControlla();
   if (s.t === 'album') {
     var a = M.album[s.v]; if (!a) return testaSottoM(T('Album')) + vuotoM(T('Nessun brano'));
-    return testaSottoM('', menuTesta('album', a.id)) + '<div class="mus-testa"><div class="c">' + copAlb(a.id, a.nome) + '</div><div class="t"><b>' + esc(a.nome) + '</b>' +
-      (M.artisti[a.artista.toLowerCase()] ? '<span class="mus-art" data-a="musApri" data-t="artista" data-v="' + esc(a.artista.toLowerCase()) + '">' + esc(a.artista) + '</span>' : '<span>' + esc(a.artista) + '</span>') + '<span>' +
+    var ka = kArtista(a.artista);
+    return testaSottoM('', menuTesta('album', a.id)) + '<div class="mus-testa"><div class="c">' + copAlb(a.id, a.nome) + '</div><div class="t">' + (a.sciolti ? '' : '<small class="mus-tipo">' + nomeTipo(tipoAlbum(a)) + '</small>') + '<b>' + esc(a.nome) + '</b>' +
+      (M.artisti[ka] ? '<span class="mus-art" data-a="musApri" data-t="artista" data-v="' + esc(ka) + '">' + esc(a.artista) + '</span>' : '<span>' + esc(a.artista) + '</span>') + '<span>' +
       esc([a.anno || '', contaBrani(a.brani.length), totale(a.brani)].filter(Boolean).join(' · ')) + '</span>' +
       (a.fix ? '<small class="mus-corr">' + I('spunta', 13, 2.6) + T('Dati corretti') + '</small>' : '') + '</div></div>' +
       tastiLista(a.brani.length) + righeAlbum(a);
   }
   if (s.t === 'artista') {
     var ar = M.artisti[s.v]; if (!ar) return testaSottoM(T('Artisti')) + vuotoM(T('Nessun brano'));
-    var alb = Object.keys(ar.album).map(function (k) { return M.album[k]; }).filter(Boolean).sort(function (x, y) { return (y.anno || 0) - (x.anno || 0) || confr(x.nome, y.nome); });
+    var alb = Object.keys(ar.album).map(function (k) { return M.album[k]; }).filter(function (a) { return a && !a.sciolti; }).sort(function (x, y) { return (y.anno || 0) - (x.anno || 0) || confr(x.nome, y.nome); });
+    // album dell'artista raggruppati per tipo (Album, EP, Singoli, Compilation, Live…), poi le collaborazioni, poi i brani
+    var suoi = {}, ospite = [];
+    alb.forEach(function (a) { if (kArtista(a.artista) === ar.k) (suoi[tipoAlbum(a)] || (suoi[tipoAlbum(a)] = [])).push(a); else ospite.push(a); });
+    var gruppi = TIPI_M.filter(function (x) { return suoi[x[0]]; }).map(function (x) { return '<h3 class="sez">' + nomeTipo(x[0], suoi[x[0]].length > 1) + '</h3>' + grigliaAlbum(suoi[x[0]], m, false, true); }).join('') +
+      (ospite.length ? '<h3 class="sez">' + T('Compare in') + '</h3>' + grigliaAlbum(ospite, m, false, true) : '');
     return testaSottoM(ar.nome, menuTesta('artista', ar.k)) + '<div class="sotto mus-info">' + esc(contaBrani(ar.brani.length) + ' · ' + durataBreve(ar.dur)) + '</div>' + tastiLista(ar.brani.length) +
-      (alb.length > 1 || alb.length && alb[0].nome !== T('Senza album') ? '<h3 class="sez">' + T('Album') + '</h3>' + grigliaAlbum(alb, m, false) + '<h3 class="sez">' + T('Brani') + '</h3>' : '') +
-      righeBrani(ar.brani, 'artista');
+      (gruppi ? gruppi + '<h3 class="sez">' + T('Brani') + '</h3>' : '') + righeBrani(ar.brani, 'artista');
   }
   if (s.t === 'genere') {
     var g = M.generi[s.v]; if (!g) return testaSottoM(T('Generi')) + vuotoM(T('Nessun brano'));
@@ -705,9 +749,9 @@ function nomeDi(t, v) { var x = t === 'album' ? M.album[v] : t === 'artista' ? M
 /* "riproduci da…" (Auxio): toccando un brano nella scheda Brani o nella ricerca, oppure dentro album, artista, genere… */
 function daDove(l, i, b) {
   var s = sottoM(), regola = s ? (S.imp.musDaDett || 'mostrato') : (S.imp.musDaLib || 'mostrato');
-  var altro = regola === 'tutti' ? braniOrdinati() : regola === 'album' ? braniDi('album', b.alb) : regola === 'artista' ? braniDi('artista', b.artista.toLowerCase()) : regola === 'genere' ? braniDi('genere', b.gen.toLowerCase()) : null;
+  var altro = regola === 'tutti' ? braniOrdinati() : regola === 'album' ? braniDi('album', b.alb) : regola === 'artista' ? braniDi('artista', b.kArt) : regola === 'genere' ? braniDi('genere', b.gen.toLowerCase()) : null;
   if (regola === 'solo') return { l: [b], i: 0, da: b.titolo };
-  if (altro && altro.length) { var j = altro.indexOf(b); if (j >= 0) return { l: altro, i: j, da: regola === 'tutti' ? T('Tutti i brani') : nomeDi(regola, regola === 'album' ? b.alb : regola === 'artista' ? b.artista.toLowerCase() : b.gen.toLowerCase()) }; }
+  if (altro && altro.length) { var j = altro.indexOf(b); if (j >= 0) return { l: altro, i: j, da: regola === 'tutti' ? T('Tutti i brani') : nomeDi(regola, regola === 'album' ? b.alb : regola === 'artista' ? b.kArt : b.gen.toLowerCase()) }; }
   return { l: l, i: i, da: nomeLista() };
 }
 /* "Riproduci dopo" e "Aggiungi alla coda"; se non suona niente, l'elenco parte */
@@ -883,6 +927,7 @@ var DA_M = [['mostrato', 'Dall\'elenco mostrato'], ['tutti', 'Da tutti i brani']
 function nomeDa(v) { var x = DA_M.find(function (q) { return q[0] === (v || 'mostrato'); }); return T(x ? x[1] : DA_M[0][1]); }
 function righeImpMusica() {
   return '<button class="voce" data-a="musSchede">' + I('griglia', 22) + '<span class="t">' + T('Schede della libreria') + '</span><span class="v">' + schedeVisibili().length + '</span></button>' +
+    '<button class="voce" data-a="musSepScelta">' + I('mic', 22) + '<span class="t">' + T('Separatori degli artisti') + '<small>' + esc(sepScelti().map(function (k) { return SEP_M.find(function (x) { return x[0] === k; })[1]; }).join('  ') || T('Nessuno')) + '</small></span>' + I('giu', 16, 2.2) + '</button>' +
     '<button class="voce" data-a="musIntell">' + I('ordina', 22) + '<span class="t">' + T('Ordinamento intelligente') + '</span><span class="int' + (S.imp.musIntell !== false ? ' on' : '') + '"></span></button>' +
     '<button class="voce" data-a="musDa" data-k="musDaLib">' + I('play', 22) + '<span class="t">' + T('Brano toccato nella libreria') + '<small>' + nomeDa(S.imp.musDaLib) + '</small></span>' + I('giu', 16, 2.2) + '</button>' +
     '<button class="voce" data-a="musDa" data-k="musDaDett">' + I('play', 22) + '<span class="t">' + T('Brano toccato in album, artista o genere') + '<small>' + nomeDa(S.imp.musDaDett) + '</small></span>' + I('giu', 16, 2.2) + '</button>';
@@ -909,6 +954,42 @@ function foglioSchede() {
 
 /* ---------- azioni (aggiunte ad AZ da app.js) ---------- */
 var AZM = {
+  musArtisti: function () { // brano con più artisti: si sceglie quale aprire (Auxio)
+    var x = window._musB; if (!x) return;
+    chiudiFoglio().then(function () {
+      apriFoglio('<h2>' + T('Artisti') + '</h2><div class="menu-v">' + x.b.artisti.map(function (n) {
+        var k = n.toLowerCase(), ar = M.artisti[k];
+        return '<button data-a="musApri" data-t="artista" data-v="' + esc(k) + '">' + I('mic', 22) + '<span>' + esc(n) + '<small>' + (ar ? contaBrani(ar.brani.length) : '') + '</small></span></button>';
+      }).join('') + '</div>');
+    });
+  },
+  musProprieta: function () {
+    var x = window._musB; if (!x) return; var b = x.b;
+    chiudiFoglio().then(function () {
+      apriFoglio('<h2>' + T('Proprietà') + '</h2><div class="sotto">' + esc(b.titolo) + '</div><div class="lista prop-m" id="prop-m"><div class="vuoto"><div class="carica"></div></div></div>');
+      Musica.proprieta(+b.id.slice(1)).then(function (p) {
+        var el = $('#prop-m'); if (!el) return;
+        var r = function (t, v) { return v ? '<div class="voce"><span class="t">' + T(t) + '<small>' + esc(v) + '</small></span></div>' : ''; };
+        var kb = p.bitrate ? Math.round(p.bitrate / 1000) + ' kbps' : '', hz = p.frequenza ? (p.frequenza / 1000).toLocaleString(LINGUA) + ' kHz' : '';
+        el.innerHTML = r('Percorso', p.percorso) + r('Formato', p.formato) + r('Dimensione', p.byte ? (p.byte / 1048576).toLocaleString(LINGUA, { maximumFractionDigits: 1 }) + ' MB' : '') +
+          r('Bitrate', kb) + r('Frequenza di campionamento', hz) + r('Durata', durata(b.dur)) + r('Genere', b.gen) + r('Aggiunto il', b.agg ? new Date(b.agg * 1000).toLocaleDateString(LINGUA) : '') +
+          r('Album', b.album) + r('Artista', b.artista) + r('Anno', b.anno ? String(b.anno) : '') + r('Traccia', b.n ? String(b.n) + (b.disco > 1 ? ' · ' + T('Disco') + ' ' + b.disco : '') : '');
+      }, function () { var el = $('#prop-m'); if (el) el.innerHTML = vuotoM(T('Non disponibile')); });
+    });
+  },
+  musCondividi: function () { var x = window._musB; if (!x) return; chiudiFoglio().then(function () { Musica.condividi(+x.b.id.slice(1), x.b.titolo).catch(function () { toast(T('Non disponibile')); }); }); },
+  musSepScelta: function () {
+    var sc = sepScelti();
+    apriFoglio('<h2>' + T('Separatori degli artisti') + '</h2><div class="menu-v">' + SEP_M.map(function (x) {
+      return '<button data-a="musSepV" data-v="' + esc(x[0]) + '"><span>' + esc(x[1]) + '</span>' + (sc.indexOf(x[0]) >= 0 ? '<span class="dx">' + I('spunta', 22, 2.4) + '</span>' : '') + '</button>';
+    }).join('') + '</div>');
+  },
+  musSepV: function (el) {
+    var sc = sepScelti().slice(), v = el.dataset.v, i = sc.indexOf(v);
+    if (i >= 0) sc.splice(i, 1); else sc.push(v);
+    S.imp.musSep = sc; salvaStato(); if (M.grezzi) indicizza(braniScelti(M.grezzi));
+    AZM.musSepScelta();
+  },
   musPref: function (el) {
     var t = el.dataset.t, v = el.dataset.v, k = chiavePref(t, v); if (k === null) return;
     var id = idPref(t, k), via = !!S.prefM[id];
@@ -994,7 +1075,7 @@ var AZM = {
     window._musEl = { t: t, v: v };
     var nome = t === 'album' ? M.album[v].nome : t === 'artista' ? M.artisti[v].nome : t === 'genere' ? M.generi[v].nome : t === 'cartella' ? ultimaParte(v) : S.playlist[v].nome;
     var sotto = t === 'album' ? M.album[v].artista : contaBrani(l.length);
-    var a = t === 'album' ? M.album[v] : null, artK = a && M.artisti[a.artista.toLowerCase()] ? a.artista.toLowerCase() : '';
+    var a = t === 'album' ? M.album[v] : null, artK = a && M.artisti[kArtista(a.artista)] ? kArtista(a.artista) : '';
     var dentro = sottoM() && sottoM().t === t && sottoM().v === v;
     apriFoglio('<h2>' + esc(nome) + '</h2><div class="sotto">' + esc(sotto) + '</div><div class="menu-v">' +
       '<button data-a="musElPlay">' + I('play', 22) + T('Riproduci') + '</button>' +
@@ -1032,7 +1113,10 @@ var AZM = {
       (S.musicaOra && !suonaBrano(b.id) ? '<button data-a="musDopo">' + I('coda', 22) + T('Riproduci dopo') + '</button><button data-a="musInCoda">' + I('coda', 22) + T('Aggiungi alla coda') + '</button>' : '') +
       '<button data-a="musInPl">' + I('piu', 22) + T('Aggiungi a una playlist') + '</button>' +
       (s && s.t === 'album' ? '' : '<button data-a="musApri" data-t="album" data-v="' + esc(b.alb) + '">' + I('nota', 22) + T('Vai all\'album') + '</button>') +
-      (s && s.t === 'artista' ? '' : '<button data-a="musApri" data-t="artista" data-v="' + esc(b.artista.toLowerCase()) + '">' + I('mic', 22) + T('Vai all\'artista') + '</button>') +
+      (s && s.t === 'artista' && (b.artisti || []).length < 2 ? '' : (b.artisti || []).length > 1 ? '<button data-a="musArtisti">' + I('mic', 22) + T('Vai all\'artista') + '</button>'
+        : '<button data-a="musApri" data-t="artista" data-v="' + esc(b.kArt || '') + '">' + I('mic', 22) + T('Vai all\'artista') + '</button>') +
+      '<button data-a="musProprieta">' + I('info', 22) + T('Proprietà') + '</button>' +
+      '<button data-a="musCondividi">' + I('condividi', 22) + T('Condividi') + '</button>' +
       '<button data-a="metaModifica">' + I('matita', 22) + T('Modifica dati') + '</button>' +
       (b.sciolto || b.virt ? '<button data-a="metaCopBrano">' + I('cerca', 22) + T('Cerca dati e copertina') + '</button>' : '') +
       (b.fix ? '<button data-a="metaOrigBrano">' + I('indietroBase', 22) + T('Dati originali') + '</button>' : '') +

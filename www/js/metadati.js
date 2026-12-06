@@ -186,21 +186,35 @@ function propostaDa(a, o, v) {
   var rg = v.rel['release-group'] || {};
   return {
     k: a.k0, album: v.rel.title, artista: crediti(v.rel['artist-credit']), anno: annoDa(rg['first-release-date']) || annoDa(v.rel.date),
-    mb: v.rel.id, rg: rg.id || '', punti: Math.round(v.punti * 100), totale: o.brani.length,
+    mb: v.rel.id, rg: rg.id || '', punti: Math.round(v.punti * 100), totale: o.brani.length, tipo: v.rel.tipo || tipoMb(rg),
     brani: v.abb.map(function (x) { return { k0: x.b.k0, titolo: x.t.titolo, artista: x.t.artista, n: x.t.n }; })
   };
 }
 /* Deezer e iTunes nello stesso formato di MusicBrainz, così il confronto (valuta) è uno solo */
+/* tipo dell'album (Auxio): MusicBrainz primary/secondary type, Deezer record_type, iTunes " - Single"/" - EP" */
+function tipoMb(rg) {
+  var sec = (rg && rg['secondary-types'] || []).map(function (x) { return String(x).toLowerCase(); }), pri = String(rg && rg['primary-type'] || '').toLowerCase();
+  if (sec.indexOf('compilation') >= 0) return 'compilation';
+  if (sec.indexOf('soundtrack') >= 0) return 'colonna';
+  if (sec.indexOf('live') >= 0) return 'live';
+  if (sec.indexOf('remix') >= 0) return 'remix';
+  if (sec.indexOf('dj-mix') >= 0) return 'djmix';
+  if (sec.indexOf('mixtape/street') >= 0) return 'mixtape';
+  if (sec.indexOf('demo') >= 0) return 'demo';
+  return pri === 'single' ? 'singolo' : pri === 'ep' ? 'ep' : pri === 'album' ? 'album' : '';
+}
 function relDeezer(al, brani) {
   var dischi = {};
   brani.forEach(function (t) { var d = t.disk_number || 1; (dischi[d] || (dischi[d] = [])).push({ title: t.title, length: (t.duration || 0) * 1000, position: t.track_position || 0, 'artist-credit': [{ name: t.artist && t.artist.name || '' }] }); });
   return { id: 'dz' + al.id, title: al.title, date: al.release_date || '', 'artist-credit': [{ name: al.artist && al.artist.name || '' }], 'release-group': {}, cop: al.cover_xl || al.cover_big || '',
+    tipo: { album: 'album', ep: 'ep', single: 'singolo', compile: 'compilation' }[al.record_type] || '',
     media: Object.keys(dischi).map(function (d) { return { position: +d, tracks: dischi[d] }; }) };
 }
 function relItunes(al, brani) {
   var dischi = {};
   brani.forEach(function (t) { var d = t.discNumber || 1; (dischi[d] || (dischi[d] = [])).push({ title: t.trackName, length: t.trackTimeMillis || 0, position: t.trackNumber || 0, 'artist-credit': [{ name: t.artistName || '' }] }); });
-  return { id: 'it' + al.collectionId, title: al.collectionName, date: al.releaseDate || '', 'artist-credit': [{ name: al.artistName || '' }], 'release-group': {}, cop: String(al.artworkUrl100 || '').replace(/100x100bb/, '600x600bb'),
+  return { id: 'it' + al.collectionId, title: String(al.collectionName || '').replace(/ - (Single|EP)$/, ''), date: al.releaseDate || '', 'artist-credit': [{ name: al.artistName || '' }], 'release-group': {}, cop: String(al.artworkUrl100 || '').replace(/100x100bb/, '600x600bb'),
+    tipo: / - Single$/.test(al.collectionName) ? 'singolo' : / - EP$/.test(al.collectionName) ? 'ep' : '',
     media: Object.keys(dischi).map(function (d) { return { position: +d, tracks: dischi[d] }; }) };
 }
 function albumAltrove(o) { // [rel] da Deezer e iTunes per gli album che MusicBrainz non conosce
@@ -328,7 +342,7 @@ function applicaProposta(p, auto) {
     if (Object.keys(f).length) { if (!f.manuale) f[auto ? 'auto' : 'manuale'] = true; S.musicaFix[b.k0] = f; }
   });
   var c = S.musicaAlb[p.k] || {};
-  c.mb = p.mb;
+  c.mb = p.mb; if (p.tipo) c.tipo = p.tipo;
   if (p.cop && (!auto || !c.cop)) { c.cop = p.cop; c.copV = Date.now(); }
   S.musicaAlb[p.k] = c;
   delete S.musicaProp[p.k];
