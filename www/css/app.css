@@ -631,3 +631,18 @@ h3.sez.mus-disco { display: flex; align-items: center; gap: 6px; margin-top: 14p
 .pref-artista .pref-n { border-radius: 0 0 50% 50%; justify-content: center; padding-bottom: 10px; }
 .pref-n b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pref-n .ic { flex: none; }
+
+/* coda della musica e tasto della mini barra */
+.coda-m { margin-top: 10px; }
+.cq { display: flex; align-items: center; gap: 12px; min-height: 64px; border-bottom: 1px solid var(--linea); background: var(--bianco); position: relative; transition: transform .15s; }
+.cq.presa { transition: none; z-index: 2; box-shadow: 0 6px 18px #0002; border-radius: 12px; }
+.cq.prima { opacity: .5; }
+.cq.ora .t b { color: var(--arancio); }
+.cq .c { width: 46px; height: 46px; flex: none; font-size: 12px; }
+.cq .t { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; min-height: 56px; justify-content: center; }
+.cq .t b, .cq .t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cq .t span { font-size: 13px; color: var(--ink2); }
+.cq .man { width: 44px; height: 56px; display: grid; place-items: center; color: var(--ink3); touch-action: none; flex: none; }
+.cq .man .onde { position: static; }
+.mini .mini-az { width: 44px; height: 46px; display: grid; place-items: center; color: var(--sunero); flex: none; }
+.mini .mini-az.on { color: var(--arancio); }

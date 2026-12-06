@@ -43,7 +43,11 @@ var Lettore = (function () {
       musicaModo: function (casuale, ripeti) { return Plug.musicaModo({ casuale: !!casuale, ripeti: ripeti || 'no' }); },
       musicaVai: function (i) { return Plug.musicaVai({ indice: i }); },
       musicaPasso: function (verso) { return Plug.musicaPasso({ verso: verso }); },
-      musicaAggiungi: function (elenco, dopo) { return Plug.musicaAggiungi({ elenco: elenco, dopo: dopo !== false }); }
+      musicaAggiungi: function (elenco, dopo, indice) { return Plug.musicaAggiungi({ elenco: elenco, dopo: dopo !== false, indice: indice != null ? indice : -1 }); },
+      musicaSposta: function (da, a) { return Plug.musicaSposta({ da: da, a: a }); },
+      musicaTogli: function (i) { return Plug.musicaTogli({ i: i }); },
+      musicaRimpiazza: function (prima, dopo) { return Plug.musicaRimpiazza({ prima: prima, dopo: dopo }); },
+      musicaOpzioni: function (o) { return Plug.musicaOpzioni(o).catch(function () {}); }
     };
   }
 
@@ -128,9 +132,25 @@ var Lettore = (function () {
       var n = musVicino(verso); if (n >= 0) musSuona(n, 0, true);
       return Promise.resolve();
     },
-    musicaAggiungi: function (elenco, dopo) {
+    musicaSposta: function (da, b) {
+      if (!mus || da === b) return Promise.resolve();
+      var cur = mus.l[mus.i], x = mus.l.splice(da, 1)[0]; mus.l.splice(b, 0, x); mus.i = mus.l.indexOf(cur); musOrdine(); emetti('stato', st());
+      return Promise.resolve();
+    },
+    musicaTogli: function (i) {
+      if (!mus || i === mus.i) return Promise.resolve();
+      mus.l.splice(i, 1); if (i < mus.i) mus.i--; musOrdine(); emetti('stato', st());
+      return Promise.resolve();
+    },
+    musicaRimpiazza: function (prima, dopo) {
       if (!mus) return Promise.resolve();
-      var at = dopo !== false ? mus.i + 1 : mus.l.length;
+      var cur = mus.l[mus.i]; mus.l = prima.concat([cur], dopo); mus.i = prima.length; mus.casuale = false; musOrdine(); emetti('stato', st());
+      return Promise.resolve();
+    },
+    musicaOpzioni: function (o) { window._musOpz = o; return Promise.resolve(); },
+    musicaAggiungi: function (elenco, dopo, indice) {
+      if (!mus) return Promise.resolve();
+      var at = indice != null && indice >= 0 ? indice : dopo !== false ? mus.i + 1 : mus.l.length;
       mus.l.splice.apply(mus.l, [at, 0].concat(elenco));
       if (at <= mus.i) mus.i += elenco.length;
       var o = mus.ordine.map(function (k) { return k >= at ? k + elenco.length : k; }), p = o.indexOf(mus.i) + 1;

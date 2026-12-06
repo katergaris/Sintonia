@@ -17,6 +17,20 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Tolto dalla coda|Removed from queue|Quitado de la cola|Retiré de la file|Aus der Warteschlange entfernt
+Spenta|Off|Desactivada|Désactivée|Aus
+Per brano|Per song|Por canción|Par titre|Pro Titel
+Per album|Per album|Por álbum|Par album|Pro Album
+Per album se si ascolta un album|Per album when playing an album|Por álbum si se escucha un álbum|Par album si on écoute un album|Pro Album, wenn ein Album läuft
+Riproduzione della musica|Music playback|Reproducción de música|Lecture de la musique|Musikwiedergabe
+Tasto della mini barra|Mini player button|Botón del minirreproductor|Bouton du mini-lecteur|Taste im Mini-Player
+Successivo|Next|Siguiente|Suivant|Weiter
+Ripeti|Repeat|Repetir|Répéter|Wiederholen
+Ricorda il casuale|Remember shuffle|Recordar el aleatorio|Mémoriser l'aléatoire|Zufallswiedergabe merken
+Riavvolgi prima di tornare indietro|Rewind before skipping back|Rebobinar antes de retroceder|Revenir au début avant le titre précédent|Vor dem Zurückspringen zum Anfang
+Pausa alla ripetizione|Pause on repeat|Pausa al repetir|Pause à la répétition|Pause bei Wiederholung
+Avvio con le cuffie|Play when headphones connect|Reproducir al conectar auriculares|Lecture à la connexion du casque|Wiedergabe beim Verbinden von Kopfhörern
+Normalizzazione del volume|Volume normalization|Normalización del volumen|Normalisation du volume|Lautstärkeausgleich
 Preferiti|Favorites|Favoritos|Favoris|Favoriten
 Aggiungi ai Preferiti|Add to Favorites|Añadir a Favoritos|Ajouter aux Favoris|Zu Favoriten hinzufügen
 Aggiunto ai Preferiti|Added to Favorites|Añadido a Favoritos|Ajouté aux Favoris|Zu Favoriten hinzugefügt

@@ -135,6 +135,73 @@ public class PlaybackService extends MediaSessionService {
                 .build(), true);
     }
 
+    // ---------- opzioni della musica (modello Auxio) ----------
+    static boolean riavvolgi = true, pausaRipeti = false, cuffie = false;
+    static String rg = "no"; // normalizzazione del volume (ReplayGain): no | brano | album
+    static float preamp = 0f;
+    private static float guadagnoRg = 0f; // dB del brano in ascolto
+
+    /** ReplayGain dai tag (ID3 TXXX, commenti Vorbis): si legge dal testo delle voci, valido per tutti i formati. */
+    static void leggiRg() {
+        guadagnoRg = 0f;
+        if (player == null || "no".equals(rg) || !eMusica(player.getCurrentMediaItem())) return;
+        Float brano = null, album = null;
+        java.util.regex.Pattern pt = java.util.regex.Pattern.compile("REPLAYGAIN_(TRACK|ALBUM)_GAIN[\\s:=]+(?:values=\\[)?\\s*([-+]?\\d+(?:[.,]\\d+)?)", java.util.regex.Pattern.CASE_INSENSITIVE);
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            for (int i = 0; i < g.length; i++) {
+                Metadata md = g.getTrackFormat(i).metadata;
+                if (md == null) continue;
+                for (int k = 0; k < md.length(); k++) {
+                    java.util.regex.Matcher m = pt.matcher(String.valueOf(md.get(k)));
+                    if (!m.find()) continue;
+                    float v;
+                    try { v = Float.parseFloat(m.group(2).replace(',', '.')); } catch (NumberFormatException e) { continue; }
+                    if ("TRACK".equalsIgnoreCase(m.group(1))) brano = v; else album = v;
+                }
+            }
+        }
+        Float g = "album".equals(rg) ? (album != null ? album : brano) : (brano != null ? brano : album);
+        if (g != null) guadagnoRg = g + preamp;
+    }
+
+    /** Solo attenuazione (un guadagno positivo distorcerebbe): volume del lettore = 10^(dB/20). */
+    static void applicaRg() {
+        if (player == null) return;
+        boolean mus = eMusica(player.getCurrentMediaItem());
+        float dB = mus && !"no".equals(rg) ? Math.min(0f, guadagnoRg) : 0f;
+        player.setVolume((float) Math.pow(10, dB / 20.0));
+    }
+
+    private final Player.Listener ascoltaMusica = new Player.Listener() {
+        @Override public void onTracksChanged(@NonNull Tracks t) { leggiRg(); applicaRg(); }
+        @Override public void onMediaItemTransition(MediaItem m, int motivo) {
+            if (motivo == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT && pausaRipeti && player != null && eMusica(m)) player.pause();
+        }
+    };
+
+    /** Avvio con le cuffie: quando si collegano cuffie (a filo, USB, Bluetooth) e c'è qualcosa in pausa, riparte. */
+    private android.media.AudioDeviceCallback richiamoCuffie;
+    private long cuffieDa;
+    private static boolean sonoCuffie(android.media.AudioDeviceInfo d) {
+        int t = d.getType();
+        return t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET || t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                || t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == android.media.AudioDeviceInfo.TYPE_USB_HEADSET
+                || (android.os.Build.VERSION.SDK_INT >= 31 && t == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET);
+    }
+    private void ascoltaCuffie() {
+        android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+        if (am == null) return;
+        cuffieDa = System.currentTimeMillis();
+        richiamoCuffie = new android.media.AudioDeviceCallback() {
+            @Override public void onAudioDevicesAdded(android.media.AudioDeviceInfo[] l) {
+                if (System.currentTimeMillis() - cuffieDa < 2000) return; // all'avvio arrivano quelle già collegate
+                if (!cuffie || player == null || player.isPlaying() || player.getMediaItemCount() == 0) return;
+                for (android.media.AudioDeviceInfo d : l) if (sonoCuffie(d)) { main.postDelayed(() -> { if (player != null && !player.isPlaying()) { player.prepare(); player.play(); } }, 800); return; }
+            }
+        };
+        am.registerAudioDeviceCallback(richiamoCuffie, main);
+    }
+
     // ---------- radio ----------
     static List<MediaItem> radio = new ArrayList<>(); // preferite, per avanti e indietro
     static String brano = "";
@@ -154,6 +221,12 @@ public class PlaybackService extends MediaSessionService {
         MediaItem.Builder b = new MediaItem.Builder().setMediaId(id).setUri(url).setMediaMetadata(md.build());
         if (hls) b.setMimeType(MimeTypes.APPLICATION_M3U8);
         return b.build();
+    }
+
+    /** Brano precedente: con "riavvolgi" prima torna all'inizio del brano (dopo 3 s), come fa Media3. */
+    private static void precedente(ExoPlayer p) {
+        if (riavvolgi) { p.seekToPrevious(); return; }
+        if (p.hasPreviousMediaItem()) p.seekToPreviousMediaItem(); else p.seekTo(0);
     }
 
     /** Passa alla preferita successiva o precedente. */
@@ -335,10 +408,12 @@ public class PlaybackService extends MediaSessionService {
         player.addListener(ascoltaRadio);
         player.addListener(ascoltaVoce);
         player.addListener(ascoltaPos);
+        player.addListener(ascoltaMusica);
+        ascoltaCuffie();
         final ExoPlayer p = player;
         Player conSalti = new ForwardingPlayer(p) {
             // musica: brano precedente/successivo; radio: preferita; puntate: salti indietro/avanti
-            @Override public void seekToPrevious() { MediaItem m = p.getCurrentMediaItem(); if (eRadio(m)) cambia(p, -1); else if (eMusica(m)) p.seekToPrevious(); else p.seekBack(); }
+            @Override public void seekToPrevious() { MediaItem m = p.getCurrentMediaItem(); if (eRadio(m)) cambia(p, -1); else if (eMusica(m)) precedente(p); else p.seekBack(); }
             @Override public void seekToNext() { MediaItem m = p.getCurrentMediaItem(); if (eRadio(m)) cambia(p, 1); else if (eMusica(m)) p.seekToNext(); else p.seekForward(); }
             @Override public void seekToPreviousMediaItem() { MediaItem m = p.getCurrentMediaItem(); if (eRadio(m)) cambia(p, -1); else if (eMusica(m)) p.seekToPreviousMediaItem(); else p.seekBack(); }
             @Override public void seekToNextMediaItem() { MediaItem m = p.getCurrentMediaItem(); if (eRadio(m)) cambia(p, 1); else if (eMusica(m)) p.seekToNextMediaItem(); else p.seekForward(); }
@@ -382,6 +457,7 @@ public class PlaybackService extends MediaSessionService {
     @Override
     public void onDestroy() {
         salvaPosizione();
+        try { android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE); if (am != null && richiamoCuffie != null) am.unregisterAudioDeviceCallback(richiamoCuffie); } catch (Exception ignorata) { }
         main.removeCallbacksAndMessages(null);
         if (effetto != null) { effetto.release(); effetto = null; }
         if (session != null) {

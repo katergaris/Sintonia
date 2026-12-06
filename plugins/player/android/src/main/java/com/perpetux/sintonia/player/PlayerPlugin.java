@@ -801,14 +801,64 @@ public class PlayerPlugin extends Plugin {
         conCtl(c -> { if (verso < 0) c.seekToPrevious(); else c.seekToNext(); call.resolve(); });
     }
 
+    /** Coda: sposta un brano (trascinandolo nell'elenco). */
+    @PluginMethod
+    public void musicaSposta(PluginCall call) {
+        int da = call.getInt("da", -1), a = call.getInt("a", -1);
+        conCtl(c -> {
+            int n = c.getMediaItemCount();
+            if (da >= 0 && a >= 0 && da < n && a < n && da != a) c.moveMediaItem(da, a);
+            invia(); call.resolve();
+        });
+    }
+
+    /** Coda: toglie un brano (non quello in ascolto). */
+    @PluginMethod
+    public void musicaTogli(PluginCall call) {
+        int i = call.getInt("i", -1);
+        conCtl(c -> {
+            if (i >= 0 && i < c.getMediaItemCount() && i != c.getCurrentMediaItemIndex()) c.removeMediaItem(i);
+            invia(); call.resolve();
+        });
+    }
+
+    /** Casuale acceso o spento dall'app: il brano in ascolto resta (senza interruzioni), gli altri cambiano ordine. */
+    @PluginMethod
+    public void musicaRimpiazza(PluginCall call) {
+        List<MediaItem> prima = vociMusica(call.getArray("prima", new JSArray()));
+        List<MediaItem> dopo = vociMusica(call.getArray("dopo", new JSArray()));
+        conCtl(c -> {
+            int i = c.getCurrentMediaItemIndex(), n = c.getMediaItemCount();
+            c.setShuffleModeEnabled(false);
+            if (i + 1 < n) c.removeMediaItems(i + 1, n);
+            if (i > 0) c.removeMediaItems(0, i);
+            if (!prima.isEmpty()) c.addMediaItems(0, prima);
+            if (!dopo.isEmpty()) c.addMediaItems(c.getMediaItemCount(), dopo);
+            invia(); call.resolve();
+        });
+    }
+
+    /** Opzioni della musica (modello Auxio). */
+    @PluginMethod
+    public void musicaOpzioni(PluginCall call) {
+        PlaybackService.riavvolgi = call.getBoolean("riavvolgi", true);
+        PlaybackService.pausaRipeti = call.getBoolean("pausaRipeti", false);
+        PlaybackService.cuffie = call.getBoolean("cuffie", false);
+        PlaybackService.rg = call.getString("rg", "no");
+        PlaybackService.preamp = call.getFloat("preamp", 0f);
+        main.post(PlaybackService::applicaRg);
+        call.resolve();
+    }
+
     /** Aggiunge brani dopo quello in ascolto (dopo=true) o in fondo. */
     @PluginMethod
     public void musicaAggiungi(PluginCall call) {
         List<MediaItem> voci = vociMusica(call.getArray("elenco", new JSArray()));
         boolean dopo = call.getBoolean("dopo", true);
+        int indice = call.getInt("indice", -1); // posizione precisa (Annulla dopo aver tolto un brano dalla coda)
         conCtl(c -> {
             if (!voci.isEmpty() && PlaybackService.eMusica(c.getCurrentMediaItem()))
-                c.addMediaItems(dopo ? c.getCurrentMediaItemIndex() + 1 : c.getMediaItemCount(), voci);
+                c.addMediaItems(indice >= 0 ? Math.min(indice, c.getMediaItemCount()) : dopo ? c.getCurrentMediaItemIndex() + 1 : c.getMediaItemCount(), voci);
             call.resolve();
         });
     }
