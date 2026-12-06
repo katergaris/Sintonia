@@ -628,7 +628,7 @@ function altroMusica() {
   return '<h3 class="sez">' + T('Musica') + '</h3><div class="lista">' +
     '<button class="voce" data-a="cartPagina">' + I('cartella', 22) + '<span class="t">' + T('Cartelle della musica') + '</span><span class="v">' + (cartScelte() ? T('Scelte') : T('Tutte')) + '</span>' + '</button>' +
     '<button class="voce" data-a="musAggiornaF">' + I('aggiorna', 22) + '<span class="t">' + T('Rileggi la musica del telefono') + '</span><span class="v">' + (M.brani ? M.brani.length + ' ' + (M.brani.length === 1 ? T('brano') : T('brani')) : '') + '</span></button>' +
-    righeImpMusica() + '</div>' +
+    righeImpMusica() + '</div>' + righeAudioMusica() +
     '<h3 class="sez">' + T('Dati e copertine') + '</h3><div class="lista">' +
     (ver ? '<button class="voce" data-a="metaFerma">' + I('x', 22) + '<span class="t">' + T('Ferma il controllo') + '</span><span class="v"><div class="carica"></div></span></button>'
       : '<button class="voce" data-a="metaAvvia">' + I('spunta', 22) + '<span class="t">' + T('Correggi dati e copertine') + '</span></button>') +
@@ -1971,6 +1971,7 @@ function posizioniNative() {
   }, function () {});
 }
 caricaTutto().then(controllaFile).then(posizioniNative).then(function () {
+  if (window.inviaOpzMusica) inviaOpzMusica();
   assicuraCopertine();
   if (window.sincronizza) { syncPianifica(); if (S.imp.sync) setTimeout(function () { sincronizza('avvio').catch(function () {}); }, 2500); }
   sincronizzaAvvisi();

@@ -316,16 +316,32 @@ function suonaMusica(lista, i, opz) {
   if (e && !S.radioOra && !S.musicaOra) salvaPuntata(e);
   S.radioOra = null; brano = '';
   if (V.timerEp) { V.timerEp = false; Lettore.timer(0, false); }
-  var prima = S.musicaOra || {}, casuale = opz.casuale != null ? opz.casuale : !!prima.casuale, ripeti = prima.ripeti || 'no';
-  if (i == null) i = casuale ? Math.floor(Math.random() * lista.length) : 0;
-  S.musicaOra = { ids: lista.map(function (b) { return b.id; }), i: i, pos: opz.pos || 0, casuale: casuale, ripeti: ripeti, da: opz.da || nomeLista(), att: infoB(lista[i]) };
-  M.pos = opz.pos || 0; M.dur = lista[i].dur || 0; M.nativo = false;
+  var prima = S.musicaOra || {}, ripeti = prima.ripeti || 'no';
+  var casuale = opz.casuale != null ? opz.casuale : S.imp.musRicordaCas !== false && !!prima.casuale;
+  // casuale fatto dall'app: l'elenco viene rimescolato qui (brano scelto in testa), così la coda mostra l'ordine vero
+  var orig = lista.slice(), l = lista.slice();
+  if (opz.ordinata) { orig = opz.orig || null; }
+  else if (casuale) {
+    if (i == null) i = Math.floor(Math.random() * l.length);
+    var cur = l[i], resto = l.slice(0, i).concat(l.slice(i + 1)); mescola(resto);
+    l = [cur].concat(resto); i = 0; orig = orig.map(function (b) { return b.id; });
+  } else { if (i == null) i = 0; orig = null; }
+  var album = opz.album != null ? opz.album : !!(sottoM() && sottoM().t === 'album');
+  S.musicaOra = { ids: l.map(function (b) { return b.id; }), orig: casuale ? orig : null, i: i, pos: opz.pos || 0, casuale: casuale, ripeti: ripeti, da: opz.da || nomeLista(), album: album, att: infoB(l[i]) };
+  M.pos = opz.pos || 0; M.dur = l[i].dur || 0; M.nativo = false;
   playing = true; inCarica = true;
-  salvaStato();
-  Lettore.caricaMusica({ elenco: lista.map(voceLettore), indice: i, pos: opz.pos || 0, play: true, casuale: casuale, ripeti: ripeti })
+  salvaStato(); inviaOpzMusica();
+  Lettore.caricaMusica({ elenco: l.map(voceLettore), indice: i, pos: opz.pos || 0, play: true, casuale: false, ripeti: ripeti })
     .then(function () { return Lettore.silenzi(false); })
     .catch(function (err) { playing = false; inCarica = false; aggiornaPlay(); toast(T('Riproduzione non riuscita')); console.error(err); });
   if (inMusica() && V.scheda === 'libreria' && !V.pila.length && !$('#lettore').classList.contains('aperto')) aggiornaMusica(); else render(); // elenchi lunghi: solo le righe cambiano
+}
+function mescola(l) { for (var k = l.length - 1; k > 0; k--) { var j = Math.floor(Math.random() * (k + 1)), t = l[k]; l[k] = l[j]; l[j] = t; } return l; }
+/* opzioni del lettore della musica (Altro → Musica), mandate alla parte nativa */
+function inviaOpzMusica() {
+  var rg = S.imp.musRg || 'no', mo = S.musicaOra;
+  if (rg === 'dinamico') rg = mo && mo.album ? 'album' : 'brano'; // album se si ascolta un album intero
+  Lettore.musicaOpzioni({ riavvolgi: S.imp.musRiavvolgi !== false, pausaRipeti: !!S.imp.musPausaRip, cuffie: !!S.imp.musCuffie, rg: rg, preamp: 0 });
 }
 function ppMusica() {
   var mo = S.musicaOra; if (!mo) return;
@@ -342,7 +358,7 @@ function riprendiMusica(pos) {
     var ora = mo.ids[mo.i], lista = mo.ids.map(function (id) { return M.perId[id]; }).filter(Boolean);
     var i = lista.findIndex(function (b) { return b.id === ora; });
     if (i < 0) { if (M.permesso === false) vaiMusica(); else toast(T('Brano non trovato')); return; }
-    suonaMusica(lista, i, { pos: pos != null ? pos : mo.pos, da: mo.da, casuale: mo.casuale });
+    suonaMusica(lista, i, { pos: pos != null ? pos : mo.pos, da: mo.da, casuale: mo.casuale, ordinata: true, orig: mo.orig, album: mo.album });
   });
 }
 function vaiMusica() { S.imp.sezione = 'musica'; salvaStato(); chiudiStrato('lettore').then(function () { vaiScheda('libreria'); }); }
@@ -356,7 +372,6 @@ function musicaStato(d) {
   if (i < 0) return true;
   M.nativo = true;
   if (i !== mo.i) { mo.i = i; M.dur = 0; var b = M.perId[d.id]; if (b) mo.att = infoB(b); cambiato = true; salvaStato(); }
-  if (d.casuale != null && !!d.casuale !== !!mo.casuale) { mo.casuale = !!d.casuale; cambiato = true; }
   if (d.ripeti && d.ripeti !== mo.ripeti) { mo.ripeti = d.ripeti; cambiato = true; }
   var p = (d.vuole != null ? !!d.vuole : !!d.playing) && !d.finito, c = !!d.caricamento && p;
   if (p !== playing || c !== inCarica) cambiato = true;
@@ -393,7 +408,13 @@ function miniMusica(el) {
   var b = branoOra(), nuovo = !el.firstChild;
   if (!b) { el.innerHTML = ''; return; }
   el.innerHTML = '<div class="mini' + (nuovo ? ' entra' : '') + '" data-a="apriLettore"><div class="c">' + copPer(b) + '</div><div class="t"><b>' + esc(b.titolo) + '</b><span>' + esc(nomeArtista(b)) + '</span></div>' +
-    '<button class="pp" data-a="pp" id="mini-pp">' + tastoPP(22) + '</button><i class="p" id="mini-p" style="width:' + (M.dur ? M.pos / M.dur * 100 : 0) + '%"></i></div>';
+    tastoMini() + '<button class="pp" data-a="pp" id="mini-pp">' + tastoPP(22) + '</button><i class="p" id="mini-p" style="width:' + (M.dur ? M.pos / M.dur * 100 : 0) + '%"></i></div>';
+}
+function tastoMini() { // tasto a scelta della mini barra (Auxio): successivo (predefinito), ripetizione o nessuno
+  var a = S.imp.musMiniAz || 'succ', mo = S.musicaOra || {};
+  if (a === 'succ') return '<button class="mini-az" data-a="musSucc">' + I('radioSucc', 26) + '</button>';
+  if (a === 'ripeti') return '<button class="mini-az' + (mo.ripeti && mo.ripeti !== 'no' ? ' on' : '') + '" data-a="musRipeti">' + I(mo.ripeti === 'uno' ? 'ripeti1' : 'ripeti', 22) + '</button>';
+  return '';
 }
 function lettoreMusica(el) {
   var b = branoOra(), mo = S.musicaOra;
@@ -788,7 +809,76 @@ function celPref(o, m, k) {
   return '<div class="cel" style="' + fs + base + copPref(o.id) + '</div>';
 }
 
+/* ---------- coda (modello Auxio): brani passati sbiaditi, maniglia per spostare, scorrimento di lato per togliere ---------- */
+function htmlCoda() {
+  var mo = S.musicaOra;
+  return '<h2>' + T('Coda') + '</h2><div class="sotto" id="coda-sotto">' + testoCoda() + '</div><div class="coda-m" id="coda-m">' + righeCoda() + '</div>';
+}
+function testoCoda() { var mo = S.musicaOra; return esc([mo.da || '', mo.casuale ? T('casuale') : '', contaBrani(mo.ids.length)].filter(Boolean).join(' · ')); }
+function righeCoda() {
+  var mo = S.musicaOra;
+  return mo.ids.map(function (id, i) {
+    var b = M.perId[id] || (mo.att && mo.att.id === id ? mo.att : { id: id, titolo: '?', artista: '', alb: '' });
+    var ora = i === mo.i;
+    return '<div class="cq' + (i < mo.i ? ' prima' : '') + (ora ? ' ora' : '') + '" data-i="' + i + '"><div class="c">' + copPer(b) + '</div>' +
+      '<button class="t" data-a="musVaiI" data-i="' + i + '"><b>' + esc(b.titolo) + '</b><span>' + esc(nomeArtista(b)) + '</span></button>' +
+      (ora ? '<span class="man">' + ONDE + '</span>' : '<span class="man" data-man="' + i + '">' + I('maniglia', 22) + '</span>') + '</div>';
+  }).join('');
+}
+function aggiornaCoda() { var c = $('#coda-m'); if (!c) return; var f = $('#foglio'), sc = f.scrollTop; c.innerHTML = righeCoda(); $('#coda-sotto').textContent = testoCoda().replace(/&amp;/g, '&'); f.scrollTop = sc; }
+function spostaInCoda(da, a) {
+  var mo = S.musicaOra; if (da === a) return;
+  var cur = mo.ids[mo.i], x = mo.ids.splice(da, 1)[0]; mo.ids.splice(a, 0, x);
+  mo.i = mo.ids.indexOf(cur); if (mo.i < 0) mo.i = 0;
+  if (M.nativo) Lettore.musicaSposta(da, a);
+  salvaStato(); aggiornaCoda();
+}
+function togliDaCoda(i) {
+  var mo = S.musicaOra; if (i === mo.i) return;
+  var id = mo.ids.splice(i, 1)[0]; if (i < mo.i) mo.i--;
+  if (M.nativo) Lettore.musicaTogli(i);
+  salvaStato(); aggiornaCoda();
+  toastAzione(T('Tolto dalla coda'), T('Annulla'), function () {
+    var b = M.perId[id]; if (!b || !S.musicaOra) return;
+    var j = Math.min(i, mo.ids.length); mo.ids.splice(j, 0, id); if (j <= mo.i) mo.i++;
+    if (M.nativo) Lettore.musicaAggiungi([voceLettore(b)], false, j);
+    salvaStato(); aggiornaCoda();
+  });
+}
+function collegaCoda(f) {
+  var c = $('#coda-m', f), g = null;
+  c.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) return;
+    var t = e.touches[0], riga = e.target.closest('.cq'); if (!riga) return;
+    var man = e.target.closest('[data-man]');
+    g = { riga: riga, i: +riga.dataset.i, x0: t.clientX, y0: t.clientY, man: !!man, modo: man ? 'sposta' : '', h: riga.offsetHeight };
+    if (man) { e.stopPropagation(); riga.classList.add('presa'); g.righe = [].slice.call(c.querySelectorAll('.cq')); }
+  }, { passive: true });
+  c.addEventListener('touchmove', function (e) {
+    if (!g) return;
+    var t = e.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0;
+    if (g.modo === 'sposta') {
+      e.preventDefault(); e.stopPropagation();
+      g.riga.style.transform = 'translateY(' + dy + 'px)';
+      var a = Math.max(0, Math.min(g.righe.length - 1, g.i + Math.round(dy / g.h)));
+      g.a = a;
+      g.righe.forEach(function (r, k) { if (r === g.riga) return; r.style.transform = k > g.i && k <= a ? 'translateY(' + -g.h + 'px)' : k < g.i && k >= a ? 'translateY(' + g.h + 'px)' : ''; });
+      return;
+    }
+    if (!g.modo) { if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.5 && !g.riga.classList.contains('ora')) g.modo = 'togli'; else if (Math.abs(dy) > 10) { g = null; return; } }
+    if (g.modo === 'togli') { e.preventDefault(); e.stopPropagation(); g.riga.style.transform = 'translateX(' + dx + 'px)'; g.riga.style.opacity = String(Math.max(.3, 1 - Math.abs(dx) / 300)); g.dx = dx; }
+  }, { passive: false });
+  function fine() {
+    if (!g) return; var x = g; g = null;
+    if (x.modo) M.codaTocco = Date.now() + 350;
+    if (x.modo === 'sposta') { x.riga.classList.remove('presa'); x.righe.forEach(function (r) { r.style.transform = ''; }); if (x.a != null && x.a !== x.i) spostaInCoda(x.i, x.a); return; }
+    if (x.modo === 'togli') { if (Math.abs(x.dx || 0) > 110) togliDaCoda(x.i); else { x.riga.style.transform = ''; x.riga.style.opacity = ''; } }
+  }
+  c.addEventListener('touchend', fine); c.addEventListener('touchcancel', fine);
+}
+
 /* ---------- impostazioni della Musica (Altro) ---------- */
+var RG_M = [['no', 'Spenta'], ['brano', 'Per brano'], ['album', 'Per album'], ['dinamico', 'Per album se si ascolta un album']];
 var DA_M = [['mostrato', 'Dall\'elenco mostrato'], ['tutti', 'Da tutti i brani'], ['album', 'Dall\'album'], ['artista', 'Dall\'artista'], ['genere', 'Dal genere'], ['solo', 'Solo il brano']];
 function nomeDa(v) { var x = DA_M.find(function (q) { return q[0] === (v || 'mostrato'); }); return T(x ? x[1] : DA_M[0][1]); }
 function righeImpMusica() {
@@ -796,6 +886,17 @@ function righeImpMusica() {
     '<button class="voce" data-a="musIntell">' + I('ordina', 22) + '<span class="t">' + T('Ordinamento intelligente') + '</span><span class="int' + (S.imp.musIntell !== false ? ' on' : '') + '"></span></button>' +
     '<button class="voce" data-a="musDa" data-k="musDaLib">' + I('play', 22) + '<span class="t">' + T('Brano toccato nella libreria') + '<small>' + nomeDa(S.imp.musDaLib) + '</small></span>' + I('giu', 16, 2.2) + '</button>' +
     '<button class="voce" data-a="musDa" data-k="musDaDett">' + I('play', 22) + '<span class="t">' + T('Brano toccato in album, artista o genere') + '<small>' + nomeDa(S.imp.musDaDett) + '</small></span>' + I('giu', 16, 2.2) + '</button>';
+}
+function righeAudioMusica() {
+  var int = function (k, on, ic, t) { return '<button class="voce" data-a="musOpz" data-k="' + k + '">' + I(ic, 22) + '<span class="t">' + T(t) + '</span><span class="int' + (on ? ' on' : '') + '"></span></button>'; };
+  var rg = RG_M.find(function (x) { return x[0] === (S.imp.musRg || 'no'); });
+  return '<h3 class="sez">' + T('Riproduzione della musica') + '</h3><div class="lista">' +
+    '<button class="voce" data-a="musMiniScelta">' + I('radioSucc', 22) + '<span class="t">' + T('Tasto della mini barra') + '<small>' + T({ succ: 'Successivo', ripeti: 'Ripeti', nessuno: 'Nessuno' }[S.imp.musMiniAz || 'succ']) + '</small></span>' + I('giu', 16, 2.2) + '</button>' +
+    int('musRicordaCas', S.imp.musRicordaCas !== false, 'mischia', 'Ricorda il casuale') +
+    int('musRiavvolgi', S.imp.musRiavvolgi !== false, 'radioPrec', 'Riavvolgi prima di tornare indietro') +
+    int('musPausaRip', !!S.imp.musPausaRip, 'ripeti1', 'Pausa alla ripetizione') +
+    int('musCuffie', !!S.imp.musCuffie, 'volume', 'Avvio con le cuffie') +
+    '<button class="voce" data-a="musRgScelta">' + I('volume', 22) + '<span class="t">' + T('Normalizzazione del volume') + '<small>' + T(rg[1]) + '</small></span>' + I('giu', 16, 2.2) + '</button></div>';
 }
 function foglioSchede() {
   var l = schedeM();
@@ -978,27 +1079,53 @@ var AZM = {
   },
   musCasuale: function () {
     var mo = S.musicaOra; if (!mo) return;
-    mo.casuale = !mo.casuale; salvaStato(); Lettore.musicaModo(mo.casuale, mo.ripeti); renderLettore();
-    toast(mo.casuale ? T('Casuale') : T('In ordine'));
+    caricaLib().then(function () {
+      var cur = mo.ids[mo.i], prima, dopo;
+      if (!mo.casuale) { // acceso: gli altri brani (anche quelli già passati) rimescolati dopo quello in ascolto
+        dopo = mescola(mo.ids.slice(mo.i + 1).concat(mo.ids.slice(0, mo.i))); prima = [];
+        mo.orig = mo.ids.slice(); mo.ids = [cur].concat(dopo); mo.i = 0; mo.casuale = true;
+      } else { // spento: si torna all'ordine di partenza dal brano in ascolto; quelli aggiunti nel frattempo restano dopo
+        var o = mo.orig && mo.orig.indexOf(cur) >= 0 ? mo.orig : mo.ids, j = o.indexOf(cur);
+        var extra = mo.ids.filter(function (id) { return o.indexOf(id) < 0; });
+        prima = o.slice(0, j); dopo = o.slice(j + 1).concat(extra);
+        mo.ids = prima.concat([cur], dopo); mo.i = j; mo.casuale = false; mo.orig = null;
+      }
+      var v = function (ids) { return ids.map(function (id) { return M.perId[id]; }).filter(Boolean).map(voceLettore); };
+      if (M.nativo) Lettore.musicaRimpiazza(v(prima), v(dopo));
+      salvaStato(); renderLettore();
+      if (foglioAperto && $('#coda-m')) aggiornaCoda();
+      toast(mo.casuale ? T('Casuale') : T('In ordine'));
+    });
   },
   musRipeti: function () {
     var mo = S.musicaOra; if (!mo) return;
-    mo.ripeti = { no: 'tutti', tutti: 'uno', uno: 'no' }[mo.ripeti || 'no']; salvaStato(); Lettore.musicaModo(mo.casuale, mo.ripeti); renderLettore();
+    mo.ripeti = { no: 'tutti', tutti: 'uno', uno: 'no' }[mo.ripeti || 'no']; salvaStato(); Lettore.musicaModo(false, mo.ripeti); renderLettore(); renderMini();
     toast({ no: T('Ripetizione spenta'), tutti: T('Ripeti tutto'), uno: T('Ripeti il brano') }[mo.ripeti]);
   },
   musPrec: function () { if (M.nativo) Lettore.musicaPasso(-1); else riprendiMusica(0); },
   musSucc: function () { if (M.nativo) Lettore.musicaPasso(1); else riprendiMusica(0); },
   musInAscolto: function () {
     var mo = S.musicaOra; if (!mo) return;
-    caricaLib().then(function () {
-      apriFoglio('<h2>' + T('In ascolto') + '</h2><div class="sotto">' + esc(mo.da || '') + (mo.casuale ? ' · ' + T('casuale') : '') + '</div><div class="menu-v mus-elenco">' + mo.ids.slice(0, 500).map(function (id, i) {
-        var b = M.perId[id]; if (!b) return '';
-        return '<button data-a="musVaiI" data-i="' + i + '"' + (i === mo.i ? ' class="ora"' : '') + '><span>' + esc(b.titolo) + '<small>' + esc(nomeArtista(b)) + '</small></span>' + (i === mo.i ? '<span class="dx">' + I('play', 16) + '</span>' : '') + '</button>';
-      }).join('') + '</div>', function (f) { var o = $('.ora', f); if (o) setTimeout(function () { o.scrollIntoView({ block: 'center' }); }, 30); });
-    });
+    caricaLib().then(function () { apriFoglio(htmlCoda(), function (f) { collegaCoda(f); var o = $('.cq.ora', f); if (o) setTimeout(function () { o.scrollIntoView({ block: 'center' }); }, 30); }); });
   },
   musVaiI: function (el) {
     var i = +el.dataset.i;
+    if (Date.now() < (M.codaTocco || 0)) return; // fine di un trascinamento o di uno scorrimento
     chiudiFoglio().then(function () { if (M.nativo) Lettore.musicaVai(i); else { S.musicaOra.i = i; riprendiMusica(0); } });
-  }
+  },
+  musMiniScelta: function () {
+    var att = S.imp.musMiniAz || 'succ';
+    apriFoglio('<h2>' + T('Tasto della mini barra') + '</h2><div class="menu-v">' + [['succ', 'Successivo', 'radioSucc'], ['ripeti', 'Ripeti', 'ripeti'], ['nessuno', 'Nessuno', 'x']].map(function (x) {
+      return '<button data-a="musMiniAz" data-v="' + x[0] + '">' + I(x[2], 22) + '<span>' + T(x[1]) + '</span>' + (att === x[0] ? '<span class="dx">' + I('spunta', 22, 2.4) + '</span>' : '') + '</button>';
+    }).join('') + '</div>');
+  },
+  musMiniAz: function (el) { S.imp.musMiniAz = el.dataset.v; salvaStato(); chiudiFoglio().then(render); },
+  musOpz: function (el) { var k = el.dataset.k; S.imp[k] = k === 'musRiavvolgi' || k === 'musRicordaCas' ? S.imp[k] === false : !S.imp[k]; salvaStato(); inviaOpzMusica(); render(); },
+  musRgScelta: function () {
+    var att = S.imp.musRg || 'no';
+    apriFoglio('<h2>' + T('Normalizzazione del volume') + '</h2><div class="menu-v">' + RG_M.map(function (x) {
+      return '<button data-a="musRgV" data-v="' + x[0] + '"><span>' + T(x[1]) + '</span>' + (att === x[0] ? '<span class="dx">' + I('spunta', 22, 2.4) + '</span>' : '') + '</button>';
+    }).join('') + '</div>');
+  },
+  musRgV: function (el) { S.imp.musRg = el.dataset.v; salvaStato(); inviaOpzMusica(); chiudiFoglio().then(render); }
 };
