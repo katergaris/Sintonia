@@ -801,6 +801,50 @@ public class PlayerPlugin extends Plugin {
         conCtl(c -> { if (verso < 0) c.seekToPrevious(); else c.seekToNext(); call.resolve(); });
     }
 
+    /** Proprietà di un brano (Auxio): percorso, formato, dimensione, bitrate, frequenza di campionamento. */
+    @PluginMethod
+    public void musicaProprieta(PluginCall call) {
+        long id = call.getLong("id", -1L);
+        poolCopertine.submit(() -> {
+            JSObject o = new JSObject();
+            Uri u = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
+            boolean nuovo = Build.VERSION.SDK_INT >= 29;
+            String[] col = { MediaStore.Audio.Media.DISPLAY_NAME, nuovo ? MediaStore.Audio.Media.RELATIVE_PATH : MediaStore.Audio.Media.DATA,
+                    MediaStore.Audio.Media.SIZE, MediaStore.Audio.Media.MIME_TYPE };
+            try (Cursor c = getContext().getContentResolver().query(u, col, null, null, null)) {
+                if (c != null && c.moveToFirst()) {
+                    String nome = c.getString(0), p = c.getString(1);
+                    o.put("percorso", nuovo ? (p == null ? "" : p) + (nome == null ? "" : nome) : p);
+                    o.put("byte", c.getLong(2));
+                    String mime = c.getString(3);
+                    o.put("formato", mime == null ? "" : mime.replace("audio/", "").replace("mpeg", "MP3").replace("x-", "").toUpperCase());
+                }
+            } catch (Exception ignorata) { }
+            android.media.MediaMetadataRetriever mr = new android.media.MediaMetadataRetriever();
+            try {
+                mr.setDataSource(getContext(), u);
+                String br = mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_BITRATE);
+                if (br != null) o.put("bitrate", Long.parseLong(br));
+                if (Build.VERSION.SDK_INT >= 31) {
+                    String sr = mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_SAMPLERATE);
+                    if (sr != null) o.put("frequenza", Long.parseLong(sr));
+                }
+            } catch (Exception ignorata) { } finally { try { mr.release(); } catch (Exception e) { } }
+            call.resolve(o);
+        });
+    }
+
+    /** Condivide il file del brano con un'altra app. */
+    @PluginMethod
+    public void musicaCondividi(PluginCall call) {
+        long id = call.getLong("id", -1L);
+        Uri u = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
+        Intent i = new Intent(Intent.ACTION_SEND).setType("audio/*").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent scegli = Intent.createChooser(i, call.getString("titolo", ""));
+        scegli.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { getContext().startActivity(scegli); call.resolve(); } catch (Exception e) { call.reject("nessuna app"); }
+    }
+
     /** Coda: sposta un brano (trascinandolo nell'elenco). */
     @PluginMethod
     public void musicaSposta(PluginCall call) {

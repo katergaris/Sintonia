@@ -17,6 +17,29 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Aggiunto il|Added on|Añadido el|Ajouté le|Hinzugefügt am
+Bitrate|Bit rate|Tasa de bits|Débit|Bitrate
+Colonna sonora|Soundtrack|Banda sonora|Bande originale|Soundtrack
+Colonne sonore|Soundtracks|Bandas sonoras|Bandes originales|Soundtracks
+Compare in|Appears on|Aparece en|Apparaît sur|Erscheint auf
+Compilation|Compilation|Recopilatorio|Compilation|Kompilation
+Condividi|Share|Compartir|Partager|Teilen
+DJ mix|DJ mix|DJ mix|DJ mix|DJ-Mix
+Demo|Demo|Demo|Démo|Demo
+EP|EP|EP|EP|EP
+Formato|Format|Formato|Format|Format
+Frequenza di campionamento|Sample rate|Frecuencia de muestreo|Fréquence d'échantillonnage|Abtastrate
+Genere|Genre|Género|Genre|Genre
+Live|Live|En directo|Live|Live
+Mixtape|Mixtape|Mixtape|Mixtape|Mixtape
+Non disponibile|Not available|No disponible|Non disponible|Nicht verfügbar
+Percorso|Path|Ruta|Chemin|Pfad
+Proprietà|Properties|Propiedades|Propriétés|Eigenschaften
+Remix|Remix|Remix|Remix|Remix
+Separatori degli artisti|Artist separators|Separadores de artistas|Séparateurs d'artistes|Künstler-Trennzeichen
+Singoli|Singles|Sencillos|Singles|Singles
+Singolo|Single|Sencillo|Single|Single
+Traccia|Track|Pista|Piste|Titelnummer
 Tolto dalla coda|Removed from queue|Quitado de la cola|Retiré de la file|Aus der Warteschlange entfernt
 Spenta|Off|Desactivada|Désactivée|Aus
 Per brano|Per song|Por canción|Par titre|Pro Titel

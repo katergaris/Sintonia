@@ -646,3 +646,9 @@ h3.sez.mus-disco { display: flex; align-items: center; gap: 6px; margin-top: 14p
 .cq .man .onde { position: static; }
 .mini .mini-az { width: 44px; height: 46px; display: grid; place-items: center; color: var(--sunero); flex: none; }
 .mini .mini-az.on { color: var(--arancio); }
+
+.mus-tipo { display: block; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--arancio); margin-bottom: 2px; }
+.prop-m .voce .t small { white-space: normal; word-break: break-all; }
+.mus-alb.oriz { grid-auto-flow: column; grid-auto-columns: 40%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 4px; scroll-padding: 0 16px; scroll-snap-type: x proximity; }
+.mus-alb.oriz::-webkit-scrollbar { display: none; }
+.mus-alb.oriz .alb { scroll-snap-align: start; }
