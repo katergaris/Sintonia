@@ -140,10 +140,14 @@ await prova('Musica', async () => {
   await tocca('[data-a="musRipeti"]'); v('ripeti tutto nella parte nativa', (await js(() => Lettore.stato())).ripeti === 'tutti', await js(() => Lettore.stato()));
   await tocca('[data-a="musRipeti"]'); await js(() => Lettore.vai(M.dur - 1.5)); await aspetta(4000);
   v('ripeti il brano: resta sullo stesso', await js(() => S.musicaOra.i === 1 && playing), await js(() => [S.musicaOra.i, playing]));
-  await tocca('[data-a="musRipeti"]'); await tocca('[data-a="musCasuale"]'); v('casuale nella parte nativa', (await js(() => Lettore.stato())).casuale === true);
+  await tocca('[data-a="musRipeti"]'); await tocca('[data-a="musCasuale"]'); v('casuale: elenco rimescolato dall\'app, stesso ordine nella parte nativa', await fino(() => Lettore.stato().then(st => S.musicaOra.casuale && st.casuale === false && st.id === S.musicaOra.ids[S.musicaOra.i] && st.indice === S.musicaOra.i), 6000), await js(() => Lettore.stato()));
   await tocca('[data-a="musCasuale"]');
-  await tocca('[data-a="musInAscolto"]'); await aspetta(600); foto('musica-elenco'); await js(() => document.querySelector('.mus-elenco [data-i="2"]').click());
+  await tocca('[data-a="musInAscolto"]'); await aspetta(600); foto('musica-elenco'); await js(() => { M.codaTocco = 0; document.querySelector('#coda-m .cq[data-i="2"] .t').click(); });
   v('tocco nell\'elenco: terzo brano', await fino(() => S.musicaOra.i === 2, 8000), await js(() => S.musicaOra.i));
+  // coda: spostare l'ultimo brano subito dopo quello in ascolto; il successivo della parte nativa deve essere quello
+  await js(() => { const mo = S.musicaOra; spostaInCoda(mo.ids.length - 1, mo.i + 1); window._dopo = mo.ids[mo.i + 1]; }); await aspetta(800);
+  await js(() => Lettore.musicaPasso(1)); v('coda riordinata anche nella parte nativa', await fino(() => Lettore.stato().then(st => st.id === _dopo && S.musicaOra.ids[S.musicaOra.i] === _dopo), 8000), await js(() => Lettore.stato()));
+  await js(() => { M.codaTocco = 0; S.musicaOra && Lettore.musicaVai(2); }); await aspetta(1500);
   await js(() => chiudiStrato('lettore')); await aspetta(500);
   await js(() => Lettore.vai(M.dur - 1.5)); v('fine dell\'elenco: si ferma', await fino(() => !playing, 12000), await js(() => [playing, S.musicaOra.i])); await aspetta(500);
   await tocca('#mini-pp'); v('play dopo la fine: riparte dallo stesso brano', await fino(() => playing && S.musicaOra.i === 2, 8000), await js(() => [playing, S.musicaOra]));
