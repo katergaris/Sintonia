@@ -1,0 +1,174 @@
+
+## Primo avvio
+{"d":2.625,"w":412,"h":842,"t":"0px"}
+pagina a 128 px dalla cima
+OK   schermata di primo avvio
+OK   la pagina sta sotto la barra di stato
+OK   italiano
+OK   primo avvio chiuso
+
+## Importazione
+OK   20 podcast importati
+
+## Riproduzione
+OK   parte
+OK   sessione multimediale attiva
+OK   schermo spento: continua
+OK   posizione avanzata
+OK   tasto pausa cuffie
+OK   tasto play cuffie
+OK   avanti cuffie = salto 30 s
+OK   notifica del lettore
+OK   voce più forte: effetto attivo
+OK   indietro chiude il lettore
+
+## Capitoli
+OK   capitoli letti dal file mp3
+OK   schermo spento: capitolo saltato
+
+## Gesti
+memoria         TOTAL   111209    44572    11300    24647   216064    50645    35802    10586
+            Graphics:        0                              0
+           TOTAL PSS:   111209            TOTAL RSS:   216064       TOTAL SWAP PSS:    24647
+
+memoria dopo         TOTAL   113787    43736    11096    24405   219176    50621    35698    10667
+            Graphics:        0                              0
+           TOTAL PSS:   113787            TOTAL RSS:   219176       TOTAL SWAP PSS:    24405
+
+pagina 0 0/5008b 0/5008b 0/5008b 0/5008b 0/5008b 0/5008b 0/5008b 0/5008b 0/5008b 0/5008b
+OK   trascinamento da fermo
+OK   ordine cambiato
+OK   niente resti
+pagina 312 0/5008b 0/5008b 0/5008b 0/5008b 0/5008b 0/5008b 0/5008b 0/5008b 0/5008b 0/5008b
+OK   trascinamento subito dopo lo scorrimento
+OK   tocco nel vuoto chiude la cartella
+OK   indietro chiude la cartella
+cartella disegnato dopo 1 s
+OK   tastiera sulla cartella: il tasto si vede
+libreria disegnato dopo 0 s
+OK   tastiera sulla libreria: il tasto si vede
+
+## Radio
+OK   parte
+OK   brano in onda (ICY)
+OK   brano nella sessione e nella notifica
+OK   pausa
+OK   ripresa in diretta (nuova connessione)
+OK   avanti: radio successiva
+OK   brano della nuova radio
+OK   caduta e riconnessione da sola
+OK   radio HLS
+OK   torna alla puntata dove era
+
+## Musica
+OK   senza permesso: tasto per consentire
+OK   6 brani letti da MediaStore
+OK   2 album, 2 artisti
+OK   copertina dell'album letta dal file
+OK   parte il primo brano
+OK   sessione multimediale: titolo del brano
+OK   notifica con il brano
+OK   avanti cuffie = brano successivo
+OK   indietro cuffie = brano precedente
+OK   a fine brano parte il successivo
+OK   schermo spento: continua
+OK   ripeti tutto nella parte nativa
+OK   ripeti il brano: resta sullo stesso
+OK   casuale: elenco rimescolato dall'app, stesso ordine nella parte nativa
+OK   tocco nell'elenco: terzo brano
+OK   coda riordinata anche nella parte nativa
+OK   fine dell'elenco: si ferma
+OK   play dopo la fine: riparte dallo stesso brano
+OK   podcast dopo la musica
+OK   podcast: niente ripetizione né casuale rimasti
+
+## Dati della musica
+OK   controllo dei 2 album finito
+OK   corretti da soli
+OK   titoli e artista corretti nell'app
+OK   copertina per l'album che non l'aveva
+OK   album con copertina propria: non cambiata
+OK   file non toccati dal controllo
+conferma di sistema: Allow
+OK   conferma di Android per modificare i file
+OK   tag scritti nel file (MediaStore li rilegge)
+OK   copertina scritta nel file
+OK   dopo la scrittura: dati dal file, niente correzioni per quell'album
+
+## Download
+OK   avanza
+OK   notifica del download
+attività 9 
+processo dopo la chiusura dai recenti: 5404
+OK   finiti ad app chiusa (registro)
+OK   finiti mentre l'app era dietro
+stat: '/storage/emulated/0/Android/data/com.perpetux.sintonia/files/Podcasts/e1gjwjzd.mp3': Permission denied
+OK   file vero sul telefono
+OK   arresto forzato: riprende alla riapertura
+OK   cestino: riga sparita
+ls: /storage/emulated/0/Android/data/com.perpetux.sintonia/files/Podcasts/e1gjwjzd.mp3: No such file or directory
+ls: /storage/emulated/0/Android/data/com.perpetux.sintonia/files/Podcasts/e1gjwjzd.mp3: No such file or directory
+OK   cestino: file cancellato davvero
+OK   ascolto del file scaricato
+
+## Notifiche
+OK   puntata nuova: notifica
+OK   anche con il feed dalla più vecchia
+OK   nessuna notifica di puntate vecchie
+
+## Tema
+OK   automatico: scuro col telefono scuro
+OK   di nuovo chiaro al ritorno
+OK   lingua en
+OK   lingua de
+
+## Rifiniture
+OK   copertina salvata sul telefono
+OK   mini lettore in su: si apre
+OK   colore della copertina
+OK   lettore trascinato giù: si chiude
+tocchi lettore {"tl":["star260c","move276c","move296c","move324c","move410c","endc"],"tr":"","cls":"ferma","h":842,"el":""}
+
+## Rete che cade
+OK   parte in streaming
+OK   torna la rete: il tasto play riparte dallo stesso punto
+OK   anche col tasto delle cuffie
+
+## Testo grande
+OK   testo grande, libreria: niente tagliato
+OK   testo grande, novita: niente tagliato
+OK   testo grande, download: niente tagliato
+OK   testo grande, altro: niente tagliato
+OK   testo grande: lettore tutto visibile
+
+## Copia completa
+OK   copia: l'app resta aperta
+OK   copia: file di oltre 12 MB in Download/Sintonia
+OK   copia: messaggio "Copia salvata"
+OK   ripristino: file scelto
+OK   ripristino: libreria e impostazioni tornano
+
+## Uscita e ritorno
+OK   indietro dalla libreria: app dietro, audio continua
+OK   al ritorno il mini lettore è allineato
+OK   dopo l'arresto: libreria e posizione conservate
+
+## Posizione ad app uccisa
+posizione prima dell'arresto 114.015 dopo 112.727 secondi passati 13.262
+OK   dopo l'arresto la puntata riprende dal punto del servizio (non da 1:40)
+OK   lettore preparato su quel punto
+
+## Backup di Android
+scaricate prima {"n":20,"scaricate":0,"pos":112.727,"lingua":"it"} spazio esterno 16	/sdcard/Android/data/com.perpetux.sintonia/files
+Package com.perpetux.sintonia with progress: 6239744/6237696 | Package com.perpetux.sintonia with result: Success | Backup finished with result: Success
+OK   backup: riuscito sotto i 25 MB
+set 1 : Local disk image
+ripristino onUpdate: 1 = com.perpetux.sintonia | restoreFinished: 0 | done
+dopo {"n":20,"scaricate":0,"pos":112.727,"lingua":"it","cop":20}
+OK   backup: libreria ripristinata
+OK   backup: avanzamento ripristinato
+OK   backup: nessuna puntata scaricata fantasma
+
+ERRORI JS: nessuno
+
+TOTALE 107/107

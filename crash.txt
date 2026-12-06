@@ -1,0 +1,40 @@
+185:12-06 11:00:00.940 D/AndroidRuntime( 3894): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+186:12-06 11:00:00.949 I/AndroidRuntime( 3894): Using default boot image
+187:12-06 11:00:00.949 I/AndroidRuntime( 3894): Leaving lock profiling enabled
+223:12-06 11:00:01.101 D/AndroidRuntime( 3894): Calling main entry com.android.commands.svc.Svc
+224:12-06 11:00:01.108 D/AndroidRuntime( 3894): Shutting down VM
+35389:12-06 11:02:39.904 W/ActivityTaskManager(  552): Force removing ActivityRecord{caace62 u0 com.perpetux.sintonia/.MainActivity t8}: app died, no saved state
+35391:12-06 11:02:39.904 I/AndroidRuntime( 4110): VM exiting with result code 0, cleanup skipped.
+45631:12-06 11:03:55.693 D/AndroidRuntime( 5789): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+45632:12-06 11:03:55.708 I/AndroidRuntime( 5789): Using default boot image
+45633:12-06 11:03:55.708 I/AndroidRuntime( 5789): Leaving lock profiling enabled
+45645:12-06 11:03:55.898 D/AndroidRuntime( 5789): Calling main entry com.android.commands.content.Content
+45647:12-06 11:03:55.908 D/AndroidRuntime( 5789): Shutting down VM
+45946:12-06 11:04:05.261 D/AndroidRuntime( 5841): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+45947:12-06 11:04:05.265 I/AndroidRuntime( 5841): Using default boot image
+45948:12-06 11:04:05.265 I/AndroidRuntime( 5841): Leaving lock profiling enabled
+45962:12-06 11:04:05.368 D/AndroidRuntime( 5841): Calling main entry com.android.commands.uiautomator.Launcher
+46082:12-06 11:04:06.416 D/AndroidRuntime( 5841): Shutting down VM
+46220:12-06 11:04:09.869 D/AndroidRuntime( 5873): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+46221:12-06 11:04:09.873 I/AndroidRuntime( 5873): Using default boot image
+46222:12-06 11:04:09.873 I/AndroidRuntime( 5873): Leaving lock profiling enabled
+46236:12-06 11:04:09.974 D/AndroidRuntime( 5873): Calling main entry com.android.commands.content.Content
+46237:12-06 11:04:09.980 D/AndroidRuntime( 5873): Shutting down VM
+46324:12-06 11:04:13.581 D/AndroidRuntime( 5888): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+46325:12-06 11:04:13.586 I/AndroidRuntime( 5888): Using default boot image
+46326:12-06 11:04:13.586 I/AndroidRuntime( 5888): Leaving lock profiling enabled
+46342:12-06 11:04:13.823 D/AndroidRuntime( 5888): Calling main entry com.android.commands.content.Content
+46343:12-06 11:04:13.836 D/AndroidRuntime( 5888): Shutting down VM
+46367:12-06 11:04:14.802 D/AndroidRuntime( 5899): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+46368:12-06 11:04:14.810 I/AndroidRuntime( 5899): Using default boot image
+46369:12-06 11:04:14.810 I/AndroidRuntime( 5899): Leaving lock profiling enabled
+46384:12-06 11:04:14.946 D/AndroidRuntime( 5899): Calling main entry com.android.commands.content.Content
+46385:12-06 11:04:14.954 D/AndroidRuntime( 5899): Shutting down VM
+47918:12-06 11:05:04.813 W/ActivityTaskManager(  552): Force removing ActivityRecord{258bffb u0 com.perpetux.sintonia/.MainActivity t10 f}}: app died, no saved state
+47920:12-06 11:05:04.813 I/AndroidRuntime( 5977): VM exiting with result code 0, cleanup skipped.
+56160:12-06 11:07:33.296 D/AndroidRuntime( 6609): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+56161:12-06 11:07:33.303 I/AndroidRuntime( 6609): Using default boot image
+56162:12-06 11:07:33.303 I/AndroidRuntime( 6609): Leaving lock profiling enabled
+56176:12-06 11:07:33.467 D/AndroidRuntime( 6609): Calling main entry com.android.commands.uiautomator.Launcher
+56288:12-06 11:07:34.502 D/AndroidRuntime( 6609): Shutting down VM
+56412:12-06 11:07:35.483 D/AndroidRuntime( 6629): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
