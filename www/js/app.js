@@ -600,6 +600,27 @@ function ordinePodcast() {
 function seg(az, valori, att) {
   return '<div class="seg">' + valori.map(function (v) { return '<button class="' + (String(v[0]) === String(att) ? 'on' : '') + '" data-a="' + az + '" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div>';
 }
+/* ---------- Sostieni Sintonia: mance con Google Play nella versione del Play Store, Ko-fi in quella di GitHub ----------
+   (nella versione del Play Store un link a un pagamento esterno non è permesso da Google) */
+var KOFI = 'https://ko-fi.com/'; // pagina di Salvo: da completare con il suo nome su Ko-fi
+var MANCE = [['mancia_piccola', 'Un caffè', 'caffe'], ['mancia_grande', 'Una colazione', 'cuore']];
+var PREZZI = null;
+function righeSostieni() {
+  if (CANALE === 'play') {
+    if (!PREZZI) { PREZZI = {}; Donazioni.prodotti().then(function (l) { l.forEach(function (p) { PREZZI[p.id] = p.prezzo; }); if (V.scheda === 'altro') render(); }); }
+    return '<h3 class="sez">' + T('Sostieni Sintonia') + '</h3><div class="lista">' + MANCE.map(function (m) {
+      return '<button class="voce" data-a="mancia" data-id="' + m[0] + '"' + (PREZZI[m[0]] ? '' : ' disabled') + '>' + I(m[2], 22) + '<span class="t">' + T(m[1]) + '</span><span class="v">' + esc(PREZZI[m[0]] || '') + '</span></button>';
+    }).join('') + '</div>';
+  }
+  if (!/ko-fi\.com\/[^/]+$/.test(KOFI)) return ''; // pagina non ancora indicata
+  return '<h3 class="sez">' + T('Sostieni Sintonia') + '</h3><div class="lista"><a class="voce" href="' + KOFI + '" target="_blank" style="color:inherit;text-decoration:none">' + I('cuore', 22) + '<span class="t">Ko-fi</span><span class="v">' + I('link', 16) + '</span></a></div>';
+}
+Donazioni.on(function (d) {
+  if (d.esito === 'grazie') { S.imp.sostenitore = (S.imp.sostenitore || 0) + 1; salvaStato(); toast(T('Grazie!')); if (V.scheda === 'altro') render(); }
+  else if (d.esito === 'attesa') toast(T('Pagamento in attesa'));
+  else if (d.esito === 'errore' || d.esito === 'non_disponibile') toast(T('Pagamento non disponibile'));
+});
+
 /* Altro: prima le impostazioni della sezione in cui si è, poi quelle di tutta l'app */
 function pagAltro() {
   return testa(T('Altro')) + (inMusica() ? altroMusica() : inRadio() ? altroRadio() : altroPodcast()) + altroComune();
@@ -652,7 +673,8 @@ function altroComune() {
     '<button class="voce" data-a="esportaCopia">' + I('archivia', 22) + '<span class="t">' + T('Esporta copia completa') + '</span></button>' +
     '<button class="voce" data-a="ripristina">' + I('aggiorna', 22) + '<span class="t">' + T('Ripristina una copia') + '</span></button></div>' +
     (window.syncRighe ? syncRighe() : '') +
-    '<h3 class="sez">Sintonia</h3><div class="lista"><div class="voce">' + I('mic', 22) + '<span class="t">' + T('Versione') + '</span><span class="v">' + VERSIONE + (CANALE === 'play' ? '' : (BUILD ? ' · build ' + BUILD : '') + ' · GitHub') + '</span></div>' +
+    righeSostieni() +
+    '<h3 class="sez">Sintonia</h3><div class="lista"><div class="voce">' + I(S.imp.sostenitore ? 'cuore' : 'mic', 22) + '<span class="t">' + T('Versione') + '</span><span class="v">' + VERSIONE + (CANALE === 'play' ? '' : (BUILD ? ' · build ' + BUILD : '') + ' · GitHub') + '</span></div>' +
     '<a class="voce" href="https://github.com/katergaris/Sintonia" target="_blank" style="color:inherit;text-decoration:none">' + I('link', 22) + '<span class="t">' + T('Codice sorgente') + '</span><span class="v">MIT</span></a>' +
     '<a class="voce" href="https://katergaris.github.io/Sintonia/privacy.html#' + LINGUA + '" target="_blank" style="color:inherit;text-decoration:none">' + I('scudo', 22) + '<span class="t">' + T('Privacy') + '</span></a></div>';
 }
@@ -1298,6 +1320,7 @@ var AZ = {
     chiudiFoglio().then(function () { render(); if (tolte) toast(tolte + (tolte === 1 ? ' ' + T('puntata eliminata') : ' ' + T('puntate eliminate'))); });
   },
   presto: function () { toast(T('In arrivo nelle prossime versioni')); },
+  mancia: function (el) { Donazioni.compra(el.dataset.id).catch(function () { toast(T('Pagamento non disponibile')); }); },
   cerca: function () { chiudiFoglio().then(function () { apri({ tipo: 'cerca' }); }); },
   menuPiu: function () {
     if (inRadio()) {

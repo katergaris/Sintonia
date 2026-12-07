@@ -801,6 +801,24 @@ public class PlayerPlugin extends Plugin {
         conCtl(c -> { if (verso < 0) c.seekToPrevious(); else c.seekToNext(); call.resolve(); });
     }
 
+    // ---------- mance (solo versione del Play Store) ----------
+    private Donazioni donazioni;
+    private Donazioni donazioni() {
+        if (donazioni == null) donazioni = new Donazioni(getContext(), o -> notifyListeners("donazione", o, true));
+        return donazioni;
+    }
+
+    @PluginMethod
+    public void donazioniProdotti(PluginCall call) {
+        donazioni().prodotti(l -> { JSObject r = new JSObject(); r.put("prodotti", l); call.resolve(r); });
+    }
+
+    @PluginMethod
+    public void donazioneCompra(PluginCall call) {
+        String id = call.getString("id", "");
+        donazioni().compra(getActivity(), id, ok -> { if (ok) call.resolve(); else call.reject("non disponibile"); });
+    }
+
     /** Proprietà di un brano (Auxio): percorso, formato, dimensione, bitrate, frequenza di campionamento. */
     @PluginMethod
     public void musicaProprieta(PluginCall call) {

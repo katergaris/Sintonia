@@ -17,6 +17,12 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Sostieni Sintonia|Support Sintonia|Apoya Sintonia|Soutenir Sintonia|Sintonia unterstützen
+Un caffè|A coffee|Un café|Un café|Einen Kaffee
+Una colazione|A breakfast|Un desayuno|Un petit-déjeuner|Ein Frühstück
+Grazie!|Thank you!|¡Gracias!|Merci !|Danke!
+Pagamento in attesa|Payment pending|Pago pendiente|Paiement en attente|Zahlung ausstehend
+Pagamento non disponibile|Payment not available|Pago no disponible|Paiement indisponible|Zahlung nicht verfügbar
 Aggiunto il|Added on|Añadido el|Ajouté le|Hinzugefügt am
 Bitrate|Bit rate|Tasa de bits|Débit|Bitrate
 Colonna sonora|Soundtrack|Banda sonora|Bande originale|Soundtrack

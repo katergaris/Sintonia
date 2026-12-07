@@ -288,3 +288,21 @@ var Drive = {
   },
   scaduto: function (t) { return NATIVO && Plug ? Plug.driveTokenScaduto({ token: t }) : Promise.resolve(); }
 };
+
+/* Mance con Google Play Billing (solo versione del Play Store). Nel browser: prodotti finti per le prove. */
+var Donazioni = (function () {
+  var asc = [];
+  if (Plug) {
+    try { Promise.resolve(Plug.addListener('donazione', function (d) { asc.forEach(function (f) { f(d); }); })).catch(function () {}); } catch (e) {}
+    return {
+      prodotti: function () { return Plug.donazioniProdotti().then(function (r) { return r && r.prodotti || []; }, function () { return []; }); },
+      compra: function (id) { return Plug.donazioneCompra({ id: id }); },
+      on: function (f) { asc.push(f); }
+    };
+  }
+  return {
+    prodotti: function () { return Promise.resolve(window._donProdotti || [{ id: 'mancia_piccola', prezzo: '1,99 €' }, { id: 'mancia_grande', prezzo: '4,99 €' }]); },
+    compra: function (id) { window._donComprato = id; setTimeout(function () { asc.forEach(function (f) { f({ esito: window._donEsito || 'grazie', id: id }); }); }, 50); return Promise.resolve(); },
+    on: function (f) { asc.push(f); }
+  };
+})();
