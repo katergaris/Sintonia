@@ -610,13 +610,23 @@ function righeSostieni() {
     if (!PREZZI) { PREZZI = {}; Donazioni.prodotti().then(function (l) { l.forEach(function (p) { PREZZI[p.id] = p.prezzo; }); if (V.scheda === 'altro') render(); }); }
     return '<h3 class="sez">' + T('Sostieni Sintonia') + '</h3><div class="lista">' + MANCE.map(function (m) {
       return '<button class="voce" data-a="mancia" data-id="' + m[0] + '"' + (PREZZI[m[0]] ? '' : ' disabled') + '>' + I(m[2], 22) + '<span class="t">' + T(m[1]) + '</span><span class="v">' + esc(PREZZI[m[0]] || '') + '</span></button>';
-    }).join('') + '</div>';
+    }).join('') + (S.imp.sostenitore ? '<button class="voce" data-a="sostenitore">' + I('cuore', 22) + '<span class="t">' + T('Metti il tuo nome tra i sostenitori') + '</span>' + I('link', 16) + '</button>' : '') + '</div>';
   }
   if (!/ko-fi\.com\/[^/]+$/.test(KOFI)) return ''; // pagina non ancora indicata
   return '<h3 class="sez">' + T('Sostieni Sintonia') + '</h3><div class="lista"><a class="voce" href="' + KOFI + '" target="_blank" style="color:inherit;text-decoration:none">' + I('cuore', 22) + '<span class="t">Ko-fi</span><span class="v">' + I('link', 16) + '</span></a></div>';
 }
+var SOSTENITORI = 'https://perpetux.it/sintonia/sostenitori';
+function apriSostenitore(ordine) {
+  var u = SOSTENITORI + '?lingua=' + LINGUA + (ordine ? '&ordine=' + encodeURIComponent(ordine) : '');
+  if (NATIVO) location.href = u; else window.open(u, '_blank'); // Capacitor lo apre nel browser del telefono
+}
 Donazioni.on(function (d) {
-  if (d.esito === 'grazie') { S.imp.sostenitore = (S.imp.sostenitore || 0) + 1; salvaStato(); toast(T('Grazie!')); if (V.scheda === 'altro') render(); }
+  if (d.esito === 'grazie') {
+    S.imp.sostenitore = (S.imp.sostenitore || 0) + 1; if (d.ordine) S.imp.ultimoOrdine = d.ordine; salvaStato();
+    // facoltativo: il proprio nome nell'elenco dei sostenitori su perpetux.it (con il numero d'ordine per la verifica)
+    toastAzione(T('Grazie!'), T('Metti il tuo nome'), function () { apriSostenitore(d.ordine); });
+    if (V.scheda === 'altro') render();
+  }
   else if (d.esito === 'attesa') toast(T('Pagamento in attesa'));
   else if (d.esito === 'errore' || d.esito === 'non_disponibile') toast(T('Pagamento non disponibile'));
 });
@@ -1320,6 +1330,7 @@ var AZ = {
     chiudiFoglio().then(function () { render(); if (tolte) toast(tolte + (tolte === 1 ? ' ' + T('puntata eliminata') : ' ' + T('puntate eliminate'))); });
   },
   presto: function () { toast(T('In arrivo nelle prossime versioni')); },
+  sostenitore: function () { apriSostenitore(S.imp.ultimoOrdine); },
   mancia: function (el) { Donazioni.compra(el.dataset.id).catch(function () { toast(T('Pagamento non disponibile')); }); },
   cerca: function () { chiudiFoglio().then(function () { apri({ tipo: 'cerca' }); }); },
   menuPiu: function () {

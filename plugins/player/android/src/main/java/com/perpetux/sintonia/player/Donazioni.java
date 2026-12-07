@@ -44,10 +44,12 @@ class Donazioni {
 
     Donazioni(Context ctx, Esito esito) { this.ctx = ctx.getApplicationContext(); this.esito = esito; }
 
-    private void avvisa(String e, String id) {
+    private void avvisa(String e, String id) { avvisa(e, id, null); }
+    private void avvisa(String e, String id, String ordine) {
         JSObject o = new JSObject();
         o.put("esito", e);
         if (id != null) o.put("id", id);
+        if (ordine != null) o.put("ordine", ordine); // numero d'ordine di Google (GPA.…): per l'elenco dei sostenitori
         esito.avvisa(o);
     }
 
@@ -92,7 +94,7 @@ class Donazioni {
         if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) { avvisa("attesa", id); return; }
         if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) return;
         bc.consumeAsync(ConsumeParams.newBuilder().setPurchaseToken(p.getPurchaseToken()).build(), (r, token) -> {
-            if (r.getResponseCode() == BillingClient.BillingResponseCode.OK) avvisa("grazie", id);
+            if (r.getResponseCode() == BillingClient.BillingResponseCode.OK) avvisa("grazie", id, p.getOrderId());
         });
     }
 

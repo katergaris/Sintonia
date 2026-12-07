@@ -17,6 +17,8 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Metti il tuo nome|Add your name|Añade tu nombre|Ajoutez votre nom|Namen eintragen
+Metti il tuo nome tra i sostenitori|Add your name to the supporters|Añade tu nombre a los colaboradores|Ajoutez votre nom aux soutiens|Namen bei den Unterstützern eintragen
 Sostieni Sintonia|Support Sintonia|Apoya Sintonia|Soutenir Sintonia|Sintonia unterstützen
 Un caffè|A coffee|Un café|Un café|Einen Kaffee
 Una colazione|A breakfast|Un desayuno|Un petit-déjeuner|Ein Frühstück
