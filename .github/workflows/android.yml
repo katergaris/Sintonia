@@ -43,12 +43,15 @@ jobs:
             --splashBackgroundColor '#f4efe6' --splashBackgroundColorDark '#1f1c18'
           VERSION=$(node -p "require('./package.json').version")
           sed -i "s/versionCode 1$/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"1.0\"/versionName \"${VERSION}\"/" android/app/build.gradle
-          sed -i "s/^var BUILD = '';/var BUILD = '${GITHUB_RUN_NUMBER}';/" www/js/app.js
+          sed -i "s/^var BUILD = '';/var BUILD = '${GITHUB_RUN_NUMBER}';/; s/^var VERSIONE = '[^']*';/var VERSIONE = '${VERSION}';/" www/js/app.js
+          # versione per il Play Store solo dai tag v* (quando lo decide Salvo); le build di tutti i giorni sono solo APK
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then sed -i "s/^var CANALE = '[^']*';/var CANALE = 'play';/" www/js/app.js; fi
           npx cap sync android
 
       - name: Compila
         working-directory: android
-        run: ./gradlew --no-daemon assembleRelease bundleRelease
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then ./gradlew --no-daemon assembleRelease bundleRelease; else ./gradlew --no-daemon assembleRelease; fi
 
       - name: Firma
         env:
@@ -63,9 +66,11 @@ jobs:
             "$BT/apksigner" sign --ks release.p12 --ks-type PKCS12 --ks-pass env:KS_PASS --out sintonia.apk aligned.apk
             # AAB per il Play Store, firmato con la stessa chiave (chiave di caricamento di Play App Signing)
             ALIAS=$(keytool -list -keystore release.p12 -storetype PKCS12 -storepass:env KS_PASS | grep PrivateKeyEntry | head -1 | cut -d, -f1)
-            jarsigner -keystore release.p12 -storetype PKCS12 -storepass:env KS_PASS -sigalg SHA256withRSA -digestalg SHA-256 \
-              -signedjar sintonia.aab android/app/build/outputs/bundle/release/app-release.aab "$ALIAS"
-            jarsigner -verify sintonia.aab | tail -1
+            if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then
+              jarsigner -keystore release.p12 -storetype PKCS12 -storepass:env KS_PASS -sigalg SHA256withRSA -digestalg SHA-256 \
+                -signedjar sintonia.aab android/app/build/outputs/bundle/release/app-release.aab "$ALIAS"
+              jarsigner -verify sintonia.aab | tail -1
+            fi
             rm release.p12
             echo "SIGNED=release" >> "$GITHUB_ENV"
           else
