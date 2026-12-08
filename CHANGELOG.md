@@ -4,6 +4,8 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+
+## 1.1.0 (2026-12-08)
 - Music section modelled on Auxio: tabs you can hide and reorder, sorting with intelligent sorting, genres,
   fast scroll, shuffle button, the same menu everywhere, "play from…" rule
 - Music Favourites grid with folders and sizes
