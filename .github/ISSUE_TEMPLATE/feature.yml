@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea to make Sintonia better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe the situation and what you would like Sintonia to do. If another app already does it, tell us which one.
+    validations:
+      required: true
+  - type: dropdown
+    id: section
+    attributes:
+      label: Section
+      options: [Podcasts, Radio, Music, Downloads, Player, Other]

@@ -602,7 +602,7 @@ function seg(az, valori, att) {
 }
 /* ---------- Sostieni Sintonia: mance con Google Play nella versione del Play Store, Ko-fi in quella di GitHub ----------
    (nella versione del Play Store un link a un pagamento esterno non è permesso da Google) */
-var KOFI = 'https://ko-fi.com/'; // pagina di Salvo: da completare con il suo nome su Ko-fi
+var KOFI = 'https://ko-fi.com/perpetux';
 var MANCE = [['mancia_piccola', 'Un caffè', 'caffe'], ['mancia_grande', 'Una colazione', 'cuore']];
 var PREZZI = null;
 function righeSostieni() {

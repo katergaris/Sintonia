@@ -1,0 +1,21 @@
+# Changelog
+
+Versioned releases are published on [GitHub Releases](https://github.com/katergaris/Sintonia/releases).
+Every change on `main` also produces a test build ("latest build").
+
+## Next version (in progress)
+- Music section modelled on Auxio: tabs you can hide and reorder, sorting with intelligent sorting, genres,
+  fast scroll, shuffle button, the same menu everywhere, "play from…" rule
+- Music Favourites grid with folders and sizes
+- Real queue: drag to reorder, swipe to remove, shuffle that shows the real order; mini player button
+- Album types, artist page by type, multiple artists per song, song properties and share
+- Songs without a real album no longer form fake albums ("Music", "Audio"); each finds its own cover
+- Tags and covers from MusicBrainz, Deezer and iTunes, even with messy file names
+- Playback options: remember shuffle, rewind before skipping back, pause on repeat, play when headphones
+  connect, ReplayGain
+- Podcast position saved by the playback service: resumes exactly where you stopped
+- Bottom bar and More page for each section; long press on Library to switch section
+- Optional tips (Play Store) and Ko-fi link (GitHub build)
+
+## 1.0.0
+- First release on Google Play (closed testing): podcasts, radio, downloads, player, 5 languages

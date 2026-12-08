@@ -1,0 +1,29 @@
+Sintonia è un'app per podcast, radio e la musica del telefono. È gratuita e completa: nessuna funzione a pagamento, nessuna pubblicità, nessun account. È open source (MIT).
+
+LA LIBRERIA COME LA VUOI
+• Griglia di copertine da riordinare col dito, con cartelle in quattro dimensioni come sulla schermata Home
+• Ogni podcast piccolo, largo o grande, con la prossima puntata pronta
+• Pallino sulle puntate nuove, notifiche per i podcast che scegli
+
+PODCAST
+• Ricerca tra milioni di podcast o aggiunta da indirizzo RSS; importazione ed esportazione OPML
+• Ordine per data o durata, stagioni in ordine per le serie
+• Selezione multipla, archivio, scorrimento per archiviare o mettere in coda; coda con la durata totale
+• Download semplici con regole generali e per podcast, anche ad app chiusa
+• Velocità per podcast, salto dei silenzi, voce più forte, capitoli, note, segnalibri con nome, timer
+
+RADIO
+• Migliaia di stazioni da tutto il mondo, per paese e genere, con il brano in onda
+• Preferite nella stessa griglia con cartelle e dimensioni; aggiunta da indirizzo
+
+MUSICA
+• Album, artisti, brani, generi, cartelle e playlist, con ordinamento e scorrimento veloce
+• Griglia dei Preferiti da sistemare a mano
+• Coda vera: si riordina trascinando, si toglie scorrendo, casuale con l'ordine reale
+• Correzione dei dati e copertine mancanti (MusicBrainz, Deezer, iTunes)
+• Normalizzazione del volume ReplayGain, avvio con le cuffie
+
+E ANCORA
+• Tema chiaro e scuro, 5 lingue
+• Copia completa su file; sincronizzazione facoltativa con il tuo Google Drive
+• I dati restano sul telefono
