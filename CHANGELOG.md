@@ -1,6 +1,6 @@
 # Changelog
 
-Versioned releases are published on [GitHub Releases](https://github.com/katergaris/Sintonia/releases).
+Versioned releases are published on [GitHub Releases](https://github.com/perpetux/Sintonia/releases).
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)

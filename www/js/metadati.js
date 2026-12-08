@@ -45,7 +45,7 @@ function mbChiedi(percorso, tentativo) {
     return new Promise(function (ok) { setTimeout(ok, att); });
   }).then(function () {
     META.ultima = Date.now();
-    return fetch(META.mb + percorso + (percorso.indexOf('?') < 0 ? '?' : '&') + 'fmt=json', { headers: { 'User-Agent': 'Sintonia/' + VERSIONE + ' ( https://github.com/katergaris/Sintonia )', 'Accept': 'application/json' } });
+    return fetch(META.mb + percorso + (percorso.indexOf('?') < 0 ? '?' : '&') + 'fmt=json', { headers: { 'User-Agent': 'Sintonia/' + VERSIONE + ' ( https://github.com/perpetux/Sintonia )', 'Accept': 'application/json' } });
   }).then(function (r) {
     if (r.status === 503 || r.status === 429) { META.ultima = Date.now() + 2000 * (tentativo + 1); throw new Error('occupato'); }
     if (!r.ok) throw new Error('HTTP ' + r.status);

@@ -6,7 +6,7 @@
   <a href="README.md">English</a> ·
   <a href="#scarica">Scarica</a> ·
   <a href="#funzioni">Funzioni</a> ·
-  <a href="https://katergaris.github.io/Sintonia/privacy.html#it">Privacy</a> ·
+  <a href="https://perpetux.github.io/Sintonia/privacy.html#it">Privacy</a> ·
   <a href="CONTRIBUTING.md">Contribuire</a>
 </p>
 
@@ -61,8 +61,8 @@ open source con licenza MIT.
 
 | Dove | Cosa |
 |---|---|
-| **Release di GitHub** | [Versioni numerate](https://github.com/katergaris/Sintonia/releases) e l'[ultima build](https://github.com/katergaris/Sintonia/releases/tag/ultima) (APK, costruito da `main` a ogni modifica) |
-| **Obtainium** | Aggiungi `https://github.com/katergaris/Sintonia` in [Obtainium](https://github.com/ImranR98/Obtainium) per gli aggiornamenti automatici |
+| **Release di GitHub** | [Versioni numerate](https://github.com/perpetux/Sintonia/releases) e l'[ultima build](https://github.com/perpetux/Sintonia/releases/tag/ultima) (APK, costruito da `main` a ogni modifica) |
+| **Obtainium** | Aggiungi `https://github.com/perpetux/Sintonia` in [Obtainium](https://github.com/ImranR98/Obtainium) per gli aggiornamenti automatici |
 | **Google Play** | In arrivo |
 
 L'APK di GitHub e l'app del Play Store hanno firme diverse: per passare dall'una all'altra esporta una copia completa
@@ -79,7 +79,7 @@ sblocca niente. Chi vuole può comparire nell'[elenco dei sostenitori](https://p
 Sintonia non ha account, statistiche né un server suo. Libreria, avanzamento e impostazioni restano sul telefono.
 L'app parla solo con i servizi che usi: i feed dei podcast e il catalogo di Apple Podcasts, radio-browser per la
 radio, MusicBrainz, Deezer e iTunes quando correggi i dati della musica, e Google Drive solo se accendi la
-sincronizzazione. Leggi l'[informativa completa](https://katergaris.github.io/Sintonia/privacy.html#it).
+sincronizzazione. Leggi l'[informativa completa](https://perpetux.github.io/Sintonia/privacy.html#it).
 
 ## Come è fatta
 

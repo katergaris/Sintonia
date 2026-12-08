@@ -3,8 +3,8 @@
 <p align="center"><b>Podcasts, radio and your music. Free and complete: no ads, no subscriptions, no account.</b></p>
 
 <p align="center">
-  <a href="https://github.com/katergaris/Sintonia/releases"><img alt="Release" src="https://img.shields.io/github/v/release/katergaris/Sintonia?include_prereleases&label=release&color=e2531f"></a>
-  <a href="https://github.com/katergaris/Sintonia/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/katergaris/Sintonia/total?color=1f1c18"></a>
+  <a href="https://github.com/perpetux/Sintonia/releases"><img alt="Release" src="https://img.shields.io/github/v/release/perpetux/Sintonia?include_prereleases&label=release&color=e2531f"></a>
+  <a href="https://github.com/perpetux/Sintonia/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/perpetux/Sintonia/total?color=1f1c18"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1f1c18"></a>
   <img alt="Android 7+" src="https://img.shields.io/badge/Android-7%2B-1f1c18">
   <a href="https://ko-fi.com/perpetux"><img alt="Ko-fi" src="https://img.shields.io/badge/support-Ko--fi-e2531f"></a>
@@ -14,7 +14,7 @@
   <a href="README.it.md">Italiano</a> ·
   <a href="#download">Download</a> ·
   <a href="#features">Features</a> ·
-  <a href="https://katergaris.github.io/Sintonia/privacy.html">Privacy</a> ·
+  <a href="https://perpetux.github.io/Sintonia/privacy.html">Privacy</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
@@ -69,8 +69,8 @@ tracking. The code is open source under the MIT license.
 
 | Where | What |
 |---|---|
-| **GitHub Releases** | [Versioned releases](https://github.com/katergaris/Sintonia/releases) and the [latest build](https://github.com/katergaris/Sintonia/releases/tag/ultima) (APK, built from `main` on every change) |
-| **Obtainium** | Add `https://github.com/katergaris/Sintonia` in [Obtainium](https://github.com/ImranR98/Obtainium) to get updates automatically |
+| **GitHub Releases** | [Versioned releases](https://github.com/perpetux/Sintonia/releases) and the [latest build](https://github.com/perpetux/Sintonia/releases/tag/ultima) (APK, built from `main` on every change) |
+| **Obtainium** | Add `https://github.com/perpetux/Sintonia` in [Obtainium](https://github.com/ImranR98/Obtainium) to get updates automatically |
 | **Google Play** | Coming soon |
 
 The APK from GitHub and the Play Store app are signed with different keys: to switch from one to the other,
@@ -88,7 +88,7 @@ Nothing is ever unlocked by paying. Supporters who wish can appear on the
 Sintonia has no account, no analytics and no server of its own. Your library, progress and settings stay on the
 phone. The app only talks to the services you use: podcast feeds and the Apple Podcasts directory, radio-browser
 for radio, MusicBrainz, Deezer and iTunes when you fix music tags, and Google Drive only if you turn on sync.
-Read the full [privacy policy](https://katergaris.github.io/Sintonia/privacy.html).
+Read the full [privacy policy](https://perpetux.github.io/Sintonia/privacy.html).
 
 ## How it is built
 

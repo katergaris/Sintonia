@@ -3,7 +3,7 @@
 Thank you for helping! Sintonia is a free, open source Android app for podcasts, radio and music.
 
 ## Reporting a bug
-Open an [issue](https://github.com/katergaris/Sintonia/issues/new/choose) and include the version shown in
+Open an [issue](https://github.com/perpetux/Sintonia/issues/new/choose) and include the version shown in
 More → Sintonia → Version, your phone and Android version, and the steps to reproduce. For podcast problems,
 the feed address helps a lot.
 
