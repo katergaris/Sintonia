@@ -339,6 +339,8 @@ var sincronizzaAvvisi = rimbalzo(function () {
 function scarica(e, auto) { // auto = scelto dalle regole: rispetta "Solo con il Wi-Fi" anche se il Wi-Fi cade a metà
   if (e.file || S.dl[e.id]) return;
   S.dl[e.id] = { letti: 0, totale: e.bytes || 0, attesa: true };
+  // Android 13+: senza il permesso la notifica con l'avanzamento non compare (quella del lettore sì, è esente)
+  if (!auto && !S.imp.permessoDl) { S.imp.permessoDl = true; salvaStato(); Sistema.permessoNotifiche(); }
   Scarichi.scarica(e.id, e.url, e.tipo, e.titolo, auto && S.imp.soloWifi);
 }
 function eliminaFile(e) {

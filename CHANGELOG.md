@@ -4,6 +4,7 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+- Asks for the notification permission at the first download, so the progress notification shows on Android 13+
 
 ## 1.1.0 (2026-12-08)
 - Music section modelled on Auxio: tabs you can hide and reorder, sorting with intelligent sorting, genres,
