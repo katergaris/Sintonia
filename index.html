@@ -1,3 +1,111 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sintonia</title>
-<style>body{margin:0;background:#f4efe6;color:#1f1c18;font:16px/1.6 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}main{text-align:center;padding:24px}img{width:96px;border-radius:22px}h1{margin:12px 0 0}p{color:#5c554c;margin:4px 0 20px}a{color:#e2531f;font-weight:600;margin:0 10px}</style></head>
-<body><main><img src="icona.png" alt=""><h1>Sintonia</h1><p>podcast &amp; radio</p><a href="https://github.com/katergaris/Sintonia">GitHub</a><a href="privacy.html">Privacy</a></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sintonia — podcasts, radio and music for Android</title>
+<meta name="description" content="Free Android app for podcasts, radio and your music. No ads, no subscriptions, no account. Open source.">
+<meta property="og:title" content="Sintonia — podcasts, radio and music">
+<meta property="og:description" content="Free and complete: no ads, no subscriptions, no account. Open source.">
+<meta property="og:image" content="https://katergaris.github.io/Sintonia/img/en-1.jpg">
+<link rel="icon" href="icona.png">
+<style>
+:root{--carta:#f4efe6;--ink:#1f1c18;--ink2:#5c554c;--arancio:#e2531f;--linea:#e2d9ca;--bianco:#fffaf2}
+@media (prefers-color-scheme:dark){:root{--carta:#1a1714;--ink:#f1ebe2;--ink2:#b3aa9d;--linea:#3a332c;--bianco:#24201c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--carta);color:var(--ink);font:17px/1.55 Inter,Roboto,system-ui,sans-serif}
+a{color:var(--arancio)}
+.w{max-width:1040px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 0}
+header b{font-size:20px;display:flex;align-items:center;gap:10px}
+header img{width:36px;height:36px;border-radius:10px}
+.lingue{display:flex;gap:4px}
+.lingue button{border:0;background:none;color:var(--ink2);font:600 14px/1 inherit;padding:8px 6px;cursor:pointer;border-radius:8px}
+.lingue button.on{color:var(--ink);background:var(--linea)}
+.eroe{display:grid;gap:32px;align-items:center;padding:28px 0 40px}
+@media (min-width:860px){.eroe{grid-template-columns:1.05fr 1fr}}
+h1{font-size:clamp(34px,6vw,58px);line-height:1.05;letter-spacing:-.03em;margin:0 0 16px}
+h1 em{font-style:normal;color:var(--arancio)}
+.sotto{font-size:19px;color:var(--ink2);margin:0 0 24px;max-width:34em}
+.tasti{display:flex;flex-wrap:wrap;gap:12px}
+.tasto{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 22px;border-radius:16px;font-weight:700;text-decoration:none}
+.tasto.p{background:var(--arancio);color:#fff}
+.tasto.s{background:var(--bianco);color:var(--ink);border:1px solid var(--linea)}
+.tasto small{font-weight:500;opacity:.8}
+.nota{font-size:14px;color:var(--ink2);margin-top:12px}
+.schermi{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 12px}
+.schermi img{width:200px;flex:none;border-radius:22px;box-shadow:0 10px 30px #0002;scroll-snap-align:start}
+.carte{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));padding:24px 0 40px}
+.carta{background:var(--bianco);border:1px solid var(--linea);border-radius:20px;padding:22px}
+.carta h2{margin:0 0 8px;font-size:20px}
+.carta p{margin:0;color:var(--ink2);font-size:16px}
+.gratis{background:var(--ink);color:var(--carta);border-radius:24px;padding:28px;margin:8px 0 40px}
+.gratis h2{margin:0 0 8px;font-size:26px}
+.gratis p{margin:0;opacity:.85}
+footer{border-top:1px solid var(--linea);padding:24px 0 40px;display:flex;flex-wrap:wrap;gap:18px;font-size:15px}
+footer a{color:var(--ink2);text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<div class="w">
+<header><b><img src="icona.png" alt="">Sintonia</b><div class="lingue" id="lingue"></div></header>
+<section class="eroe">
+  <div>
+    <h1 data-t="titolo"></h1>
+    <p class="sotto" data-t="sotto"></p>
+    <div class="tasti">
+      <a class="tasto p" id="apk" href="https://github.com/katergaris/Sintonia/releases"><span data-t="scarica"></span> <small id="ver"></small></a>
+      <a class="tasto s" href="https://github.com/katergaris/Sintonia"><span>GitHub</span></a>
+    </div>
+    <p class="nota" data-t="nota"></p>
+  </div>
+  <div class="schermi" id="schermi"></div>
+</section>
+<section class="carte">
+  <div class="carta"><h2 data-t="podcast"></h2><p data-t="podcastT"></p></div>
+  <div class="carta"><h2 data-t="radio"></h2><p data-t="radioT"></p></div>
+  <div class="carta"><h2 data-t="musica"></h2><p data-t="musicaT"></p></div>
+  <div class="carta"><h2 data-t="privacy"></h2><p data-t="privacyT"></p></div>
+</section>
+<section class="gratis"><h2 data-t="gratis"></h2><p data-t="gratisT"></p></section>
+<footer>
+  <a href="https://github.com/katergaris/Sintonia/releases" data-t="versioni"></a>
+  <a id="priv" href="privacy.html" data-t="informativa"></a>
+  <a href="https://ko-fi.com/perpetux" data-t="sostieni"></a>
+  <a href="https://perpetux.it/sintonia" data-t="sostenitori"></a>
+  <a href="https://github.com/katergaris/Sintonia/issues" data-t="segnala"></a>
+  <span style="color:var(--ink2)">MIT</span>
+</footer>
+</div>
+<script>
+var T = {
+  it: { titolo: 'Podcast, radio e musica. <em>Senza niente a pagamento.</em>', sotto: 'Gratuita e completa: niente pubblicità, niente abbonamenti, niente account. Open source.', scarica: 'Scarica l’APK', nota: 'Android 7 o successivo. Presto anche su Google Play.', podcast: 'Podcast', podcastT: 'Griglia di copertine con cartelle, download che si gestiscono da soli, capitoli, velocità, segnalibri, timer. Riprende sempre dal punto giusto.', radio: 'Radio', radioT: 'Migliaia di stazioni da tutto il mondo, per paese e genere, con il brano in onda e le preferite nella griglia.', musica: 'Musica', musicaT: 'Album, artisti, generi e playlist, coda vera, Preferiti, copertine e dati corretti da soli, normalizzazione del volume.', privacy: 'Privacy', privacyT: 'Nessun account, nessuna statistica, nessun server. I tuoi dati restano sul telefono.', gratis: 'Tutto per tutti', gratisT: 'Cartelle, segnalibri, capitoli, temi, sincronizzazione: quello che altrove è a pagamento qui è gratis. Le mance sono facoltative e non sbloccano niente.', versioni: 'Versioni', informativa: 'Informativa privacy', sostieni: 'Sostieni su Ko-fi', sostenitori: 'Sostenitori', segnala: 'Segnala un problema' },
+  en: { titolo: 'Podcasts, radio and music. <em>Nothing to pay.</em>', sotto: 'Free and complete: no ads, no subscriptions, no account. Open source.', scarica: 'Download the APK', nota: 'Android 7 or later. Coming soon to Google Play.', podcast: 'Podcasts', podcastT: 'Artwork grid with folders, downloads that manage themselves, chapters, speed, bookmarks, sleep timer. Always resumes in the right place.', radio: 'Radio', radioT: 'Thousands of stations worldwide, by country and genre, with the song now playing and favourites in your grid.', musica: 'Music', musicaT: 'Albums, artists, genres and playlists, a real queue, Favourites, automatic covers and tags, volume normalization.', privacy: 'Privacy', privacyT: 'No account, no analytics, no server. Your data stays on your phone.', gratis: 'Everything for everyone', gratisT: 'Folders, bookmarks, chapters, themes, sync: what costs money elsewhere is free here. Tips are optional and unlock nothing.', versioni: 'Releases', informativa: 'Privacy policy', sostieni: 'Support on Ko-fi', sostenitori: 'Supporters', segnala: 'Report a problem' },
+  es: { titolo: 'Pódcasts, radio y música. <em>Nada que pagar.</em>', sotto: 'Gratuita y completa: sin publicidad, sin suscripciones, sin cuenta. Código abierto.', scarica: 'Descargar el APK', nota: 'Android 7 o posterior. Pronto en Google Play.', podcast: 'Pódcasts', podcastT: 'Cuadrícula de portadas con carpetas, descargas que se gestionan solas, capítulos, velocidad, marcadores, temporizador. Siempre retoma en el punto justo.', radio: 'Radio', radioT: 'Miles de emisoras de todo el mundo, por país y género, con la canción en emisión y las favoritas en tu cuadrícula.', musica: 'Música', musicaT: 'Álbumes, artistas, géneros y listas, cola de verdad, Favoritos, portadas y datos corregidos solos, normalización del volumen.', privacy: 'Privacidad', privacyT: 'Sin cuenta, sin estadísticas, sin servidor. Tus datos se quedan en el teléfono.', gratis: 'Todo para todos', gratisT: 'Carpetas, marcadores, capítulos, temas, sincronización: lo que en otras apps se paga aquí es gratis. Las propinas son opcionales y no desbloquean nada.', versioni: 'Versiones', informativa: 'Política de privacidad', sostieni: 'Apoya en Ko-fi', sostenitori: 'Colaboradores', segnala: 'Informar de un problema' },
+  fr: { titolo: 'Podcasts, radio et musique. <em>Rien à payer.</em>', sotto: 'Gratuite et complète : sans publicité, sans abonnement, sans compte. Open source.', scarica: 'Télécharger l’APK', nota: 'Android 7 ou plus récent. Bientôt sur Google Play.', podcast: 'Podcasts', podcastT: 'Grille de pochettes avec dossiers, téléchargements qui se gèrent seuls, chapitres, vitesse, signets, minuteur. Reprend toujours au bon endroit.', radio: 'Radio', radioT: 'Des milliers de stations du monde entier, par pays et genre, avec le titre en cours et les favorites dans votre grille.', musica: 'Musique', musicaT: 'Albums, artistes, genres et playlists, vraie file d’attente, Favoris, pochettes et infos corrigées automatiquement, normalisation du volume.', privacy: 'Confidentialité', privacyT: 'Pas de compte, pas de statistiques, pas de serveur. Vos données restent sur le téléphone.', gratis: 'Tout pour tous', gratisT: 'Dossiers, signets, chapitres, thèmes, synchronisation : ce qui est payant ailleurs est gratuit ici. Les pourboires sont facultatifs et ne débloquent rien.', versioni: 'Versions', informativa: 'Politique de confidentialité', sostieni: 'Soutenir sur Ko-fi', sostenitori: 'Soutiens', segnala: 'Signaler un problème' },
+  de: { titolo: 'Podcasts, Radio und Musik. <em>Nichts zu bezahlen.</em>', sotto: 'Kostenlos und vollständig: keine Werbung, kein Abo, kein Konto. Open Source.', scarica: 'APK herunterladen', nota: 'Android 7 oder neuer. Bald auch bei Google Play.', podcast: 'Podcasts', podcastT: 'Cover-Raster mit Ordnern, Downloads, die sich selbst verwalten, Kapitel, Geschwindigkeit, Lesezeichen, Sleep-Timer. Setzt immer an der richtigen Stelle fort.', radio: 'Radio', radioT: 'Tausende Sender aus aller Welt, nach Land und Genre, mit dem laufenden Titel und Favoriten im Raster.', musica: 'Musik', musicaT: 'Alben, Künstler, Genres und Playlists, echte Warteschlange, Favoriten, automatische Cover und Daten, Lautstärkeausgleich.', privacy: 'Datenschutz', privacyT: 'Kein Konto, keine Statistiken, kein Server. Deine Daten bleiben auf dem Telefon.', gratis: 'Alles für alle', gratisT: 'Ordner, Lesezeichen, Kapitel, Designs, Synchronisierung: was anderswo Geld kostet, ist hier kostenlos. Trinkgeld ist freiwillig und schaltet nichts frei.', versioni: 'Versionen', informativa: 'Datenschutzerklärung', sostieni: 'Auf Ko-fi unterstützen', sostenitori: 'Unterstützer', segnala: 'Problem melden' }
+};
+var NOMI = { it: 'IT', en: 'EN', es: 'ES', fr: 'FR', de: 'DE' };
+function lingua(l) {
+  var t = T[l]; document.documentElement.lang = l;
+  document.querySelectorAll('[data-t]').forEach(function (e) { e.innerHTML = t[e.dataset.t]; });
+  document.getElementById('priv').href = 'privacy.html#' + l;
+  var shot = l === 'it' ? 'it' : 'en';
+  document.getElementById('schermi').innerHTML = [1, 2, 4, 5, 6].map(function (i) { return '<img src="img/' + shot + '-' + i + '.jpg" alt="" loading="lazy">'; }).join('');
+  document.getElementById('lingue').innerHTML = Object.keys(T).map(function (k) { return '<button class="' + (k === l ? 'on' : '') + '" onclick="lingua(\'' + k + '\')">' + NOMI[k] + '</button>'; }).join('');
+  try { localStorage.setItem('sintonia-sito', l); } catch (e) {}
+}
+var scelta = (function () { try { return localStorage.getItem('sintonia-sito'); } catch (e) { return null; } })() || (navigator.language || 'en').slice(0, 2);
+lingua(T[scelta] ? scelta : 'en');
+// ultimo APK: versione numerata se c'è, altrimenti l'ultima build
+fetch('https://api.github.com/repos/katergaris/Sintonia/releases?per_page=10').then(function (r) { return r.ok ? r.json() : []; }).then(function (l) {
+  var rel = l.find(function (x) { return !x.prerelease && !x.draft; }) || l.find(function (x) { return x.tag_name === 'ultima'; });
+  var a = rel && (rel.assets || []).find(function (x) { return /\.apk$/i.test(x.name); });
+  if (!a) return;
+  document.getElementById('apk').href = a.browser_download_url;
+  var m = /(\d+\.\d+\.\d+)(?:-(\d+))?/.exec(a.name);
+  document.getElementById('ver').textContent = m ? m[1] + (rel.prerelease && m[2] ? ' · build ' + m[2] : '') : '';
+}).catch(function () {});
+</script>
+</body>
+</html>
