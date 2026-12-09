@@ -214,6 +214,7 @@ public class PlayerPlugin extends Plugin {
     @Override
     public void load() {
         consensoDrive = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::consensoDriveFinito);
+        accessoVecchio = getActivity().registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::accessoVecchioFinito);
         consensoScrittura = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::scritturaConcessa);
         avvisoInAttesa = avvisoDa(getActivity().getIntent());
         ScaricaWorker.ascolto = o -> notifyListeners("download", o);
@@ -1154,7 +1155,68 @@ public class PlayerPlugin extends Plugin {
                     consensoDrive.launch(new IntentSenderRequest.Builder(r.getPendingIntent().getIntentSender()).build());
                 } else rispondiDrive(call, r);
             })
-            .addOnFailureListener(e -> call.reject(e instanceof ApiException ? "google " + ((ApiException) e).getStatusCode() : String.valueOf(e.getMessage()), "errore"));
+            .addOnFailureListener(e -> {
+                // 8 = errore interno di Play services: capita con l'app del Play Store anche con il client giusto.
+                // Si riprova con il vecchio accesso Google (GoogleSignIn), che passa da un'altra strada.
+                if (e instanceof ApiException && ((ApiException) e).getStatusCode() == com.google.android.gms.common.api.CommonStatusCodes.INTERNAL_ERROR) {
+                    driveVecchio(call, interattivo, "google 8 " + dettaglio(e));
+                } else call.reject((e instanceof ApiException ? "google " + ((ApiException) e).getStatusCode() + " " : "") + dettaglio(e), "errore");
+            });
+    }
+
+    private static String dettaglio(Exception e) {
+        String m = e.getMessage();
+        if (m == null) return e.getClass().getSimpleName();
+        return m.length() > 160 ? m.substring(0, 160) : m;
+    }
+
+    // ---------- vecchio accesso Google (riserva quando authorize dà 8) ----------
+    private ActivityResultLauncher<Intent> accessoVecchio;
+    private PluginCall chiamataVecchio;
+    private String erroreNuovo;
+    private static final String SCOPE_DRIVE = "https://www.googleapis.com/auth/drive.appdata";
+
+    @SuppressWarnings("deprecation")
+    private com.google.android.gms.auth.api.signin.GoogleSignInClient clientVecchio() {
+        return com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(getActivity(),
+            new com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestEmail().requestScopes(new Scope(SCOPE_DRIVE)).build());
+    }
+
+    @SuppressWarnings("deprecation")
+    private void driveVecchio(PluginCall call, boolean interattivo, String errNuovo) {
+        com.google.android.gms.auth.api.signin.GoogleSignInAccount a = com.google.android.gms.auth.api.signin.GoogleSignIn.getLastSignedInAccount(getContext());
+        if (a != null && a.getAccount() != null && com.google.android.gms.auth.api.signin.GoogleSignIn.hasPermissions(a, new Scope(SCOPE_DRIVE))) {
+            tokenVecchio(call, a, errNuovo); return;
+        }
+        if (!interattivo) { call.reject("consenso", "consenso"); return; }
+        chiamataVecchio = call; erroreNuovo = errNuovo;
+        accessoVecchio.launch(clientVecchio().getSignInIntent());
+    }
+
+    @SuppressWarnings("deprecation")
+    private void accessoVecchioFinito(ActivityResult res) {
+        PluginCall call = chiamataVecchio; chiamataVecchio = null;
+        if (call == null) return;
+        try {
+            com.google.android.gms.auth.api.signin.GoogleSignInAccount a =
+                com.google.android.gms.auth.api.signin.GoogleSignIn.getSignedInAccountFromIntent(res.getData()).getResult(ApiException.class);
+            tokenVecchio(call, a, erroreNuovo);
+        } catch (ApiException e) {
+            int c = e.getStatusCode();
+            if (c == 12501) call.reject("annullato " + c, "annullato");
+            else call.reject("google " + c + " " + dettaglio(e) + " | " + erroreNuovo, "errore");
+        } catch (Exception e) { call.reject("annullato " + res.getResultCode() + " " + dettaglio(e) + " | " + erroreNuovo, "annullato"); }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void tokenVecchio(PluginCall call, com.google.android.gms.auth.api.signin.GoogleSignInAccount a, String errNuovo) {
+        new Thread(() -> {
+            try {
+                String t = GoogleAuthUtil.getToken(getContext(), a.getAccount(), "oauth2:" + SCOPE_DRIVE + " email");
+                JSObject o = new JSObject(); o.put("token", t); o.put("email", a.getEmail()); call.resolve(o);
+            } catch (Exception e) { call.reject("google " + dettaglio(e) + " | " + errNuovo, "errore"); }
+        }).start();
     }
 
     private void consensoDriveFinito(ActivityResult res) {
@@ -1167,7 +1229,7 @@ public class PlayerPlugin extends Plugin {
         catch (ApiException e) {
             int c = e.getStatusCode();
             if (c == com.google.android.gms.common.api.CommonStatusCodes.CANCELED || c == 12501) call.reject("annullato " + c, "annullato");
-            else call.reject("google " + c, "errore");
+            else call.reject("google " + c + " " + dettaglio(e), "errore");
         }
         catch (Exception e) { call.reject("annullato " + res.getResultCode() + " " + e.getClass().getSimpleName(), "annullato"); }
     }

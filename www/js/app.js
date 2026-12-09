@@ -155,7 +155,7 @@ function chiediTesto(titolo, valore, testoSi) {
   });
 }
 var tToast, azioneToast = null;
-function toast(t) { azioneToast = null; var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tToast); tToast = setTimeout(function () { el.classList.remove('on'); }, 2600); }
+function toast(t) { azioneToast = null; var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tToast); tToast = setTimeout(function () { el.classList.remove('on'); }, Math.max(2600, t.length * 70)); }
 function toastAzione(t, etichetta, f) {
   var el = $('#toast'); azioneToast = f;
   el.innerHTML = esc(t) + ' <button data-a="azioneToast">' + esc(etichetta) + '</button>';

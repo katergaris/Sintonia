@@ -5,6 +5,10 @@ Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
 
+## 1.1.2 (2026-12-09)
+- Google Drive sync: if Google's sign-in service fails with an internal error, Sintonia tries the classic Google sign-in instead
+- Google Drive sync: error messages include Google's full explanation
+
 ## 1.1.1 (2026-12-09)
 - Asks for the notification permission at the first download, so the progress notification shows on Android 13+
 - Google Drive sync: turning it off forgets the Google account, so you can pick a different one when you turn it on again
