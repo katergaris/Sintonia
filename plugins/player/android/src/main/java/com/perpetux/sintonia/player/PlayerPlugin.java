@@ -1172,6 +1172,22 @@ public class PlayerPlugin extends Plugin {
         catch (Exception e) { call.reject("annullato " + res.getResultCode() + " " + e.getClass().getSimpleName(), "annullato"); }
     }
 
+    /**
+     * Spegnendo la sincronizzazione si toglie il permesso e l'account ricordato da Google: senza questo authorize riusa
+     * sempre il primo account scelto e non si può passare a un altro. Si usa GoogleSignIn (deprecato ma condivide lo
+     * stato con AuthorizationClient, che in questa versione non ha un modo per dimenticare l'account).
+     */
+    @PluginMethod
+    @SuppressWarnings("deprecation")
+    public void driveEsci(PluginCall call) {
+        String t = call.getString("token");
+        new Thread(() -> { try { if (t != null) GoogleAuthUtil.clearToken(getContext(), t); } catch (Exception ignored) {} }).start();
+        com.google.android.gms.auth.api.signin.GoogleSignInClient c = com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(getActivity(),
+            new com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestEmail().requestScopes(new Scope("https://www.googleapis.com/auth/drive.appdata")).build());
+        c.revokeAccess().addOnCompleteListener(a -> c.signOut().addOnCompleteListener(b -> call.resolve()));
+    }
+
     /** Il token è stato rifiutato da Drive: lo si toglie dalla cache così authorize ne dà uno nuovo. */
     @PluginMethod
     public void driveTokenScaduto(PluginCall call) {

@@ -286,6 +286,7 @@ var Drive = {
     if (!(NATIVO && Plug)) return Promise.reject({ code: 'nondisponibile', message: 'nondisponibile' });
     return Plug.driveToken({ interattivo: !!interattivo });
   },
+  esci: function () { return NATIVO && Plug ? Plug.driveEsci({}).catch(function () {}) : Promise.resolve(); },
   scaduto: function (t) { return NATIVO && Plug ? Plug.driveTokenScaduto({ token: t }) : Promise.resolve(); }
 };
 

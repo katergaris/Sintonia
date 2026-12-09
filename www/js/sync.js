@@ -212,7 +212,7 @@ function syncAccendi() {
     return sincronizza('accensione');
   });
 }
-function syncSpegni() { S.imp.sync = false; salvaStato(); return DB.scrivi('syncBase', null); }
+function syncSpegni() { S.imp.sync = false; S.imp.syncEmail = ''; Remoto._id = null; salvaStato(); return Drive.esci().then(function () { return DB.scrivi('syncBase', null); }); }
 
 /* quando: all'avvio, quando si torna nell'app, quando si esce e ogni 10 minuti con l'app aperta */
 var syncTimer = null;
