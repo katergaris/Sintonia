@@ -4,7 +4,11 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+
+## 1.1.1 (2026-12-09)
 - Asks for the notification permission at the first download, so the progress notification shows on Android 13+
+- Google Drive sync: turning it off forgets the Google account, so you can pick a different one when you turn it on again
+- Google Drive sync: sign-in errors show Google's real error code instead of a generic "cancelled"
 
 ## 1.1.0 (2026-12-08)
 - Music section modelled on Auxio: tabs you can hide and reorder, sorting with intelligent sorting, genres,
