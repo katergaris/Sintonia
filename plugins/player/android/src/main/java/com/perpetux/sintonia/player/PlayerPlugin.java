@@ -1160,9 +1160,16 @@ public class PlayerPlugin extends Plugin {
     private void consensoDriveFinito(ActivityResult res) {
         PluginCall call = chiamataDrive; chiamataDrive = null;
         if (call == null) return;
-        if (res.getResultCode() != Activity.RESULT_OK || res.getData() == null) { call.reject("annullato", "annullato"); return; }
+        // Anche quando la finestra di Google si chiude senza OK, nell'intent c'è spesso il motivo vero (per esempio 10 =
+        // pacchetto o impronta non registrati): lo si legge prima di dire "annullato".
+        if (res.getData() == null) { call.reject("annullato " + res.getResultCode(), "annullato"); return; }
         try { rispondiDrive(call, Identity.getAuthorizationClient(getActivity()).getAuthorizationResultFromIntent(res.getData())); }
-        catch (ApiException e) { call.reject("google " + e.getStatusCode(), "errore"); }
+        catch (ApiException e) {
+            int c = e.getStatusCode();
+            if (c == com.google.android.gms.common.api.CommonStatusCodes.CANCELED || c == 12501) call.reject("annullato " + c, "annullato");
+            else call.reject("google " + c, "errore");
+        }
+        catch (Exception e) { call.reject("annullato " + res.getResultCode() + " " + e.getClass().getSimpleName(), "annullato"); }
     }
 
     /** Il token è stato rifiutato da Drive: lo si toglie dalla cache così authorize ne dà uno nuovo. */

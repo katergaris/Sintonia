@@ -231,11 +231,11 @@ function syncRighe() {
       (syncInCorso ? '…' : syncErrore ? T('Non riuscita') : quando) + '</span></button>' : '') + '</div>';
 }
 function syncMessaggio(e) {
-  var c = String(e && (e.code || e.message) || e);
+  var c = e && (e.code || e.message) ? (e.code || '') + ' ' + (e.message || '') : String(e);
   if (/consenso/.test(c)) return;
   // il codice tra parentesi serve a capire il motivo (10 = pacchetto o impronta SHA-1 non registrati nel progetto Google)
   var cod = (/google (\d+)/.exec(c) || [])[1];
-  if (/annullato/.test(c)) { toast(T('Accesso a Google annullato')); return; }
+  if (/annullato/.test(c)) { var dett = c.replace(/^.*annullato\s*/, '').trim(); toast(T('Accesso a Google annullato') + (dett ? ' (' + dett + ')' : '')); return; }
   toast((cod || /nondisponibile/.test(c) ? T('Accesso a Google non disponibile') : T('Sincronizzazione non riuscita')) + (cod ? ' (' + cod + ')' : ''));
 }
 AZ.syncInt = function () {
