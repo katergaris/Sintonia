@@ -1,9 +1,9 @@
-<!-- Icona della barra di stato: sagoma dell'altoparlante con l'onda di sintonia, un solo colore e tratti pieni
+<!-- Icona della barra di stato: cerchio con l'onda di sintonia, un solo colore e tratti pieni
      (la griglia di puntini del logo a 24 dp diventava una macchia) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
     <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:fillColor="#00000000"
-        android:pathData="M7.5,2.5 L16.5,2.5 A5,5 0 0,1 21.5,7.5 L21.5,16.5 A5,5 0 0,1 16.5,21.5 L7.5,21.5 A5,5 0 0,1 2.5,16.5 L2.5,7.5 A5,5 0 0,1 7.5,2.5 Z"/>
+        android:pathData="M12,2.25 A9.75,9.75 0 1,1 11.99,2.25 Z"/>
     <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M6,12 C7.5,6.5 9,6.5 10.5,12 S13.5,17.5 15,12 S16.8,8 18,12"/>
+        android:pathData="M6.2,12 C7.6,6.8 9.1,6.8 10.5,12 S13.5,17.2 14.9,12 S16.8,8.2 17.8,12"/>
 </vector>
