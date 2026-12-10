@@ -17,6 +17,11 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Fine capitolo|End of chapter|Fin del capítulo|Fin du chapitre|Kapitelende
+Pausa a fine capitolo|Pause at the end of the chapter|Pausa al final del capítulo|Pause à la fin du chapitre|Pause am Kapitelende
+Timer prolungato|Timer extended|Temporizador ampliado|Minuteur prolongé|Timer verlängert
+scuoti per prolungare|shake to extend|agita para ampliar|secouez pour prolonger|zum Verlängern schütteln
+Scuoti per prolungare il timer|Shake to extend the sleep timer|Agita para ampliar el temporizador|Secouer pour prolonger le minuteur|Schütteln verlängert den Timer
 In tendenza|Trending|Tendencias|Tendances|Im Trend
 Comicità|Comedy|Comedia|Humour|Comedy
 Società e cultura|Society & Culture|Sociedad y cultura|Société et culture|Gesellschaft und Kultur

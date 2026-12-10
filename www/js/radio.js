@@ -41,7 +41,7 @@ function rbCerca(filtri, da) {
     return { piene: l.length >= R_QUANTE, r: l.filter(function (x) { return /^https?:/i.test(x.url_resolved || x.url || ''); }).map(rbStazione) };
   });
 }
-var GENERI = [['Pop', 'pop'], ['Rock', 'rock'], ['Dance', 'dance'], [T('Elettronica'), 'electronic'], ['House', 'house'], ['Hip hop', 'hip hop'], ['R&B', 'rnb'], ['Jazz', 'jazz'], ['Blues', 'blues'], ['Soul', 'soul'], [T('Classica'), 'classical'], ['Lounge', 'lounge'], ['Chillout', 'chillout'], ['Ambient', 'ambient'], ['Metal', 'metal'], ['Indie', 'indie'], ['Reggae', 'reggae'], ['Country', 'country'], [T('Latina'), 'latin'], [T('Anni 60'), '60s'], [T('Anni 70'), '70s'], [T('Anni 80'), '80s'], [T('Anni 90'), '90s'], ['Oldies', 'oldies'], [T('Notizie'), 'news'], [T('Parlato'), 'talk'], ['Sport', 'sports'], [T('Cultura'), 'culture'], [T('Religione'), 'christian']];
+var GENERI = [['Pop', 'pop'], ['Rock', 'rock'], ['Dance', 'dance'], [T('Elettronica'), 'electronic'], ['House', 'house'], ['Hip hop', 'hip hop'], ['R&B', 'rnb'], ['Jazz', 'jazz'], ['Blues', 'blues'], ['Soul', 'soul'], [T('Classica'), 'classical'], ['Lounge', 'lounge'], ['Chillout', 'chillout'], ['Ambient', 'ambient'], ['Metal', 'metal'], ['Indie', 'indie'], ['Reggae', 'reggae'], ['Country', 'country'], [T('Latina'), 'latin'], [T('Anni 60'), '60s'], [T('Anni 70'), '70s'], [T('Anni 80'), '80s'], [T('Anni 90'), '90s'], ['Oldies', 'oldies'], [T('Notizie'), 'news'], [T('Parlato'), 'talk'], [T('Sport'), 'sports'], [T('Cultura'), 'culture'], [T('Religione'), 'christian']];
 function nomePaese(cc) {
   try { return new Intl.DisplayNames([LINGUA], { type: 'region' }).of(cc) || cc; } catch (e) { return cc; }
 }

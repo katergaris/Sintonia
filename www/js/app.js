@@ -670,6 +670,7 @@ function altroPodcast() {
     '<div class="voce">' + Isalto(1, S.imp.avanti, 22) + '<span class="t">' + T('Avanti') + '</span>' + seg('saltoAv', [[15, '15'], [30, '30'], [45, '45'], [60, '60']], S.imp.avanti) + '</div>' +
     '<button class="voce" data-a="silenzi">' + I('silenzio', 22) + '<span class="t">' + T('Togli i silenzi') + '</span><span class="int' + (S.imp.silenzi ? ' on' : '') + '"></span></button>' +
     voceRiga() +
+    '<button class="voce" data-a="scuoti">' + I('luna', 22) + '<span class="t">' + T('Scuoti per prolungare il timer') + '</span><span class="int' + (S.imp.scuoti !== false ? ' on' : '') + '"></span></button>' +
     '<div class="voce">' + I('coda', 22) + '<span class="t">' + T('A fine coda') + '</span>' + seg('fineCoda', [['ferma', T('Fermati')], ['podcast', T('Continua')]], S.imp.fineCoda) + '</div></div>' +
     '<h3 class="sez">' + T('Download') + '</h3><div class="lista">' + righeDownload() +
     '<button class="voce" data-a="sfondoDl"><span class="t">' + T('Download ad app chiusa') + '</span>' + I('giu', 16, 2.2) + '</button></div>' +
@@ -812,7 +813,7 @@ function renderLettore() {
   if (S.musicaOra) { lettoreMusica(el); return; }
   if (!e) { el.innerHTML = ''; return; }
   var p = S.podcast[e.pid] || {}, perc = e.dur ? e.pos / e.dur * 100 : 0;
-  var tm = V.timerEp ? T('Fine') : V.timerFine ? Math.max(1, Math.ceil((V.timerFine - Date.now()) / 60000)) + '′' : '';
+  var tm = V.timerEp ? T('Fine') : V.timerCap ? T('Capitolo') : V.timerFine ? Math.max(1, Math.ceil((V.timerFine - Date.now()) / 60000)) + '′' : '';
   var vc = $('#lt-corpo'), scC = vc && vc.dataset.v === V.lt ? vc.scrollTop : 0, schede = schedeLettore(e), capAtt = e.cap && e.cap[V.capOra = capOra(e)];
   el.innerHTML = '<button class="lt-giu" data-a="chiudiLettore">' + I('giu', 30, 2.2) + '</button>' + schede +
     (V.lt === 'ascolto' ? '<div class="lt-cop">' + cop(p, e.img) + '</div>' +
@@ -873,7 +874,14 @@ function ascolta(eid, pos) {
   var e = puntata(eid);
   if (!e) return;
   S.radioOra = null; brano = ''; S.musicaOra = null;
-  if (S.corrente && S.corrente !== eid) { var vec = puntata(S.corrente); if (vec) salvaPuntata(vec); }
+  if (S.corrente && S.corrente !== eid) {
+    var vec = puntata(S.corrente);
+    if (vec) {
+      salvaPuntata(vec);
+      // interrotta a metà da un'altra puntata: torna in cima alla coda, come in Pocket Casts
+      if (!vec.ascoltata && vec.pos > 10 && (!vec.dur || vec.pos < vec.dur - 30)) S.coda = [vec.id].concat(S.coda.filter(function (x) { return x !== vec.id && x !== eid; }));
+    }
+  }
   S.corrente = eid;
   S.coda = S.coda.filter(function (x) { return x !== eid; });
   if (e.ascoltata) { e.ascoltata = false; e.pos = 0; e.posT = Date.now(); }
@@ -919,7 +927,14 @@ Lettore.on('errore', function (d) {
   if (S.radioOra) { if (d.riprova) { inCarica = true; aggiornaRadio(); } else radioErrore(); return; }
   if (S.musicaOra) { playing = false; inCarica = false; aggiornaPlay(); toast(T('Brano non riproducibile')); console.warn(d); return; }
   playing = false; inCarica = false; aggiornaPlay(); toast(T('Impossibile riprodurre la puntata')); console.warn(d); });
-Lettore.on('timer', function () { V.timerFine = 0; playing = false; aggiornaPlay(); });
+Lettore.on('timer', function () { V.timerFine = 0; V.timerCap = false; playing = false; aggiornaPlay(); if (lettoreAperto()) renderLettore(); });
+/* scuotendo il telefono il timer riparte da capo (e l'audio riprende se il timer l'aveva appena fermato) */
+Lettore.on('timerProlungato', function (d) {
+  V.timerFine = Date.now() + (d.minuti || 0) * 60000;
+  if (d.ripreso) { playing = true; aggiornaPlay(); }
+  if (lettoreAperto()) renderLettore();
+  toast(T('Timer prolungato') + ': ' + d.minuti + ' min');
+});
 function aggiornaPlay() {
   $('#lettore').classList.toggle('ferma', !playing);
   if (S.radioOra) aggiornaRadio();
@@ -1122,10 +1137,12 @@ function foglioVel() {
   }).join('') + '</div><div class="lista"><button class="voce" data-a="velSoloPod">' + I('mic', 22) + '<span class="t">' + T('Solo per questo podcast') + '</span><span class="int' + (pp ? ' on' : '') + '"></span></button>' + voceRiga() + '</div>');
 }
 function foglioTimer() {
-  var att = V.timerEp ? 'ep' : V.timerFine ? 'min' : '';
+  var att = V.timerEp ? 'ep' : V.timerCap ? 'cap' : V.timerFine ? 'min' : '';
+  var e = !S.radioOra && !S.musicaOra && S.corrente && puntata(S.corrente), conCap = e && e.cap && e.cap.length > 1;
   apriFoglio('<h2>' + T('Timer') + '</h2><div class="griglia-scelte">' + [5, 10, 15, 30, 45, 60, 90].map(function (m) {
     return '<button data-a="timerV" data-v="' + m + '">' + m + ' min</button>';
-  }).join('') + (S.radioOra || S.musicaOra ? '' : '<button class="' + (att === 'ep' ? 'on' : '') + '" data-a="timerV" data-v="ep">' + T('Fine puntata') + '</button>') + '</div>' +
+  }).join('') + (S.radioOra || S.musicaOra ? '' : '<button class="' + (att === 'ep' ? 'on' : '') + '" data-a="timerV" data-v="ep">' + T('Fine puntata') + '</button>') +
+    (conCap ? '<button class="' + (att === 'cap' ? 'on' : '') + '" data-a="timerV" data-v="cap">' + T('Fine capitolo') + '</button>' : '') + '</div>' +
     (att ? '<button class="btn l" style="width:100%" data-a="timerV" data-v="0">' + T('Spegni il timer') + '</button>' : ''));
 }
 function foglioSposta(pid) {
@@ -1603,6 +1620,7 @@ var AZ = {
   colonne: function (el) { S.imp.colonne = +el.dataset.v; salvaStato(); render(); },
   saltoInd: function (el) { S.imp.indietro = +el.dataset.v; salvaStato(); Lettore.salti(S.imp.indietro, S.imp.avanti); render(); },
   saltoAv: function (el) { S.imp.avanti = +el.dataset.v; salvaStato(); Lettore.salti(S.imp.indietro, S.imp.avanti); render(); },
+  scuoti: function () { S.imp.scuoti = S.imp.scuoti === false; salvaStato(); render(); },
   silenzi: function () { S.imp.silenzi = !S.imp.silenzi; salvaStato(); Lettore.silenzi(S.imp.silenzi && !S.radioOra && !S.musicaOra); render(); if ($('#lettore').classList.contains('aperto')) renderLettore(); },
   pp: function () {
     if (S.radioOra) { ppRadio(); return; }
@@ -1629,10 +1647,17 @@ var AZ = {
   fTimer: foglioTimer,
   timerV: function (el) {
     var v = el.dataset.v;
+    V.timerCap = false;
     if (v === 'ep') { V.timerEp = true; V.timerFine = 0; Lettore.timer(0, true); }
+    else if (v === 'cap') {
+      var e = puntata(S.corrente), i = capOra(e), fine = e.cap[i + 1] ? e.cap[i + 1].t : e.dur;
+      V.timerEp = false; V.timerFine = 0;
+      if (e.cap[i + 1]) { V.timerCap = true; Lettore.timer(0, false, fine); } else { V.timerEp = true; Lettore.timer(0, true); } // ultimo capitolo = fine puntata
+    }
     else { V.timerEp = false; V.timerFine = +v ? Date.now() + v * 60000 : 0; Lettore.timer(+v, false); }
     chiudiFoglio(); renderLettore();
-    if (+v) toast(T('Pausa tra') + ' ' + v + ' min'); else if (v === 'ep') toast(T('Pausa a fine puntata'));
+    if (+v) toast(T('Pausa tra') + ' ' + v + ' min' + (S.imp.scuoti !== false ? ' · ' + T('scuoti per prolungare') : ''));
+    else if (v === 'ep') toast(T('Pausa a fine puntata')); else if (v === 'cap') toast(T('Pausa a fine capitolo'));
   },
   segnalibro: function () {
     var e = puntata(S.corrente); if (!e) return;

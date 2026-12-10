@@ -12,11 +12,11 @@ if (NATIVO) {
 }
 
 var Lettore = (function () {
-  var asc = { stato: [], fine: [], errore: [], timer: [] };
+  var asc = { stato: [], fine: [], errore: [], timer: [], timerProlungato: [] };
   function emetti(t, d) { asc[t].forEach(function (f) { f(d); }); }
 
   if (Plug) {
-    ['stato', 'fine', 'errore', 'timer'].forEach(function (t) {
+    ['stato', 'fine', 'errore', 'timer', 'timerProlungato'].forEach(function (t) {
       try { Promise.resolve(Plug.addListener(t, function (d) { emetti(t, d); })).catch(function (e) { erroreNativo = String(e && e.message || e); }); }
       catch (e) { erroreNativo = String(e && e.message || e); }
     });
@@ -32,7 +32,7 @@ var Lettore = (function () {
       voce: function (on) { return Plug.voce({ on: on }); },
       capitoli: function (id) { return Plug.leggiCapitoli({ id: id }); },
       salti: function (i, a) { return Plug.salti({ indietro: i, avanti: a }); },
-      timer: function (min, fine) { return Plug.timer({ minuti: min || 0, fine: !!fine }); },
+      timer: function (min, fine, finoA) { return Plug.timer({ minuti: min || 0, fine: !!fine, finoA: finoA != null ? finoA : -1, scuoti: S.imp.scuoti !== false }); },
       ferma: function () { return Plug.ferma(); },
       stato: function () { return Plug.leggiStato(); },
       // posizioni delle puntate salvate dal servizio (anche ad app chiusa o uccisa dal sistema)
@@ -52,7 +52,7 @@ var Lettore = (function () {
   }
 
   // browser: <audio>; la musica simula l'elenco di Media3 (casuale, ripetizione)
-  var a = new Audio(), idCorr = null, tTimer = null, fineEp = false, mus = null; // mus = { l, i, casuale, ripeti, ordine }
+  var a = new Audio(), idCorr = null, tTimer = null, tFino = null, fineEp = false, mus = null; // mus = { l, i, casuale, ripeti, ordine }
   a.preload = 'auto';
   function st() {
     var o = { pronto: true, id: idCorr, pos: a.currentTime || 0, dur: isFinite(a.duration) ? a.duration : 0, playing: !a.paused, caricamento: a.readyState < 3 && !a.paused, vel: a.playbackRate };
@@ -110,9 +110,10 @@ var Lettore = (function () {
     voce: function (on) { window._voce = on; return Promise.resolve(); },
     capitoli: function () { return Promise.resolve({ capitoli: window._capFile || [] }); },
     salti: function () { return Promise.resolve(); },
-    timer: function (min, fine) {
-      clearTimeout(tTimer); fineEp = !!fine;
+    timer: function (min, fine, finoA) {
+      clearTimeout(tTimer); clearInterval(tFino); fineEp = !!fine; window._timer = { min: min || 0, fine: !!fine, finoA: finoA != null ? finoA : -1 };
       if (min) tTimer = setTimeout(function () { a.pause(); emetti('timer', {}); }, min * 60000);
+      if (finoA != null && finoA >= 0) tFino = setInterval(function () { if (a.currentTime >= finoA - .25) { clearInterval(tFino); a.pause(); emetti('timer', {}); } }, 200);
       return Promise.resolve();
     },
     ferma: function () { a.pause(); a.removeAttribute('src'); idCorr = null; mus = null; return Promise.resolve(); },

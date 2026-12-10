@@ -97,7 +97,12 @@ public class PlayerPlugin extends Plugin {
     private ListenableFuture<MediaController> futuro;
     private final List<Consumer<MediaController>> inAttesa = new ArrayList<>();
     private Runnable battito;
-    private Runnable timer;
+    private Runnable timer, finoA, fineScossa;
+    private int timerMinuti;          // durata scelta: scuotendo il telefono si riparte da qui
+    private long timerScattato, ultimaScossa;
+    private boolean scuoti;
+    private android.hardware.SensorEventListener scossa;
+    private static final long FINESTRA_SCOSSA = 5 * 60_000L; // dopo la pausa del timer, scuotendo si riprende
 
     private final ExecutorService poolCopertine = Executors.newFixedThreadPool(3);
 
@@ -987,21 +992,100 @@ public class PlayerPlugin extends Plugin {
     @PluginMethod
     public void leggiStato(PluginCall call) { conCtl(c -> call.resolve(stato())); }
 
-    /** Timer di spegnimento: minuti > 0 mette in pausa dopo N minuti; fine=true alla fine della puntata. */
+    /** Timer di spegnimento: minuti > 0 mette in pausa dopo N minuti; fine=true alla fine della puntata;
+     *  finoA >= 0 = pausa quando la posizione arriva lì (fine del capitolo, in secondi); scuoti = scuotendo si riparte. */
     @PluginMethod
     public void timer(PluginCall call) {
         int minuti = call.getInt("minuti", 0);
         boolean fine = call.getBoolean("fine", false);
+        double fino = call.getDouble("finoA", -1.0);
+        boolean sc = call.getBoolean("scuoti", true);
         conCtl(c -> {
-            if (timer != null) main.removeCallbacks(timer);
-            timer = null;
+            fermaTimer();
             if (PlaybackService.player != null) PlaybackService.player.setPauseAtEndOfMediaItems(fine);
-            if (minuti > 0) {
-                timer = () -> { if (ctl != null) ctl.pause(); timer = null; notifyListeners("timer", new JSObject()); };
-                main.postDelayed(timer, minuti * 60_000L);
+            timerMinuti = minuti; scuoti = sc; timerScattato = 0;
+            if (minuti > 0) avviaTimer(minuti);
+            if (fino >= 0 && ctl.getCurrentMediaItem() != null) {
+                String id = ctl.getCurrentMediaItem().mediaId;
+                long fineMs = (long) (fino * 1000);
+                finoA = new Runnable() {
+                    @Override public void run() {
+                        if (ctl == null || ctl.getCurrentMediaItem() == null || !id.equals(ctl.getCurrentMediaItem().mediaId)) { finoA = null; return; }
+                        if (ctl.getCurrentPosition() >= fineMs - 250) {
+                            ctl.pause(); finoA = null; notifyListeners("timer", new JSObject());
+                            return;
+                        }
+                        main.postDelayed(this, 400);
+                    }
+                };
+                main.post(finoA);
             }
+            aggiornaScossa();
             call.resolve();
         });
+    }
+
+    private void fermaTimer() {
+        if (timer != null) main.removeCallbacks(timer);
+        if (finoA != null) main.removeCallbacks(finoA);
+        if (fineScossa != null) main.removeCallbacks(fineScossa);
+        timer = null; finoA = null; fineScossa = null; timerMinuti = 0; timerScattato = 0;
+        aggiornaScossa();
+    }
+
+    private void avviaTimer(int minuti) {
+        if (timer != null) main.removeCallbacks(timer);
+        if (fineScossa != null) main.removeCallbacks(fineScossa);
+        timerScattato = 0;
+        timer = () -> {
+            if (ctl != null) ctl.pause();
+            timer = null; timerScattato = System.currentTimeMillis();
+            notifyListeners("timer", new JSObject());
+            fineScossa = () -> { fineScossa = null; timerScattato = 0; aggiornaScossa(); };
+            main.postDelayed(fineScossa, FINESTRA_SCOSSA);
+        };
+        main.postDelayed(timer, minuti * 60_000L);
+    }
+
+    /** L'accelerometro si ascolta solo mentre il timer a minuti è attivo (o appena scattato). */
+    private void aggiornaScossa() {
+        boolean serve = scuoti && timerMinuti > 0 && (timer != null || timerScattato > 0);
+        android.hardware.SensorManager sm = (android.hardware.SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+        if (sm == null) return;
+        if (serve && scossa == null) {
+            android.hardware.Sensor acc = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+            if (acc == null) return;
+            scossa = new android.hardware.SensorEventListener() {
+                @Override public void onSensorChanged(android.hardware.SensorEvent e) {
+                    double g = Math.sqrt(e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]) / 9.81;
+                    long ora = System.currentTimeMillis();
+                    if (g < 2.5 || ora - ultimaScossa < 1500) return;
+                    ultimaScossa = ora;
+                    prolunga();
+                }
+                @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
+            };
+            sm.registerListener(scossa, acc, android.hardware.SensorManager.SENSOR_DELAY_UI);
+        } else if (!serve && scossa != null) {
+            sm.unregisterListener(scossa);
+            scossa = null;
+        }
+    }
+
+    private void prolunga() {
+        if (timerMinuti <= 0 || ctl == null) return;
+        boolean riprendi = timer == null && timerScattato > 0;
+        avviaTimer(timerMinuti);
+        if (riprendi) ctl.play();
+        aggiornaScossa();
+        try {
+            android.os.Vibrator v = (android.os.Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createOneShot(60, android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+        } catch (Exception ignored) { }
+        JSObject o = new JSObject();
+        o.put("minuti", timerMinuti);
+        o.put("ripreso", riprendi);
+        notifyListeners("timerProlungato", o);
     }
 
     // ---------- download ----------
