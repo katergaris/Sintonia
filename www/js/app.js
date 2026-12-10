@@ -541,6 +541,7 @@ var SCELTE = {
   tieni: { titolo: T('Tieni per podcast'), v: [[0, T('Tutte')], [1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']] },
   dopoAscolto: { titolo: T('Elimina dopo l\'ascolto'), v: [[0, T('Subito')], [24, T('1 giorno')], [72, T('3 giorni')], [168, T('1 settimana')], [720, T('1 mese')], [-1, T('Mai')]] },
   nonAscoltate: { titolo: T('Elimina le non ascoltate dopo'), v: [[0, T('Mai')], [7, T('1 settimana')], [14, T('2 settimane')], [30, T('1 mese')], [90, T('3 mesi')]] },
+  oreControllo: { titolo: T('Controlla le puntate nuove'), v: [[0.25, '15 min'], [0.5, '30 min'], [1, '1 h'], [3, '3 h'], [6, '6 h'], [12, '12 h']] },
   limiteGB: { titolo: T('Spazio massimo'), v: [[0, T('Nessun limite')], [1, '1 GB'], [2, '2 GB'], [5, '5 GB'], [10, '10 GB'], [20, '20 GB']] }
 };
 function testoScelta(k, v) { var o = SCELTE[k].v.find(function (x) { return x[0] === v; }); return o ? o[1] : String(v); }
@@ -651,7 +652,7 @@ function altroPodcast() {
     '<div class="voce">' + I('coda', 22) + '<span class="t">' + T('A fine coda') + '</span>' + seg('fineCoda', [['ferma', T('Fermati')], ['podcast', T('Continua')]], S.imp.fineCoda) + '</div></div>' +
     '<h3 class="sez">' + T('Download') + '</h3><div class="lista">' + righeDownload() + '</div>' +
     '<h3 class="sez">' + T('Notifiche') + '</h3><div class="lista">' +
-    '<div class="voce">' + I('novita', 22) + '<span class="t">' + T('Controlla le puntate nuove') + '</span>' + seg('oreControllo', [[1, '1 h'], [3, '3 h'], [6, '6 h'], [12, '12 h']], S.imp.oreControllo || 1) + '</div>' +
+    '<button class="voce" data-a="sceltaDl" data-k="oreControllo">' + I('novita', 22) + '<span class="t">' + SCELTE.oreControllo.titolo + '</span><span class="v">' + testoScelta('oreControllo', S.imp.oreControllo || 1) + '</span>' + I('giu', 16, 2.2) + '</button>' +
     '<button class="voce" data-a="provaAvvisi">' + I('aggiorna', 22) + '<span class="t">' + T('Podcast con notifica') + '</span><span class="v">' + Object.keys(S.podcast).filter(function (pid) { return S.podcast[pid].imp && S.podcast[pid].imp.avvisi; }).length + '</span></button></div>';
 }
 function altroMusica() {
@@ -1320,12 +1321,12 @@ var AZ = {
       toast(T('Ti avviso quando esce una puntata di') + ' ' + p.titolo);
     });
   },
-  oreControllo: function (el) { S.imp.oreControllo = +el.dataset.v; salvaStato(); sincronizzaAvvisi(); render(); },
   provaAvvisi: function () { Sistema.controllaOra(); toast(T('Controllo avviato')); },
   regoleDl: function () { apriFoglio('<h2>' + T('Regole dei download') + '</h2><div class="lista" style="margin-top:12px">' + righeDownload() + '</div>'); },
   sceltaDl: function (el) { foglioSceltaDl(el.dataset.k); },
   sceltaDlV: function (el) {
     var k = el.dataset.k; S.imp[k] = JSON.parse(el.dataset.v); salvaStato();
+    if (k === 'oreControllo') sincronizzaAvvisi();
     var tolte = pulizia(); if (k === 'soloWifi' || k === 'autoDl') aggiornaRete().then(scaricaInAttesa);
     chiudiFoglio().then(function () { render(); if (tolte) toast(tolte + (tolte === 1 ? ' ' + T('puntata eliminata') : ' ' + T('puntate eliminate'))); });
   },

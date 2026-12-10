@@ -4,6 +4,8 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+- New-episode check can run every 15 or 30 minutes too (Other → Notifications), and skips feeds that haven't changed
+- Cleaner status bar icon for playback, downloads and new-episode notifications
 
 ## 1.1.2 (2026-12-09)
 - Google Drive sync: if Google's sign-in service fails with an internal error, Sintonia tries the classic Google sign-in instead

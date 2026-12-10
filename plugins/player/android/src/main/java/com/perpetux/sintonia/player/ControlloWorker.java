@@ -59,7 +59,10 @@ public class ControlloWorker extends Worker {
         if (!tmp.renameTo(f)) throw new Exception("rinomina");
     }
 
-    private static InputStream apri(String indirizzo) throws Exception {
+    private static InputStream apri(String indirizzo) throws Exception { return apri(indirizzo, null); }
+
+    /** Con `cache` (SharedPreferences) la richiesta è condizionale: feed non cambiato = 304 = null, senza scaricarlo. */
+    private static InputStream apri(String indirizzo, android.content.SharedPreferences cache) throws Exception {
         String u = indirizzo;
         for (int salti = 0; salti < 8; salti++) {
             HttpURLConnection con = (HttpURLConnection) new URL(u).openConnection();
@@ -67,7 +70,13 @@ public class ControlloWorker extends Worker {
             con.setConnectTimeout(15000);
             con.setReadTimeout(20000);
             con.setRequestProperty("User-Agent", "Sintonia/1.0 (Android; podcast)");
+            if (cache != null) {
+                String et = cache.getString("e|" + indirizzo, null), lm = cache.getString("m|" + indirizzo, null);
+                if (et != null) con.setRequestProperty("If-None-Match", et);
+                if (lm != null) con.setRequestProperty("If-Modified-Since", lm);
+            }
             int code = con.getResponseCode();
+            if (code == 304) { con.disconnect(); return null; }
             if (code >= 300 && code < 400) {
                 String dove = con.getHeaderField("Location");
                 con.disconnect();
@@ -75,6 +84,13 @@ public class ControlloWorker extends Worker {
                 continue;
             }
             if (code != 200) { con.disconnect(); throw new Exception("HTTP " + code); }
+            if (cache != null) {
+                String et = con.getHeaderField("ETag"), lm = con.getHeaderField("Last-Modified");
+                android.content.SharedPreferences.Editor ed = cache.edit();
+                if (et != null) ed.putString("e|" + indirizzo, et); else ed.remove("e|" + indirizzo);
+                if (lm != null) ed.putString("m|" + indirizzo, lm); else ed.remove("m|" + indirizzo);
+                ed.apply();
+            }
             return con.getInputStream();
         }
         throw new Exception("troppi rimandi");
@@ -83,9 +99,13 @@ public class ControlloWorker extends Worker {
     static class Uscita { String guid, titolo; long data; }
 
     /** Le 30 puntate più recenti del feed, in qualunque ordine le elenchi (senza data: le prime dell'elenco). */
-    static List<Uscita> leggiFeed(String url) throws Exception {
+    static List<Uscita> leggiFeed(String url) throws Exception { return leggiFeed(url, null); }
+
+    /** Con `cache`: null se il feed non è cambiato dall'ultimo controllo. */
+    static List<Uscita> leggiFeed(String url, android.content.SharedPreferences cache) throws Exception {
         List<Uscita> l = new ArrayList<>();
-        try (InputStream in = apri(url)) {
+        try (InputStream in = apri(url, cache)) {
+            if (in == null) return null;
             XmlPullParser x = Xml.newPullParser();
             x.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false);
             x.setInput(in, null);
@@ -168,7 +188,8 @@ public class ControlloWorker extends Worker {
                     JSONArray gv = giaVisti.optJSONArray(pid);
                     if (gv != null) for (int j = 0; j < gv.length(); j++) noti.add(gv.getString(j));
                     long dal = p.optLong("dal", 0) - 86400000L;
-                    List<Uscita> uscite = leggiFeed(p.getString("url"));
+                    List<Uscita> uscite = leggiFeed(p.getString("url"), c.getSharedPreferences("sintonia-feed-cache", 0));
+                    if (uscite == null) continue; // feed non cambiato: niente da notificare
                     JSONArray nuovi = gv != null ? gv : new JSONArray();
                     for (Uscita u : uscite) {
                         if (noti.contains(u.guid)) continue;
@@ -196,7 +217,9 @@ public class ControlloWorker extends Worker {
                     while (nuovi.length() > 200) nuovi.remove(0);
                     giaVisti.put(pid, nuovi);
                 } catch (Exception e) {
-                    // un feed che non risponde non ferma gli altri
+                    // un feed che non risponde non ferma gli altri; la prossima volta si rilegge intero
+                    String u = p.optString("url", "");
+                    c.getSharedPreferences("sintonia-feed-cache", 0).edit().remove("e|" + u).remove("m|" + u).apply();
                 }
             }
             scriviFile(visti, giaVisti.toString());

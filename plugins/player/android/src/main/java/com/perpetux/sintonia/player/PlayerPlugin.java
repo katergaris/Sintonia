@@ -155,8 +155,9 @@ public class PlayerPlugin extends Plugin {
             if (pod == null || pod.length() == 0) {
                 wm.cancelUniqueWork("sintonia-controllo");
             } else {
-                int ore = Math.max(1, call.getInt("ore", 1));
-                PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(ControlloWorker.class, ore, TimeUnit.HOURS)
+                // Android non scende sotto i 15 minuti per un lavoro periodico
+                int minuti = Math.max(15, call.getInt("minuti", 60 * Math.max(1, call.getInt("ore", 1))));
+                PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(ControlloWorker.class, minuti, TimeUnit.MINUTES)
                         .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                         .build();
                 wm.enqueueUniquePeriodicWork("sintonia-controllo", ExistingPeriodicWorkPolicy.UPDATE, req);

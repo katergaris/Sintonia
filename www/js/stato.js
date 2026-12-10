@@ -332,7 +332,7 @@ var sincronizzaAvvisi = rimbalzo(function () {
     var p = S.podcast[pid], l = (S.ep[pid] || []).slice().sort(function (a, b) { return b.data - a.data; });
     return { id: pid, titolo: p.titolo, url: p.url, cop: p.cop || '', dal: l.length ? l[0].data : Date.now(), guid: l.slice(0, 80).map(function (e) { return e.guid; }).concat(l.slice(0, 80).map(function (e) { return e.url; })) };
   });
-  Sistema.impostaAvvisi({ ore: S.imp.oreControllo || 1, podcast: pod });
+  Sistema.impostaAvvisi({ ore: Math.max(1, Math.round(S.imp.oreControllo || 1)), minuti: Math.round((S.imp.oreControllo || 1) * 60), podcast: pod });
 }, 800);
 
 /* ---------- download ---------- */
