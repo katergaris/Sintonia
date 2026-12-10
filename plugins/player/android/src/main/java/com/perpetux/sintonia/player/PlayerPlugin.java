@@ -255,6 +255,7 @@ public class PlayerPlugin extends Plugin {
         consensoDrive = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::consensoDriveFinito);
         accessoVecchio = getActivity().registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::accessoVecchioFinito);
         consensoScrittura = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::scritturaConcessa);
+        sceltaCartella = getActivity().registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), this::cartellaScelta);
         avvisoInAttesa = avvisoDa(getActivity().getIntent());
         ScaricaWorker.ascolto = o -> notifyListeners("download", o);
         getActivity().runOnUiThread(() -> getActivity().getOnBackPressedDispatcher().addCallback(getActivity(),
@@ -365,6 +366,8 @@ public class PlayerPlugin extends Plugin {
         o.put("caricamento", ctl.getPlaybackState() == Player.STATE_BUFFERING || PlaybackService.riprovo && PlaybackService.eRadio(m));
         o.put("vel", ctl.getPlaybackParameters().speed);
         o.put("finito", ctl.getPlaybackState() == Player.STATE_ENDED);
+        // dopo un errore (rete caduta) il lettore resta inattivo con playWhenReady ancora acceso: non sta suonando
+        o.put("inattivo", ctl.getPlaybackState() == Player.STATE_IDLE);
         if (PlaybackService.eMusica(m)) {
             o.put("indice", ctl.getCurrentMediaItemIndex());
             o.put("casuale", ctl.getShuffleModeEnabled());
@@ -468,6 +471,7 @@ public class PlayerPlugin extends Plugin {
                 o.put("pos", Long.parseLong(v[0]) / 1000.0);
                 o.put("t", Long.parseLong(v[1]));
                 o.put("dur", v.length > 2 ? Long.parseLong(v[2]) / 1000.0 : 0);
+                if (v.length > 3) o.put("i", Integer.parseInt(v[3])); // audiolibri: indice del file
                 l.put(o);
             } catch (NumberFormatException ignorata) { /* voce rovinata: si salta */ }
         }
@@ -747,6 +751,133 @@ public class PlayerPlugin extends Plugin {
             JSObject o = new JSObject();
             o.put("cop", r);
             call.resolve(o);
+        });
+    }
+
+    // ---------- audiolibri sul telefono (modello Voice) ----------
+
+    private ActivityResultLauncher<Uri> sceltaCartella;
+    private PluginCall chiamataCartella;
+
+    /** Scelta di una cartella con la selezione di Android: il permesso di lettura resta anche dopo il riavvio. */
+    @PluginMethod
+    public void libriCartella(PluginCall call) {
+        chiamataCartella = call;
+        try { sceltaCartella.launch(null); } catch (Exception e) { chiamataCartella = null; call.reject("non disponibile"); }
+    }
+
+    private void cartellaScelta(Uri u) {
+        PluginCall call = chiamataCartella; chiamataCartella = null;
+        if (call == null) return;
+        if (u == null) { call.reject("annullato"); return; }
+        try {
+            getContext().getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception e) { call.reject("permesso"); return; }
+        JSObject o = new JSObject();
+        o.put("uri", u.toString());
+        o.put("nome", Libri.nomeCartella(u));
+        call.resolve(o);
+    }
+
+    /** Cartelle con il permesso ancora valido (dopo un ripristino da backup il permesso si perde). */
+    @PluginMethod
+    public void libriPermessi(PluginCall call) {
+        JSArray l = new JSArray();
+        for (android.content.UriPermission p : getContext().getContentResolver().getPersistedUriPermissions())
+            if (p.isReadPermission()) l.put(p.getUri().toString());
+        JSObject o = new JSObject();
+        o.put("uri", l);
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void libriTogliCartella(PluginCall call) {
+        try { getContext().getContentResolver().releasePersistableUriPermission(Uri.parse(call.getString("uri", "")), Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+        catch (Exception ignorata) { }
+        call.resolve();
+    }
+
+    /** File audio e immagini sotto la cartella (fino a 8 livelli). */
+    @PluginMethod
+    public void libriScansiona(PluginCall call) {
+        String uri = call.getString("uri", "");
+        poolCopertine.submit(() -> {
+            JSArray voci = new JSArray(), immagini = new JSArray();
+            try {
+                Libri.scansiona(getContext(), Uri.parse(uri), voci, immagini);
+            } catch (SecurityException e) { call.reject("permesso"); return; }
+            catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
+            JSObject o = new JSObject();
+            o.put("voci", voci);
+            o.put("immagini", immagini);
+            call.resolve(o);
+        });
+    }
+
+    /** Dati dei file: voci = [{uri, cop: nome del file della copertina o ""}] → {dati: {uri: {dur, titolo, autore, album, traccia, anno, cop}}}. */
+    @PluginMethod
+    public void libriDati(PluginCall call) {
+        JSArray voci = call.getArray("voci", new JSArray());
+        poolCopertine.submit(() -> {
+            File dir = new File(getContext().getFilesDir(), "libri");
+            JSObject r = new JSObject();
+            for (int i = 0; i < voci.length(); i++) {
+                org.json.JSONObject v = voci.optJSONObject(i);
+                if (v == null) continue;
+                String u = v.optString("uri", ""), cop = v.optString("cop", "");
+                r.put(u, Libri.dati(getContext(), Uri.parse(u), cop.isEmpty() ? null : new File(dir, cop)));
+            }
+            JSObject o = new JSObject();
+            o.put("dati", r);
+            call.resolve(o);
+        });
+    }
+
+    /** Immagine della cartella copiata nei file dell'app (files/libri/<nome>). */
+    @PluginMethod
+    public void libriCopertina(PluginCall call) {
+        String uri = call.getString("uri", ""), nome = call.getString("nome", "");
+        poolCopertine.submit(() -> {
+            JSObject o = new JSObject();
+            o.put("cop", nome.isEmpty() ? "" : Libri.copertina(getContext(), Uri.parse(uri), new File(new File(getContext().getFilesDir(), "libri"), nome)));
+            call.resolve(o);
+        });
+    }
+
+    /** Un libro = elenco di file (capitoli) uno dopo l'altro; id dei capitoli "<idLibro>:<indice>". */
+    @PluginMethod
+    public void caricaLibro(PluginCall call) {
+        JSArray l = call.getArray("elenco", new JSArray());
+        List<MediaItem> voci = new ArrayList<>();
+        for (int i = 0; i < l.length(); i++) {
+            org.json.JSONObject o = l.optJSONObject(i);
+            if (o != null) voci.add(PlaybackService.voceLibro(o, call.getString("titolo", ""), call.getString("autore", ""), call.getString("img", "")));
+        }
+        if (voci.isEmpty()) { call.reject("elenco vuoto"); return; }
+        int indice = Math.max(0, Math.min(call.getInt("indice", 0), voci.size() - 1));
+        double pos = call.getDouble("pos", 0.0);
+        boolean play = call.getBoolean("play", true);
+        float vel = (float) (double) call.getDouble("vel", 1.0);
+        conCtl(c -> {
+            PlaybackService.attributi(false);
+            c.setMediaItems(voci, indice, (long) (pos * 1000));
+            c.setShuffleModeEnabled(false);
+            c.setRepeatMode(Player.REPEAT_MODE_OFF);
+            c.setPlaybackSpeed(vel);
+            c.prepare();
+            if (play) c.play();
+            call.resolve();
+        });
+    }
+
+    /** Capitolo (file) "indice" del libro caricato, dalla posizione "pos". */
+    @PluginMethod
+    public void libroVai(PluginCall call) {
+        int indice = call.getInt("indice", 0);
+        double pos = call.getDouble("pos", 0.0);
+        conCtl(c -> {
+            if (indice >= 0 && indice < c.getMediaItemCount()) c.seekTo(indice, (long) (pos * 1000));
+            call.resolve();
         });
     }
 

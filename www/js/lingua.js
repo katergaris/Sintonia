@@ -17,6 +17,43 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Aggiorna la libreria|Refresh the library|Actualizar la biblioteca|Actualiser la bibliothèque|Bibliothek aktualisieren
+Aggiungi una cartella|Add a folder|Añadir una carpeta|Ajouter un dossier|Ordner hinzufügen
+Autore|Author|Autor|Auteur|Autor
+Cartella già presente|Folder already added|La carpeta ya está|Dossier déjà ajouté|Ordner bereits vorhanden
+Cartella non disponibile|Folder not available|Carpeta no disponible|Dossier indisponible|Ordner nicht verfügbar
+Cartelle degli audiolibri|Audiobook folders|Carpetas de audiolibros|Dossiers des livres audio|Hörbuch-Ordner
+Collega un server|Connect a server|Conectar un servidor|Connecter un serveur|Server verbinden
+Come è organizzata|How it is organized|Cómo está organizada|Organisation|Aufbau
+Continua ad ascoltare|Continue listening|Seguir escuchando|Reprendre l'écoute|Weiterhören
+Da iniziare|Not started yet|Sin empezar|Pas encore commencés|Noch nicht begonnen
+Finiti|Completed|Terminados|Terminés|Beendet
+Finito|Completed|Terminado|Terminé|Beendet
+Griglia|Grid|Cuadrícula|Grille|Raster
+Le cartelle sono autori|Folders are authors|Las carpetas son autores|Les dossiers sont des auteurs|Ordner sind Autoren
+Lettura della cartella…|Reading the folder…|Leyendo la carpeta…|Lecture du dossier…|Ordner wird gelesen…
+Libri nascosti|Hidden books|Libros ocultos|Livres masqués|Ausgeblendete Bücher
+Libro nascosto|Book hidden|Libro oculto|Livre masqué|Buch ausgeblendet
+Mancano|Left:|Quedan|Reste|Noch
+Mostra|Show|Mostrar|Afficher|Anzeigen
+Nascondi|Hide|Ocultar|Masquer|Ausblenden
+Nessun audiolibro|No audiobooks|Sin audiolibros|Aucun livre audio|Keine Hörbücher
+Nessun file audio in|No audio files in|No hay archivos de audio en|Aucun fichier audio dans|Keine Audiodateien in
+Ogni cartella è un libro|Every folder is a book|Cada carpeta es un libro|Chaque dossier est un livre|Jeder Ordner ist ein Buch
+Riavvolgi alla ripresa|Auto rewind|Rebobinar al reanudar|Retour arrière à la reprise|Beim Fortsetzen zurückspulen
+Scegli la stessa cartella|Choose the same folder|Elige la misma carpeta|Choisissez le même dossier|Denselben Ordner wählen
+Scegli una cartella|Choose a folder|Elige una carpeta|Choisir un dossier|Ordner wählen
+Segnalibro aggiunto|Bookmark added|Marcador añadido|Signet ajouté|Lesezeichen hinzugefügt
+Titolo, autore o capitolo|Title, author or chapter|Título, autor o capítulo|Titre, auteur ou chapitre|Titel, Autor oder Kapitel
+Togli la cartella|Remove the folder|Quitar la carpeta|Retirer le dossier|Ordner entfernen
+Togliere la cartella dalla libreria?|Remove the folder from the library?|¿Quitar la carpeta de la biblioteca?|Retirer le dossier de la bibliothèque ?|Ordner aus der Bibliothek entfernen?
+Un libro|One book|Un libro|Un livre|Ein Buch
+consigliato|suggested|recomendado|suggéré|empfohlen
+file|files|archivos|fichiers|Dateien
+libri|books|libros|livres|Bücher
+libro|book|libro|livre|Buch
+nessun accesso|no access|sin acceso|aucun accès|kein Zugriff
+File non riproducibile|File can't be played|Archivo no reproducible|Fichier illisible|Datei nicht abspielbar
 Brevi|Short ones|Breves|Courts|Kurze
 Nuove della settimana|New this week|Nuevos de la semana|Nouveautés de la semaine|Neu diese Woche
 Tutti i podcast|All podcasts|Todos los pódcasts|Tous les podcasts|Alle Podcasts

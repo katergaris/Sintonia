@@ -5,7 +5,7 @@
 
 function statVuote() { return { dal: Date.now(), g: {}, p: {}, s: {} }; }
 function somma(o, k, a, v) { var x = o[k] || (o[k] = { a: 0, v: 0 }); x.a += a; x.v += v; }
-function sezioneDi(id) { return id.charAt(0) === 'r' ? 'radio' : id.charAt(0) === 'm' ? 'musica' : 'podcast'; }
+function sezioneDi(id) { return id.charAt(0) === 'r' ? 'radio' : id.charAt(0) === 'm' ? 'musica' : id.charAt(0) === 'b' ? 'audiolibri' : 'podcast'; }
 
 function raccogliStatistiche() {
   return Lettore.statistiche().then(function (l) {
@@ -55,7 +55,7 @@ function pagStatistiche() {
     '<h3 class="sez">' + T('Tempo risparmiato') + '</h3><div class="lista">' +
     '<div class="voce"><span class="t">' + T('Velocità e silenzi') + '</span><span class="v">' + oreTesto(Math.max(0, pod.a - pod.v)) + '</span></div></div>' +
     '<h3 class="sez">' + T('Per sezione') + '</h3><div class="lista">' +
-    [['podcast', 'mic', T('Podcast')], ['radio', 'radio', T('Radio')], ['musica', 'nota', T('Musica')]].map(function (x) {
+    [['podcast', 'mic', T('Podcast')], ['audiolibri', 'libro', T('Audiolibri')], ['radio', 'radio', T('Radio')], ['musica', 'nota', T('Musica')]].map(function (x) {
       return '<div class="voce">' + I(x[1], 22) + '<span class="t">' + x[2] + '</span><span class="v">' + oreTesto((st.s[x[0]] || { v: 0 }).v) + '</span></div>';
     }).join('') + '</div>';
   if (top.length) h += '<h3 class="sez">' + T('Podcast più ascoltati') + '</h3>' + top.map(function (pid, i) {

@@ -41,6 +41,9 @@ var Lettore = (function () {
       posizioniLette: function (fatti) { return Plug.posizioniLette({ fatti: fatti }).catch(function () {}); },
       // musica: elenco gestito da Media3
       caricaMusica: function (o) { return Plug.caricaMusica(o); },
+      // audiolibri: un libro è un elenco di file (capitoli), id "<idLibro>:<indice>"
+      caricaLibro: function (o) { return Plug.caricaLibro(o); },
+      libroVai: function (i, pos) { return Plug.libroVai({ indice: i, pos: pos || 0 }); },
       musicaModo: function (casuale, ripeti) { return Plug.musicaModo({ casuale: !!casuale, ripeti: ripeti || 'no' }); },
       musicaVai: function (i) { return Plug.musicaVai({ indice: i }); },
       musicaPasso: function (verso) { return Plug.musicaPasso({ verso: verso }); },
@@ -122,6 +125,13 @@ var Lettore = (function () {
     statistiche: function () { var l = window._statNative || []; window._statNative = []; return Promise.resolve(l); },
     posizioni: function () { return Promise.resolve(window._posNative || []); },
     posizioniLette: function (fatti) { window._posLette = fatti; window._posNative = []; return Promise.resolve(); },
+    caricaLibro: function (o) {
+      mus = { l: o.elenco.slice(), i: o.indice || 0, casuale: false, ripeti: 'no' };
+      window._libroCaricato = o;
+      a.playbackRate = o.vel || 1; musOrdine(); musSuona(mus.i, o.pos, o.play);
+      return Promise.resolve();
+    },
+    libroVai: function (i, pos) { if (mus && mus.l[i]) musSuona(i, pos || 0, !a.paused); return Promise.resolve(); },
     caricaMusica: function (o) {
       mus = { l: o.elenco.slice(), i: o.indice || 0, casuale: !!o.casuale, ripeti: o.ripeti || 'no' };
       window._musCaricata = o;
@@ -164,6 +174,32 @@ var Lettore = (function () {
       return Promise.resolve();
     },
     _fineEpisodio: function () { return fineEp; }
+  };
+})();
+
+/* audiolibri sul telefono: cartelle scelte con la selezione di Android, scansione e dati dei file (Libri.java) */
+var LibriN = (function () {
+  if (Plug) return {
+    cartella: function () { return Plug.libriCartella(); },
+    permessi: function () { return Plug.libriPermessi().then(function (r) { return r && r.uri || []; }, function () { return null; }); },
+    togli: function (uri) { return Plug.libriTogliCartella({ uri: uri }).catch(function () {}); },
+    scansiona: function (uri) { return Plug.libriScansiona({ uri: uri }); },
+    dati: function (voci) { return Plug.libriDati({ voci: voci }).then(function (r) { return r && r.dati || {}; }); },
+    copertina: function (uri, nome) { return Plug.libriCopertina({ uri: uri, nome: nome }).then(function (r) { return r && r.cop || ''; }, function () { return ''; }); }
+  };
+  // browser: cartelle e file finti dati dalle prove (window._libriFinti = { uri: { voci, immagini, dati } })
+  var F = function () { return window._libriFinti || {}; };
+  return {
+    cartella: function () { return window._cartellaScelta ? Promise.resolve(window._cartellaScelta) : Promise.reject(new Error('annullato')); },
+    permessi: function () { return Promise.resolve(Object.keys(F())); },
+    togli: function (uri) { window._cartellaTolta = uri; return Promise.resolve(); },
+    scansiona: function (uri) { var c = F()[uri]; return c ? Promise.resolve({ voci: c.voci, immagini: c.immagini || [] }) : Promise.reject(new Error('permesso')); },
+    dati: function (voci) {
+      var r = {};
+      voci.forEach(function (v) { var x = null; Object.keys(F()).forEach(function (k) { var d = F()[k].dati || {}; if (d[v.uri]) x = d[v.uri]; }); r[v.uri] = x || { dur: 600 }; });
+      return Promise.resolve(r);
+    },
+    copertina: function (uri) { return Promise.resolve(uri); }
   };
 })();
 

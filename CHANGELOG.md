@@ -4,6 +4,7 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+- New Audiobooks section, modelled on Voice: pick a folder (one book, every folder is a book, or folders are authors, with a suggestion), chapters from the files in natural order, cover from the folder or the file, library in grid or list with Current / Not started / Completed, search including chapters, player with chapters, speed and skip silence per book, bookmarks, auto rewind, hidden books
 - Playlists, from the Queue: smart (podcasts, played state, release date, length, downloaded only, order) and manual (add from the episode menu); play all or add to the queue
 - Long-press the app icon: Resume, Queue, favourite radio
 - Themed icon on Android 13+

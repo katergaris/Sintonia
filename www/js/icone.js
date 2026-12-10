@@ -1,6 +1,7 @@
 /* Icone a tratto 24x24 (le stesse dei mockup). */
 'use strict';
 var ICONE = {
+  meno: '<path d="M5 12h14"/>',
   filtro: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   freccia: '<path d="M9 5l7 7-7 7"/>',
   playlist: '<path d="M4 6h12M4 11h12M4 16h7"/><path d="M17 13v7l4-2.5z" fill="currentColor"/>',
