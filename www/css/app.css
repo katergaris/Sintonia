@@ -51,6 +51,16 @@ img { display: block; }
 .sostieni-pod .btn { text-decoration: none; }
 h4.stagione { margin: 18px 0 4px; font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink2); }
 .note-st { font-size: 13px; font-weight: 700; color: var(--ink2); margin-bottom: 10px; }
+.stat-big { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 14px; }
+.stat-big b { font-size: 34px; font-weight: 800; letter-spacing: -.02em; }
+.stat-big span, .stat-due span { color: var(--ink2); font-size: 13.5px; font-weight: 600; }
+.stat-due { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.stat-due > div { background: var(--carta2); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.stat-due b { font-size: 19px; font-weight: 800; }
+.stat-barre { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 120px; margin-bottom: 8px; }
+.stat-barre .b { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
+.stat-barre i { display: block; width: 100%; max-width: 28px; border-radius: 6px 6px 3px 3px; background: var(--arancio); }
+.stat-barre span { font-size: 12px; font-weight: 700; color: var(--ink2); }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; height: 36px; padding: 0 14px; border-radius: 18px; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; border: 1.5px solid var(--linea); white-space: nowrap; }

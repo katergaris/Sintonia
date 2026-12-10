@@ -17,6 +17,14 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Statistiche|Statistics|Estadísticas|Statistiques|Statistiken
+di ascolto dal|listened since|de escucha desde el|d'écoute depuis le|gehört seit
+Questa settimana|This week|Esta semana|Cette semaine|Diese Woche
+Questo mese|This month|Este mes|Ce mois-ci|Diesen Monat
+Tempo risparmiato|Time saved|Tiempo ahorrado|Temps gagné|Gesparte Zeit
+Velocità e silenzi|Speed and silences|Velocidad y silencios|Vitesse et silences|Tempo und Stille
+Per sezione|By section|Por sección|Par section|Nach Bereich
+Podcast più ascoltati|Most played podcasts|Pódcasts más escuchados|Podcasts les plus écoutés|Meistgehörte Podcasts
 Ospite|Guest|Invitado|Invité|Gast
 Conduce|Host|Presenta|Animateur|Moderation
 Sostieni il podcast|Support the podcast|Apoya el pódcast|Soutenir le podcast|Podcast unterstützen

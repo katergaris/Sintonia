@@ -36,6 +36,7 @@ var Lettore = (function () {
       ferma: function () { return Plug.ferma(); },
       stato: function () { return Plug.leggiStato(); },
       // posizioni delle puntate salvate dal servizio (anche ad app chiusa o uccisa dal sistema)
+      statistiche: function () { return Plug.statistiche().then(function (r) { return r && r.lista || []; }, function () { return []; }); },
       posizioni: function () { return Plug.posizioni().then(function (r) { return r && r.lista || []; }, function () { return []; }); },
       posizioniLette: function (fatti) { return Plug.posizioniLette({ fatti: fatti }).catch(function () {}); },
       // musica: elenco gestito da Media3
@@ -118,6 +119,7 @@ var Lettore = (function () {
     },
     ferma: function () { a.pause(); a.removeAttribute('src'); idCorr = null; mus = null; return Promise.resolve(); },
     stato: function () { return Promise.resolve(st()); },
+    statistiche: function () { var l = window._statNative || []; window._statNative = []; return Promise.resolve(l); },
     posizioni: function () { return Promise.resolve(window._posNative || []); },
     posizioniLette: function (fatti) { window._posLette = fatti; window._posNative = []; return Promise.resolve(); },
     caricaMusica: function (o) {

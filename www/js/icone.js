@@ -1,6 +1,7 @@
 /* Icone a tratto 24x24 (le stesse dei mockup). */
 'use strict';
 var ICONE = {
+  grafico: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
   batteria: '<rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21.5 10.5v3"/><path d="M7 10v4M10.5 10v4"/>',
   play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
   pausa: '<rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/>',

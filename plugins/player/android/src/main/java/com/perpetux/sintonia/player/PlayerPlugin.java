@@ -400,6 +400,27 @@ public class PlayerPlugin extends Plugin {
         });
     }
 
+    // ---------- statistiche d'ascolto contate dal servizio ----------
+
+    /** Voci "giorno|id" -> [ms audio, ms veri], tolte dal telefono una volta lette (l'app le somma nei suoi dati). */
+    @PluginMethod
+    public void statistiche(PluginCall call) {
+        JSArray l = new JSArray();
+        for (java.util.Map.Entry<String, ?> en : PlaybackService.prendiStat(getContext()).entrySet()) {
+            String[] k = en.getKey().split("\\|", 2), v = String.valueOf(en.getValue()).split(",");
+            if (k.length < 2 || v.length < 2) continue;
+            try {
+                JSObject o = new JSObject();
+                o.put("giorno", k[0]); o.put("id", k[1]);
+                o.put("audio", Long.parseLong(v[0]) / 1000.0); o.put("vero", Long.parseLong(v[1]) / 1000.0);
+                l.put(o);
+            } catch (NumberFormatException ignorata) { }
+        }
+        JSObject r = new JSObject();
+        r.put("lista", l);
+        call.resolve(r);
+    }
+
     // ---------- posizioni salvate dal servizio ----------
 
     @PluginMethod
