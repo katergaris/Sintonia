@@ -216,6 +216,34 @@ await prova('Rifiniture', async () => {
   await js(() => { const p = Object.keys(S.podcast)[1]; apri({ tipo: 'podcast', id: p }); }); await aspetta(1500); foto('podcast-tinta'); sh('input keyevent 4'); await aspetta(700);
   await js(() => { const c = S.ordine.find(o => o.t === 'c'); if (c) c.dim = 'larga'; render(); vista.scrollTop = 0; }); await aspetta(800); foto('cartella-larga');
 });
+await prova('Audiolibri e novità native', async () => {
+  // libro con due file in streaming dal server di prova (la scelta della cartella di Android non si automatizza)
+  await js(() => {
+    window._tp = 0; Lettore.on('timerProlungato', () => { window._tp++; });
+    S.libri.bT = { id: 'bT', src: 'tel', cart: 'x', titolo: 'Libro di prova', autore: 'Autore A', file: [{ uri: 'http://127.0.0.1:8765/audio/lungo.mp3?l=1', nome: 'Primo', dur: 600 }, { uri: 'http://127.0.0.1:8765/audio/capitoli.mp3?l=2', nome: 'Secondo', dur: 0 }], pos: { i: 0, t: 0 }, gruppo: 'nuovo', segni: [] };
+    ascoltaLibro('bT');
+  });
+  v('libro: parte il primo file', await fino(() => playing && Lettore.stato().then(s => s.id === 'bT:0' && s.pos > 1), 20000), await js(() => Lettore.stato()));
+  v('libro: sessione multimediale col titolo del capitolo', /Primo/.test(media().descr) || /Libro di prova/.test(media().grezzo), media().descr);
+  await js(() => vaiCapitolo(1, 5)); 
+  v('libro: capitolo 2 dal nativo', await fino(() => Lettore.stato().then(s => s.id === 'bT:1' && s.pos >= 5), 15000), await js(() => Lettore.stato()));
+  await aspetta(7000);
+  const pos = await js(() => Lettore.posizioni());
+  v('libro: posizione salvata dal servizio con l\'indice del file', pos.some(x => x.id === 'bT' && x.i === 1 && x.pos > 5), pos);
+  const st = await js(() => Lettore.statistiche());
+  v('statistiche: ascolto contato dal servizio', st.some(x => /^bT:/.test(x.id) && x.vero >= 4), st);
+  // timer a fine capitolo: pausa a una posizione precisa
+  const fino_ = await js(() => Lettore.stato().then(s => { Lettore.timer(0, false, s.pos + 4); return s.pos + 4; }));
+  v('timer a fine capitolo: pausa lì', await fino(() => !playing, 15000) && (await js(() => Lettore.stato().then(s => s.pos))) >= fino_ - 1, await js(() => Lettore.stato()));
+  // scuoti per prolungare: timer di 1 minuto, accelerometro dell'emulatore scosso
+  await js(() => { Lettore.play(); Lettore.timer(1, false); }); await aspetta(1500);
+  adb('emu sensor set acceleration 0:40:9.8'); await aspetta(400); adb('emu sensor set acceleration 0:0:9.8'); await aspetta(1500);
+  v('scuoti: timer prolungato', await fino(() => window._tp > 0, 5000), await js(() => window._tp));
+  await js(() => Lettore.timer(0, false));
+  const sc = sh('dumpsys shortcut');
+  v('scorciatoie dell\'icona registrate', /riprendi|coda/.test(sc.slice(sc.indexOf(PK), sc.indexOf(PK) + 20000)), sc.length);
+  await js(() => { Lettore.pausa(); delete S.libri.bT; S.libroOra = null; salvaStato(); renderMini(); });
+});
 await prova('Rete che cade', async () => {
   await cmd('lento=20000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Sei'); window._n = S.ep[p.id][0].id; ascolta(_n); }); v('parte in streaming', await fino(() => playing && puntata(_n).pos > 1, 20000)); await cmd('audioGiu=1'); await js(() => Lettore.vai(400)); await aspetta(15000); foto('rete-giu'); const giu = await js(() => [playing, inCarica, puntata(_n).pos]); await cmd('audioGiu=0&lento=0'); await aspetta(1500);
   await js(() => AZ.pp()); v('torna la rete: il tasto play riparte dallo stesso punto', await fino(() => playing && puntata(_n).pos > 395 && puntata(_n).pos < 440, 15000), [giu, await js(() => [playing, inCarica, puntata(_n).pos])]);
