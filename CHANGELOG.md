@@ -4,6 +4,8 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+- Google Drive: a spinner shows while syncing (automatic rounds too); turning sync on shows progress until Google answers, and turns back off with the reason if it fails
+- Play shows a spinner from the tap until the audio actually starts (episode rows, mini player, player)
 - New-episode check can run every 15 or 30 minutes too (Other → Notifications), and skips feeds that haven't changed
 - Cleaner status bar icon for playback, downloads and new-episode notifications
 

@@ -185,9 +185,14 @@ function btnDl(e) {
   return '<button class="ib" data-a="dl" data-id="' + e.id + '">' + I('scarica', 22) + '</button>';
 }
 function btnPlay(e) {
-  var ora = suonaEp(e.id);
-  return '<button class="ib play" data-a="playEp" data-id="' + e.id + '">' + I(ora ? 'pausa' : 'play', 18) + '</button>';
+  return '<button class="ib play" data-a="playEp" data-id="' + e.id + '">' + iconaPlayEp(e.id, 18) + '</button>';
 }
+/* tasto play di una puntata: rotellina dal tocco finché l'audio parte, poi pausa */
+function iconaPlayEp(eid, misura) {
+  if (suonaEp(eid) && inCarica) return '<div class="carica piccola"></div>';
+  return I(suonaEp(eid) ? 'pausa' : 'play', misura);
+}
+function inPartenza() { playing = true; inCarica = true; aggiornaPlay(); }
 function infoEp(e) {
   var s = [dataBreve(e.data)];
   if (!e.ascoltata && e.pos > 5 && e.dur > e.pos + 30) s.push('<span class="ar">−' + durataBreve(e.dur - e.pos) + '</span>');
@@ -799,7 +804,7 @@ function renderLettore() {
     : '<div class="lt-corpo" id="lt-corpo" data-v="' + V.lt + '">' + corpoLettore(e) + '</div>') +
     '<div class="lt-barra" id="lt-barra"><div class="bg"></div><div class="fg" id="lt-fg" style="width:' + perc + '%"></div><div class="pal" id="lt-pal" style="left:' + perc + '%"></div></div>' +
     '<div class="lt-tempi"><span id="lt-pos">' + durata(e.pos) + '</span><span id="lt-rest">−' + durata(Math.max(0, (e.dur || 0) - e.pos)) + '</span></div>' +
-    '<div class="lt-ctrl"><button class="s" data-a="indietroS">' + Isalto(-1, S.imp.indietro, 42) + '</button><button class="g" data-a="pp" id="lt-pp">' + I(playing ? 'pausa' : 'play', 36) + '</button><button class="s" data-a="avantiS">' + Isalto(1, S.imp.avanti, 42) + '</button></div>' +
+    '<div class="lt-ctrl"><button class="s" data-a="indietroS">' + Isalto(-1, S.imp.indietro, 42) + '</button><button class="g" data-a="pp" id="lt-pp">' + tastoPP(36) + '</button><button class="s" data-a="avantiS">' + Isalto(1, S.imp.avanti, 42) + '</button></div>' +
     (V.lt !== 'ascolto' ? '' : '<div class="lt-extra"><button class="' + (velAttuale(e) !== 1 ? 'on' : '') + '" data-a="fVel"><b>' + fmtVel(velAttuale(e)) + '</b>' + T('Velocità') + '</button>' +
     '<button class="' + (tm ? 'on' : '') + '" data-a="fTimer"><b id="lt-timer">' + (tm || I('luna', 22)) + '</b>' + T('Timer') + '</button>' +
     '<button class="' + (S.imp.silenzi ? 'on' : '') + '" data-a="silenzi"><b>' + I('silenzio', 22) + '</b>' + T('Silenzi') + '</button>' +
@@ -842,10 +847,10 @@ function prepara(e, play, pos) {
   var p = S.podcast[e.pid] || {}, imp = impPod(e.pid);
   var start = pos != null ? pos : e.pos || 0;
   if (!start && imp.inizio) start = imp.inizio;
-  inCarica = play;
+  if (play) inPartenza(); else inCarica = false;
   return Lettore.carica({ id: e.id, url: e.file || e.url, titolo: e.titolo, autore: p.titolo || '', img: e.img || p.img || '', pos: start, vel: velAttuale(e), play: play })
     .then(function () { voceForte(); return Lettore.silenzi(!!S.imp.silenzi); })
-    .catch(function (err) { toast(T('Riproduzione non riuscita')); console.error(err); });
+    .catch(function (err) { playing = false; inCarica = false; aggiornaPlay(); toast(T('Riproduzione non riuscita')); console.error(err); });
 }
 function ascolta(eid, pos) {
   var e = puntata(eid);
@@ -880,8 +885,10 @@ Lettore.on('stato', function (d) {
   if (musicaStato(d)) return;
   var e = S.corrente && puntata(S.corrente);
   if (!e || (d.id && d.id !== e.id)) return;
-  var cambiato = d.playing !== playing || !!d.caricamento !== inCarica;
-  playing = !!d.playing; inCarica = !!d.caricamento;
+  // come radio e musica conta playWhenReady (vuole), non solo "suona davvero": dal tocco alla partenza c'è la rotellina
+  var p = (d.vuole != null ? !!d.vuole : !!d.playing) && !d.finito, c = !!d.caricamento && p;
+  var cambiato = p !== playing || c !== inCarica;
+  playing = p; inCarica = c;
   if (d.pos != null && (d.playing || d.pos > 0)) { e.pos = d.pos; e.posT = Date.now(); }
   if (d.dur) { e.dur = d.dur; assicuraCapitoli(e); }
   if (d.playing && saltaCapitoli(e)) return;
@@ -901,10 +908,9 @@ function aggiornaPlay() {
   if (S.radioOra) aggiornaRadio();
   if (S.musicaOra) aggiornaMusica();
   renderMini();
-  if (!S.radioOra && !S.musicaOra && $('#lettore').classList.contains('aperto')) { var b = $('#lt-pp'); if (b) b.innerHTML = I(playing ? 'pausa' : 'play', 36); aggiornaTempo(); }
+  if (!S.radioOra && !S.musicaOra && $('#lettore').classList.contains('aperto')) { var b = $('#lt-pp'); if (b) b.innerHTML = tastoPP(36); aggiornaTempo(); }
   document.querySelectorAll('[data-a="playEp"]').forEach(function (b) {
-    var ora = suonaEp(b.dataset.id);
-    b.innerHTML = I(ora ? 'pausa' : 'play', b.classList.contains('play-t') ? 22 : 18);
+    b.innerHTML = iconaPlayEp(b.dataset.id, b.classList.contains('play-t') ? 22 : 18);
   });
 }
 
@@ -1510,7 +1516,7 @@ var AZ = {
   ep: function (el) { foglioEp(el.dataset.id); },
   playEp: function (el) {
     var id = el.dataset.id;
-    var fai = function () { if (id === S.corrente && !S.radioOra && !S.musicaOra) { if (playing) Lettore.pausa(); else Lettore.play(); } else ascolta(id); };
+    var fai = function () { if (id === S.corrente && !S.radioOra && !S.musicaOra) { if (playing) Lettore.pausa(); else { inPartenza(); Lettore.play(); } } else ascolta(id); };
     if (el.dataset.chiudi) chiudiFoglio().then(fai); else fai();
   },
   dl: function (el) {
@@ -1571,7 +1577,7 @@ var AZ = {
     if (S.musicaOra) { ppMusica(); return; }
     var e = S.corrente && puntata(S.corrente); if (!e) return;
     if (playing) Lettore.pausa();
-    else Lettore.stato().then(function (st) { if (st && st.id === e.id) Lettore.play(); else prepara(e, true); });
+    else { inPartenza(); Lettore.stato().then(function (st) { if (st && st.id === e.id) Lettore.play(); else prepara(e, true); }); }
   },
   apriLettore: function () { V.lt = 'ascolto'; renderLettore(); $('#lettore').classList.add('aperto'); apriStrato('lettore'); },
   chiudiLettore: function () { chiudiStrato('lettore'); },
