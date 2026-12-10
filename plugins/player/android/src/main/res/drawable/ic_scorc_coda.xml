@@ -1,0 +1,6 @@
+<!-- scorciatoia "Coda" -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FFE2531F" android:pathData="M24,0A24,24 0 1,1 23.99,0Z"/>
+    <path android:strokeColor="#FFFFF4E6" android:strokeWidth="2.6" android:strokeLineCap="round" android:pathData="M14,17L30,17M14,24L30,24M14,31L23,31"/>
+    <path android:fillColor="#FFFFF4E6" android:pathData="M27,28L27,34L33,31Z"/>
+</vector>

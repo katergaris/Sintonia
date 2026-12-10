@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0">
+<channel>
+  <title>Podcast Venti</title>
+  <itunes:author>Autore A</itunes:author>
+  <description>Un podcast inventato con i tag di Podcasting 2.0.</description>
+  <podcast:locked>yes</podcast:locked>
+  <podcast:funding url="https://example.com/sostieni">Offrici un caffè</podcast:funding>
+  <podcast:funding url="javascript:alert(1)">Non valido</podcast:funding>
+  <podcast:person role="host" img="https://example.com/a.jpg" href="https://example.com/a">Persona A</podcast:person>
+  <item>
+    <title>Seconda stagione, prima puntata</title><guid>p20-3</guid><pubDate>Wed, 03 Dec 2025 08:00:00 GMT</pubDate>
+    <enclosure url="http://127.0.0.1:8765/prove/dati/a1.wav" type="audio/wav" length="1000"/>
+    <podcast:season name="Il ritorno">2</podcast:season><podcast:episode>1</podcast:episode>
+    <podcast:person role="guest">Persona B</podcast:person>
+    <podcast:transcript url="https://example.com/t.vtt" type="text/vtt" language="it"/>
+  </item>
+  <item>
+    <title>Prima stagione, seconda puntata</title><guid>p20-2</guid><pubDate>Tue, 02 Dec 2025 08:00:00 GMT</pubDate>
+    <enclosure url="http://127.0.0.1:8765/prove/dati/a1.wav" type="audio/wav" length="1000"/>
+    <itunes:season>1</itunes:season><itunes:episode>2</itunes:episode>
+  </item>
+  <item>
+    <title>Prima stagione, prima puntata</title><guid>p20-1</guid><pubDate>Mon, 01 Dec 2025 08:00:00 GMT</pubDate>
+    <enclosure url="http://127.0.0.1:8765/prove/dati/a1.wav" type="audio/wav" length="1000"/>
+    <itunes:season>1</itunes:season><itunes:episode>1</itunes:episode>
+  </item>
+</channel>
+</rss>

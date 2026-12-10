@@ -97,7 +97,12 @@ public class PlayerPlugin extends Plugin {
     private ListenableFuture<MediaController> futuro;
     private final List<Consumer<MediaController>> inAttesa = new ArrayList<>();
     private Runnable battito;
-    private Runnable timer;
+    private Runnable timer, finoA, fineScossa;
+    private int timerMinuti;          // durata scelta: scuotendo il telefono si riparte da qui
+    private long timerScattato, ultimaScossa;
+    private boolean scuoti;
+    private android.hardware.SensorEventListener scossa;
+    private static final long FINESTRA_SCOSSA = 5 * 60_000L; // dopo la pausa del timer, scuotendo si riprende
 
     private final ExecutorService poolCopertine = Executors.newFixedThreadPool(3);
 
@@ -106,6 +111,12 @@ public class PlayerPlugin extends Plugin {
     private JSObject avvisoInAttesa;
 
     private static JSObject avvisoDa(Intent i) {
+        if (i != null && i.getStringExtra("sintonia_scorciatoia") != null) {
+            JSObject o = new JSObject();
+            o.put("scorciatoia", i.getStringExtra("sintonia_scorciatoia"));
+            i.removeExtra("sintonia_scorciatoia");
+            return o;
+        }
         if (i == null || i.getStringExtra("sintonia_pid") == null) return null;
         JSObject o = new JSObject();
         o.put("pid", i.getStringExtra("sintonia_pid"));
@@ -120,6 +131,33 @@ public class PlayerPlugin extends Plugin {
         super.handleOnNewIntent(intent);
         JSObject a = avvisoDa(intent);
         if (a != null) notifyListeners("avviso", a, true);
+    }
+
+    /** Scorciatoie dalla pressione lunga sull'icona: [{id: riprendi|coda|radio, corto, lungo}] (dinamiche: niente manifest). */
+    @PluginMethod
+    public void scorciatoie(PluginCall call) {
+        try {
+            com.getcapacitor.JSArray voci = call.getArray("voci", new com.getcapacitor.JSArray());
+            List<androidx.core.content.pm.ShortcutInfoCompat> l = new ArrayList<>();
+            Context c = getContext();
+            for (int k = 0; k < voci.length() && k < 4; k++) {
+                org.json.JSONObject v = voci.getJSONObject(k);
+                String id = v.getString("id");
+                Intent i = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+                if (i == null) continue;
+                i.setAction(Intent.ACTION_VIEW);
+                i.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+                i.putExtra("sintonia_scorciatoia", id);
+                int icona = "coda".equals(id) ? R.drawable.ic_scorc_coda : "radio".equals(id) ? R.drawable.ic_scorc_radio : R.drawable.ic_scorc_play;
+                l.add(new androidx.core.content.pm.ShortcutInfoCompat.Builder(c, id)
+                        .setShortLabel(v.optString("corto", id))
+                        .setLongLabel(v.optString("lungo", v.optString("corto", id)))
+                        .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(c, icona))
+                        .setIntent(i).setRank(k).build());
+            }
+            androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(c, l);
+            call.resolve();
+        } catch (Exception e) { call.reject(e.getMessage()); }
     }
 
     @PluginMethod
@@ -155,8 +193,9 @@ public class PlayerPlugin extends Plugin {
             if (pod == null || pod.length() == 0) {
                 wm.cancelUniqueWork("sintonia-controllo");
             } else {
-                int ore = Math.max(1, call.getInt("ore", 1));
-                PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(ControlloWorker.class, ore, TimeUnit.HOURS)
+                // Android non scende sotto i 15 minuti per un lavoro periodico
+                int minuti = Math.max(15, call.getInt("minuti", 60 * Math.max(1, call.getInt("ore", 1))));
+                PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(ControlloWorker.class, minuti, TimeUnit.MINUTES)
                         .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                         .build();
                 wm.enqueueUniquePeriodicWork("sintonia-controllo", ExistingPeriodicWorkPolicy.UPDATE, req);
@@ -214,6 +253,7 @@ public class PlayerPlugin extends Plugin {
     @Override
     public void load() {
         consensoDrive = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::consensoDriveFinito);
+        accessoVecchio = getActivity().registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::accessoVecchioFinito);
         consensoScrittura = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::scritturaConcessa);
         avvisoInAttesa = avvisoDa(getActivity().getIntent());
         ScaricaWorker.ascolto = o -> notifyListeners("download", o);
@@ -393,6 +433,27 @@ public class PlayerPlugin extends Plugin {
         });
     }
 
+    // ---------- statistiche d'ascolto contate dal servizio ----------
+
+    /** Voci "giorno|id" -> [ms audio, ms veri], tolte dal telefono una volta lette (l'app le somma nei suoi dati). */
+    @PluginMethod
+    public void statistiche(PluginCall call) {
+        JSArray l = new JSArray();
+        for (java.util.Map.Entry<String, ?> en : PlaybackService.prendiStat(getContext()).entrySet()) {
+            String[] k = en.getKey().split("\\|", 2), v = String.valueOf(en.getValue()).split(",");
+            if (k.length < 2 || v.length < 2) continue;
+            try {
+                JSObject o = new JSObject();
+                o.put("giorno", k[0]); o.put("id", k[1]);
+                o.put("audio", Long.parseLong(v[0]) / 1000.0); o.put("vero", Long.parseLong(v[1]) / 1000.0);
+                l.put(o);
+            } catch (NumberFormatException ignorata) { }
+        }
+        JSObject r = new JSObject();
+        r.put("lista", l);
+        call.resolve(r);
+    }
+
     // ---------- posizioni salvate dal servizio ----------
 
     @PluginMethod
@@ -527,6 +588,58 @@ public class PlayerPlugin extends Plugin {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(i);
         call.resolve();
+    }
+
+    // ---------- download ad app chiusa: HyperOS/MIUI chiudono tutto togliendo l'app dai recenti ----------
+
+    static boolean eXiaomi() {
+        String m = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase(java.util.Locale.ROOT);
+        return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco");
+    }
+
+    /** Telefono Xiaomi? Batteria già senza ottimizzazione per Sintonia? */
+    @PluginMethod
+    public void sfondo(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("xiaomi", eXiaomi());
+        boolean libera = true;
+        if (Build.VERSION.SDK_INT >= 23) {
+            android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            libera = pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        }
+        o.put("batteriaLibera", libera);
+        call.resolve(o);
+    }
+
+    private boolean prova(Intent i) {
+        try {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
+    /** tipo: "autoavvio" (solo Xiaomi) o "batteria"; se la schermata non esiste si aprono le informazioni dell'app. */
+    @PluginMethod
+    public void apriSfondo(PluginCall call) {
+        String tipo = call.getString("tipo", "batteria"), pkg = getContext().getPackageName();
+        boolean fatto = false;
+        if ("autoavvio".equals(tipo)) {
+            fatto = prova(new Intent().setComponent(new android.content.ComponentName("com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity")));
+        } else if (eXiaomi()) {
+            Intent i = new Intent().setComponent(new android.content.ComponentName("com.miui.powerkeeper",
+                    "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"));
+            i.putExtra("package_name", pkg);
+            i.putExtra("package_label", getContext().getApplicationInfo().loadLabel(getContext().getPackageManager()));
+            fatto = prova(i);
+        } else if (Build.VERSION.SDK_INT >= 23) {
+            fatto = prova(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+        }
+        if (!fatto) prova(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)));
+        JSObject o = new JSObject();
+        o.put("diretta", fatto);
+        call.resolve(o);
     }
 
     /** Brani del telefono (MediaStore, solo quelli segnati come musica). */
@@ -801,6 +914,24 @@ public class PlayerPlugin extends Plugin {
         conCtl(c -> { if (verso < 0) c.seekToPrevious(); else c.seekToNext(); call.resolve(); });
     }
 
+    // ---------- mance (solo versione del Play Store) ----------
+    private Donazioni donazioni;
+    private Donazioni donazioni() {
+        if (donazioni == null) donazioni = new Donazioni(getContext(), o -> notifyListeners("donazione", o, true));
+        return donazioni;
+    }
+
+    @PluginMethod
+    public void donazioniProdotti(PluginCall call) {
+        donazioni().prodotti(l -> { JSObject r = new JSObject(); r.put("prodotti", l); call.resolve(r); });
+    }
+
+    @PluginMethod
+    public void donazioneCompra(PluginCall call) {
+        String id = call.getString("id", "");
+        donazioni().compra(getActivity(), id, ok -> { if (ok) call.resolve(); else call.reject("non disponibile"); });
+    }
+
     /** Proprietà di un brano (Auxio): percorso, formato, dimensione, bitrate, frequenza di campionamento. */
     @PluginMethod
     public void musicaProprieta(PluginCall call) {
@@ -915,21 +1046,100 @@ public class PlayerPlugin extends Plugin {
     @PluginMethod
     public void leggiStato(PluginCall call) { conCtl(c -> call.resolve(stato())); }
 
-    /** Timer di spegnimento: minuti > 0 mette in pausa dopo N minuti; fine=true alla fine della puntata. */
+    /** Timer di spegnimento: minuti > 0 mette in pausa dopo N minuti; fine=true alla fine della puntata;
+     *  finoA >= 0 = pausa quando la posizione arriva lì (fine del capitolo, in secondi); scuoti = scuotendo si riparte. */
     @PluginMethod
     public void timer(PluginCall call) {
         int minuti = call.getInt("minuti", 0);
         boolean fine = call.getBoolean("fine", false);
+        double fino = call.getDouble("finoA", -1.0);
+        boolean sc = call.getBoolean("scuoti", true);
         conCtl(c -> {
-            if (timer != null) main.removeCallbacks(timer);
-            timer = null;
+            fermaTimer();
             if (PlaybackService.player != null) PlaybackService.player.setPauseAtEndOfMediaItems(fine);
-            if (minuti > 0) {
-                timer = () -> { if (ctl != null) ctl.pause(); timer = null; notifyListeners("timer", new JSObject()); };
-                main.postDelayed(timer, minuti * 60_000L);
+            timerMinuti = minuti; scuoti = sc; timerScattato = 0;
+            if (minuti > 0) avviaTimer(minuti);
+            if (fino >= 0 && ctl.getCurrentMediaItem() != null) {
+                String id = ctl.getCurrentMediaItem().mediaId;
+                long fineMs = (long) (fino * 1000);
+                finoA = new Runnable() {
+                    @Override public void run() {
+                        if (ctl == null || ctl.getCurrentMediaItem() == null || !id.equals(ctl.getCurrentMediaItem().mediaId)) { finoA = null; return; }
+                        if (ctl.getCurrentPosition() >= fineMs - 250) {
+                            ctl.pause(); finoA = null; notifyListeners("timer", new JSObject());
+                            return;
+                        }
+                        main.postDelayed(this, 400);
+                    }
+                };
+                main.post(finoA);
             }
+            aggiornaScossa();
             call.resolve();
         });
+    }
+
+    private void fermaTimer() {
+        if (timer != null) main.removeCallbacks(timer);
+        if (finoA != null) main.removeCallbacks(finoA);
+        if (fineScossa != null) main.removeCallbacks(fineScossa);
+        timer = null; finoA = null; fineScossa = null; timerMinuti = 0; timerScattato = 0;
+        aggiornaScossa();
+    }
+
+    private void avviaTimer(int minuti) {
+        if (timer != null) main.removeCallbacks(timer);
+        if (fineScossa != null) main.removeCallbacks(fineScossa);
+        timerScattato = 0;
+        timer = () -> {
+            if (ctl != null) ctl.pause();
+            timer = null; timerScattato = System.currentTimeMillis();
+            notifyListeners("timer", new JSObject());
+            fineScossa = () -> { fineScossa = null; timerScattato = 0; aggiornaScossa(); };
+            main.postDelayed(fineScossa, FINESTRA_SCOSSA);
+        };
+        main.postDelayed(timer, minuti * 60_000L);
+    }
+
+    /** L'accelerometro si ascolta solo mentre il timer a minuti è attivo (o appena scattato). */
+    private void aggiornaScossa() {
+        boolean serve = scuoti && timerMinuti > 0 && (timer != null || timerScattato > 0);
+        android.hardware.SensorManager sm = (android.hardware.SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+        if (sm == null) return;
+        if (serve && scossa == null) {
+            android.hardware.Sensor acc = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+            if (acc == null) return;
+            scossa = new android.hardware.SensorEventListener() {
+                @Override public void onSensorChanged(android.hardware.SensorEvent e) {
+                    double g = Math.sqrt(e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]) / 9.81;
+                    long ora = System.currentTimeMillis();
+                    if (g < 2.5 || ora - ultimaScossa < 1500) return;
+                    ultimaScossa = ora;
+                    prolunga();
+                }
+                @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
+            };
+            sm.registerListener(scossa, acc, android.hardware.SensorManager.SENSOR_DELAY_UI);
+        } else if (!serve && scossa != null) {
+            sm.unregisterListener(scossa);
+            scossa = null;
+        }
+    }
+
+    private void prolunga() {
+        if (timerMinuti <= 0 || ctl == null) return;
+        boolean riprendi = timer == null && timerScattato > 0;
+        avviaTimer(timerMinuti);
+        if (riprendi) ctl.play();
+        aggiornaScossa();
+        try {
+            android.os.Vibrator v = (android.os.Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createOneShot(60, android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+        } catch (Exception ignored) { }
+        JSObject o = new JSObject();
+        o.put("minuti", timerMinuti);
+        o.put("ripreso", riprendi);
+        notifyListeners("timerProlungato", o);
     }
 
     // ---------- download ----------
@@ -1136,15 +1346,99 @@ public class PlayerPlugin extends Plugin {
                     consensoDrive.launch(new IntentSenderRequest.Builder(r.getPendingIntent().getIntentSender()).build());
                 } else rispondiDrive(call, r);
             })
-            .addOnFailureListener(e -> call.reject(e instanceof ApiException ? "google " + ((ApiException) e).getStatusCode() : String.valueOf(e.getMessage()), "errore"));
+            .addOnFailureListener(e -> {
+                // 8 = errore interno di Play services: capita con l'app del Play Store anche con il client giusto.
+                // Si riprova con il vecchio accesso Google (GoogleSignIn), che passa da un'altra strada.
+                if (e instanceof ApiException && ((ApiException) e).getStatusCode() == com.google.android.gms.common.api.CommonStatusCodes.INTERNAL_ERROR) {
+                    driveVecchio(call, interattivo, "google 8 " + dettaglio(e));
+                } else call.reject((e instanceof ApiException ? "google " + ((ApiException) e).getStatusCode() + " " : "") + dettaglio(e), "errore");
+            });
+    }
+
+    private static String dettaglio(Exception e) {
+        String m = e.getMessage();
+        if (m == null) return e.getClass().getSimpleName();
+        return m.length() > 160 ? m.substring(0, 160) : m;
+    }
+
+    // ---------- vecchio accesso Google (riserva quando authorize dà 8) ----------
+    private ActivityResultLauncher<Intent> accessoVecchio;
+    private PluginCall chiamataVecchio;
+    private String erroreNuovo;
+    private static final String SCOPE_DRIVE = "https://www.googleapis.com/auth/drive.appdata";
+
+    @SuppressWarnings("deprecation")
+    private com.google.android.gms.auth.api.signin.GoogleSignInClient clientVecchio() {
+        return com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(getActivity(),
+            new com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestEmail().requestScopes(new Scope(SCOPE_DRIVE)).build());
+    }
+
+    @SuppressWarnings("deprecation")
+    private void driveVecchio(PluginCall call, boolean interattivo, String errNuovo) {
+        com.google.android.gms.auth.api.signin.GoogleSignInAccount a = com.google.android.gms.auth.api.signin.GoogleSignIn.getLastSignedInAccount(getContext());
+        if (a != null && a.getAccount() != null && com.google.android.gms.auth.api.signin.GoogleSignIn.hasPermissions(a, new Scope(SCOPE_DRIVE))) {
+            tokenVecchio(call, a, errNuovo); return;
+        }
+        if (!interattivo) { call.reject("consenso", "consenso"); return; }
+        chiamataVecchio = call; erroreNuovo = errNuovo;
+        accessoVecchio.launch(clientVecchio().getSignInIntent());
+    }
+
+    @SuppressWarnings("deprecation")
+    private void accessoVecchioFinito(ActivityResult res) {
+        PluginCall call = chiamataVecchio; chiamataVecchio = null;
+        if (call == null) return;
+        try {
+            com.google.android.gms.auth.api.signin.GoogleSignInAccount a =
+                com.google.android.gms.auth.api.signin.GoogleSignIn.getSignedInAccountFromIntent(res.getData()).getResult(ApiException.class);
+            tokenVecchio(call, a, erroreNuovo);
+        } catch (ApiException e) {
+            int c = e.getStatusCode();
+            if (c == 12501) call.reject("annullato " + c, "annullato");
+            else call.reject("google " + c + " " + dettaglio(e) + " | " + erroreNuovo, "errore");
+        } catch (Exception e) { call.reject("annullato " + res.getResultCode() + " " + dettaglio(e) + " | " + erroreNuovo, "annullato"); }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void tokenVecchio(PluginCall call, com.google.android.gms.auth.api.signin.GoogleSignInAccount a, String errNuovo) {
+        new Thread(() -> {
+            try {
+                String t = GoogleAuthUtil.getToken(getContext(), a.getAccount(), "oauth2:" + SCOPE_DRIVE + " email");
+                JSObject o = new JSObject(); o.put("token", t); o.put("email", a.getEmail()); call.resolve(o);
+            } catch (Exception e) { call.reject("google " + dettaglio(e) + " | " + errNuovo, "errore"); }
+        }).start();
     }
 
     private void consensoDriveFinito(ActivityResult res) {
         PluginCall call = chiamataDrive; chiamataDrive = null;
         if (call == null) return;
-        if (res.getResultCode() != Activity.RESULT_OK || res.getData() == null) { call.reject("annullato", "annullato"); return; }
+        // Anche quando la finestra di Google si chiude senza OK, nell'intent c'è spesso il motivo vero (per esempio 10 =
+        // pacchetto o impronta non registrati): lo si legge prima di dire "annullato".
+        if (res.getData() == null) { call.reject("annullato " + res.getResultCode(), "annullato"); return; }
         try { rispondiDrive(call, Identity.getAuthorizationClient(getActivity()).getAuthorizationResultFromIntent(res.getData())); }
-        catch (ApiException e) { call.reject("google " + e.getStatusCode(), "errore"); }
+        catch (ApiException e) {
+            int c = e.getStatusCode();
+            if (c == com.google.android.gms.common.api.CommonStatusCodes.CANCELED || c == 12501) call.reject("annullato " + c, "annullato");
+            else call.reject("google " + c + " " + dettaglio(e), "errore");
+        }
+        catch (Exception e) { call.reject("annullato " + res.getResultCode() + " " + e.getClass().getSimpleName(), "annullato"); }
+    }
+
+    /**
+     * Spegnendo la sincronizzazione si toglie il permesso e l'account ricordato da Google: senza questo authorize riusa
+     * sempre il primo account scelto e non si può passare a un altro. Si usa GoogleSignIn (deprecato ma condivide lo
+     * stato con AuthorizationClient, che in questa versione non ha un modo per dimenticare l'account).
+     */
+    @PluginMethod
+    @SuppressWarnings("deprecation")
+    public void driveEsci(PluginCall call) {
+        String t = call.getString("token");
+        new Thread(() -> { try { if (t != null) GoogleAuthUtil.clearToken(getContext(), t); } catch (Exception ignored) {} }).start();
+        com.google.android.gms.auth.api.signin.GoogleSignInClient c = com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(getActivity(),
+            new com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestEmail().requestScopes(new Scope("https://www.googleapis.com/auth/drive.appdata")).build());
+        c.revokeAccess().addOnCompleteListener(a -> c.signOut().addOnCompleteListener(b -> call.resolve()));
     }
 
     /** Il token è stato rifiutato da Drive: lo si toglie dalla cache così authorize ne dà uno nuovo. */

@@ -47,5 +47,7 @@ dependencies {
     implementation "com.google.android.gms:play-services-auth:21.3.0"
     // scrittura dei tag nei file musicali (solo su richiesta, sezione Musica)
     implementation "net.jthink:jaudiotagger:3.0.1"
+    // mance nella versione del Play Store (Google Play Billing; nella versione di GitHub non si usa)
+    implementation "com.android.billingclient:billing:8.0.0"
     implementation "androidx.activity:activity:${project.hasProperty('androidxActivityVersion') ? rootProject.ext.androidxActivityVersion : '1.11.0'}"
 }

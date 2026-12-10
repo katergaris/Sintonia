@@ -12,11 +12,11 @@ if (NATIVO) {
 }
 
 var Lettore = (function () {
-  var asc = { stato: [], fine: [], errore: [], timer: [] };
+  var asc = { stato: [], fine: [], errore: [], timer: [], timerProlungato: [] };
   function emetti(t, d) { asc[t].forEach(function (f) { f(d); }); }
 
   if (Plug) {
-    ['stato', 'fine', 'errore', 'timer'].forEach(function (t) {
+    ['stato', 'fine', 'errore', 'timer', 'timerProlungato'].forEach(function (t) {
       try { Promise.resolve(Plug.addListener(t, function (d) { emetti(t, d); })).catch(function (e) { erroreNativo = String(e && e.message || e); }); }
       catch (e) { erroreNativo = String(e && e.message || e); }
     });
@@ -32,10 +32,11 @@ var Lettore = (function () {
       voce: function (on) { return Plug.voce({ on: on }); },
       capitoli: function (id) { return Plug.leggiCapitoli({ id: id }); },
       salti: function (i, a) { return Plug.salti({ indietro: i, avanti: a }); },
-      timer: function (min, fine) { return Plug.timer({ minuti: min || 0, fine: !!fine }); },
+      timer: function (min, fine, finoA) { return Plug.timer({ minuti: min || 0, fine: !!fine, finoA: finoA != null ? finoA : -1, scuoti: S.imp.scuoti !== false }); },
       ferma: function () { return Plug.ferma(); },
       stato: function () { return Plug.leggiStato(); },
       // posizioni delle puntate salvate dal servizio (anche ad app chiusa o uccisa dal sistema)
+      statistiche: function () { return Plug.statistiche().then(function (r) { return r && r.lista || []; }, function () { return []; }); },
       posizioni: function () { return Plug.posizioni().then(function (r) { return r && r.lista || []; }, function () { return []; }); },
       posizioniLette: function (fatti) { return Plug.posizioniLette({ fatti: fatti }).catch(function () {}); },
       // musica: elenco gestito da Media3
@@ -52,7 +53,7 @@ var Lettore = (function () {
   }
 
   // browser: <audio>; la musica simula l'elenco di Media3 (casuale, ripetizione)
-  var a = new Audio(), idCorr = null, tTimer = null, fineEp = false, mus = null; // mus = { l, i, casuale, ripeti, ordine }
+  var a = new Audio(), idCorr = null, tTimer = null, tFino = null, fineEp = false, mus = null; // mus = { l, i, casuale, ripeti, ordine }
   a.preload = 'auto';
   function st() {
     var o = { pronto: true, id: idCorr, pos: a.currentTime || 0, dur: isFinite(a.duration) ? a.duration : 0, playing: !a.paused, caricamento: a.readyState < 3 && !a.paused, vel: a.playbackRate };
@@ -92,6 +93,7 @@ var Lettore = (function () {
   });
   a.addEventListener('error', function () { emetti('errore', { errore: 'audio' }); });
   return {
+    _emetti: emetti, // solo nel browser: le prove simulano gli stati del lettore nativo
     on: function (t, f) { asc[t].push(f); },
     carica: function (o) {
       mus = null;
@@ -109,13 +111,15 @@ var Lettore = (function () {
     voce: function (on) { window._voce = on; return Promise.resolve(); },
     capitoli: function () { return Promise.resolve({ capitoli: window._capFile || [] }); },
     salti: function () { return Promise.resolve(); },
-    timer: function (min, fine) {
-      clearTimeout(tTimer); fineEp = !!fine;
+    timer: function (min, fine, finoA) {
+      clearTimeout(tTimer); clearInterval(tFino); fineEp = !!fine; window._timer = { min: min || 0, fine: !!fine, finoA: finoA != null ? finoA : -1 };
       if (min) tTimer = setTimeout(function () { a.pause(); emetti('timer', {}); }, min * 60000);
+      if (finoA != null && finoA >= 0) tFino = setInterval(function () { if (a.currentTime >= finoA - .25) { clearInterval(tFino); a.pause(); emetti('timer', {}); } }, 200);
       return Promise.resolve();
     },
     ferma: function () { a.pause(); a.removeAttribute('src'); idCorr = null; mus = null; return Promise.resolve(); },
     stato: function () { return Promise.resolve(st()); },
+    statistiche: function () { var l = window._statNative || []; window._statNative = []; return Promise.resolve(l); },
     posizioni: function () { return Promise.resolve(window._posNative || []); },
     posizioniLette: function (fatti) { window._posLette = fatti; window._posNative = []; return Promise.resolve(); },
     caricaMusica: function (o) {
@@ -268,7 +272,10 @@ var Sistema = (function () {
       controllaOra: function () { return Plug.controllaOra(); },
       temaSistema: function () { return Plug.temaSistema(); },
       barre: function (scuro) { return Plug.barre({ scuro: scuro }).catch(function () {}); },
-      testi: function (o) { return Plug.testi(o).catch(function () {}); }
+      testi: function (o) { return Plug.testi(o).catch(function () {}); },
+      scorciatoie: function (voci) { return Plug.scorciatoie({ voci: voci }).catch(function () {}); },
+      sfondo: function () { return Plug.sfondo().catch(function () { return { xiaomi: false, batteriaLibera: true }; }); },
+      apriSfondo: function (tipo) { return Plug.apriSfondo({ tipo: tipo }).catch(function () {}); }
     };
   }
   return {
@@ -276,7 +283,10 @@ var Sistema = (function () {
     onAvviso: function (f) { window._avviso = f; }, leggiAvviso: function () { return Promise.resolve(null); },
     permessoNotifiche: function () { return Promise.resolve(true); },
     impostaAvvisi: function (o) { window._ultimiAvvisi = o; return Promise.resolve(); }, controllaOra: function () { return Promise.resolve(); },
-    temaSistema: function () { return Promise.resolve({}); }, barre: function (s) { window._barre = s; return Promise.resolve(); }, testi: function (o) { window._testi = o; return Promise.resolve(); }
+    temaSistema: function () { return Promise.resolve({}); }, barre: function (s) { window._barre = s; return Promise.resolve(); }, testi: function (o) { window._testi = o; return Promise.resolve(); },
+    scorciatoie: function (voci) { window._scorciatoie = voci; return Promise.resolve(); },
+    sfondo: function () { return Promise.resolve(window._sfondo || { xiaomi: false, batteriaLibera: true }); },
+    apriSfondo: function (tipo) { window._sfondoAperto = tipo; return Promise.resolve(); }
   };
 })();
 
@@ -286,5 +296,24 @@ var Drive = {
     if (!(NATIVO && Plug)) return Promise.reject({ code: 'nondisponibile', message: 'nondisponibile' });
     return Plug.driveToken({ interattivo: !!interattivo });
   },
+  esci: function () { return NATIVO && Plug ? Plug.driveEsci({}).catch(function () {}) : Promise.resolve(); },
   scaduto: function (t) { return NATIVO && Plug ? Plug.driveTokenScaduto({ token: t }) : Promise.resolve(); }
 };
+
+/* Mance con Google Play Billing (solo versione del Play Store). Nel browser: prodotti finti per le prove. */
+var Donazioni = (function () {
+  var asc = [];
+  if (Plug) {
+    try { Promise.resolve(Plug.addListener('donazione', function (d) { asc.forEach(function (f) { f(d); }); })).catch(function () {}); } catch (e) {}
+    return {
+      prodotti: function () { return Plug.donazioniProdotti().then(function (r) { return r && r.prodotti || []; }, function () { return []; }); },
+      compra: function (id) { return Plug.donazioneCompra({ id: id }); },
+      on: function (f) { asc.push(f); }
+    };
+  }
+  return {
+    prodotti: function () { return Promise.resolve(window._donProdotti || [{ id: 'mancia_piccola', prezzo: '1,99 €' }, { id: 'mancia_grande', prezzo: '4,99 €' }]); },
+    compra: function (id) { window._donComprato = id; setTimeout(function () { asc.forEach(function (f) { f({ esito: window._donEsito || 'grazie', id: id }); }); }, 50); return Promise.resolve(); },
+    on: function (f) { asc.push(f); }
+  };
+})();

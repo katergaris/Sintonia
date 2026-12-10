@@ -8,7 +8,12 @@
 var SYNC_FILE = 'sintonia-sync.json';
 var SYNC_BLOCCHI = ['ordine', 'cartelle', 'coda', 'segnalibri', 'imp', 'radio', 'ordineR'];
 var SYNC_IMP_LOCALI = { sezione: 1, ultimoAgg: 1, sistemaNuove1: 1, sync: 1, syncEmail: 1, syncUltima: 1, zavorra: 1 };
-var syncInCorso = null, syncErrore = '';
+var syncInCorso = null, syncErrore = '', syncAccensione = false;
+/* rotellina accanto a "Google Drive" mentre sincronizza, anche nei giri automatici: si aggiorna solo il segno, senza ridisegnare */
+function syncSegno() {
+  var el = document.querySelector('.sync-segno');
+  if (el) el.classList.toggle('on', !!(syncInCorso || syncAccensione));
+}
 
 /* ---------- Drive (REST) ---------- */
 var Remoto = {
@@ -200,7 +205,8 @@ function sincronizza(motivo) {
     syncErrore = String(e && (e.message || e.code) || e);
     if (V.scheda === 'altro' && !V.pila.length) render();
     throw e;
-  }).finally(function () { syncInCorso = null; });
+  }).finally(function () { syncInCorso = null; syncSegno(); });
+  syncSegno();
   return syncInCorso;
 }
 function syncSenzaAgg(d) { var c = {}; for (var k in d) if (k !== 'agg') c[k] = d[k]; return c; }
@@ -212,7 +218,7 @@ function syncAccendi() {
     return sincronizza('accensione');
   });
 }
-function syncSpegni() { S.imp.sync = false; salvaStato(); return DB.scrivi('syncBase', null); }
+function syncSpegni() { S.imp.sync = false; S.imp.syncEmail = ''; Remoto._id = null; salvaStato(); return Drive.esci().then(function () { return DB.scrivi('syncBase', null); }); }
 
 /* quando: all'avvio, quando si torna nell'app, quando si esce e ogni 10 minuti con l'app aperta */
 var syncTimer = null;
@@ -226,17 +232,21 @@ document.addEventListener('visibilitychange', function () { if (S.imp.sync) sinc
 function syncRighe() {
   var on = !!S.imp.sync, quando = S.imp.syncUltima ? dataBreve(S.imp.syncUltima) + ' ' + new Date(S.imp.syncUltima).toTimeString().slice(0, 5) : T('Mai');
   return '<h3 class="sez">' + T('Sincronizzazione') + '</h3><div class="lista">' +
-    '<button class="voce" data-a="syncInt">' + I('nuvola', 22) + '<span class="t">Google Drive' + (on && S.imp.syncEmail ? '<small>' + esc(S.imp.syncEmail) + '</small>' : '') + '</span><span class="int' + (on ? ' on' : '') + '"></span></button>' +
+    '<button class="voce" data-a="syncInt">' + I('nuvola', 22) + '<span class="t">Google Drive' + (on && S.imp.syncEmail ? '<small>' + esc(S.imp.syncEmail) + '</small>' : '') + '</span>' +
+    '<span class="sync-segno' + (syncInCorso && !syncAccensione ? ' on' : '') + '"><span class="carica"></span></span>' +
+    (syncAccensione ? '<span class="int-attesa"><span class="carica"></span></span>' : '<span class="int' + (on ? ' on' : '') + '"></span>') + '</button>' +
     (on ? '<button class="voce" data-a="syncOra">' + I('aggiorna', 22) + '<span class="t">' + T('Sincronizza ora') + '</span><span class="v">' +
       (syncInCorso ? '…' : syncErrore ? T('Non riuscita') : quando) + '</span></button>' : '') + '</div>';
 }
 function syncMessaggio(e) {
-  var c = String(e && (e.code || e.message) || e);
+  var c = e && (e.code || e.message) ? (e.code || '') + ' ' + (e.message || '') : String(e);
   if (/consenso/.test(c)) return;
   // il codice tra parentesi serve a capire il motivo (10 = pacchetto o impronta SHA-1 non registrati nel progetto Google)
-  var cod = (/google (\d+)/.exec(c) || [])[1];
-  if (/annullato/.test(c)) { toast(T('Accesso a Google annullato')); return; }
-  toast((cod || /nondisponibile/.test(c) ? T('Accesso a Google non disponibile') : T('Sincronizzazione non riuscita')) + (cod ? ' (' + cod + ')' : ''));
+  var cod = (/google (\d+)/.exec(c) || [])[1] || (/google /.test(c) ? '?' : '');
+  if (/annullato/.test(c)) { var dett = c.replace(/^.*annullato\s*/, '').trim(); toast(T('Accesso a Google annullato') + (dett ? ' (' + dett + ')' : '')); return; }
+  // dopo il codice c'è il messaggio di Google: serve a capire il motivo, si mostra per intero
+  var dett = cod ? c.replace(/^.*?google\s*/, '').trim() : '';
+  toast((cod || /nondisponibile|google/.test(c) ? T('Accesso a Google non disponibile') : T('Sincronizzazione non riuscita')) + (dett ? ' (' + dett + ')' : ''));
 }
 AZ.syncInt = function () {
   if (S.imp.sync) {
@@ -245,6 +255,10 @@ AZ.syncInt = function () {
     });
     return;
   }
-  syncAccendi().then(function () { toast(T('Sincronizzazione attiva')); render(); }, function (e) { syncMessaggio(e); render(); });
+  if (syncAccensione) return;
+  // dal tocco alla risposta l'interruttore mostra la rotellina: dopo la scelta dell'account non sembra bloccato
+  syncAccensione = true; render();
+  syncAccendi().then(function () { syncAccensione = false; toast(T('Sincronizzazione attiva')); render(); },
+    function (e) { syncAccensione = false; S.imp.sync = false; salvaStato(); syncMessaggio(e); render(); });
 };
 AZ.syncOra = function () { var p = sincronizza('manuale'); render(); p.then(function () { render(); }, function (e) { syncMessaggio(e); render(); }); };

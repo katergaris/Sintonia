@@ -1,0 +1,5 @@
+<!-- scorciatoia "Riprendi": cerchio arancio del marchio, play crema -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FFE2531F" android:pathData="M24,0A24,24 0 1,1 23.99,0Z"/>
+    <path android:fillColor="#FFFFF4E6" android:pathData="M19,15.5L19,32.5L33,24Z"/>
+</vector>

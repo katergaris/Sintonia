@@ -1,6 +1,11 @@
 /* Icone a tratto 24x24 (le stesse dei mockup). */
 'use strict';
 var ICONE = {
+  filtro: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+  freccia: '<path d="M9 5l7 7-7 7"/>',
+  playlist: '<path d="M4 6h12M4 11h12M4 16h7"/><path d="M17 13v7l4-2.5z" fill="currentColor"/>',
+  grafico: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+  batteria: '<rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21.5 10.5v3"/><path d="M7 10v4M10.5 10v4"/>',
   play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
   pausa: '<rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/>',
   indietro: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 3v4h4"/><text x="12" y="15.2" text-anchor="middle" font-size="7" font-weight="700" fill="currentColor" stroke="none" font-family="Inter,Arial">15</text>',
@@ -61,3 +66,5 @@ ICONE.lingua = '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 
 ICONE.scudo='<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'; // scudo (Feather Icons, MIT)
 ICONE.nuvola='<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>'; // nuvola (Feather Icons, MIT)
 ICONE.info = '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="1" fill="currentColor" stroke="none"/>';
+ICONE.cuore = '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>';
+ICONE.caffe = '<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M9 3.5c0 1 1 1 1 2s-1 1-1 2M12.5 3.5c0 1 1 1 1 2s-1 1-1 2"/>';

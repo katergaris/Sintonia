@@ -327,8 +327,42 @@ public class PlaybackService extends MediaSessionService {
                 .apply();
     }
 
+    // ---------- statistiche d'ascolto: tempo vero e tempo dell'audio, per giorno e contenuto ----------
+    static final String STATISTICHE = "sintonia-statistiche";
+    private String statId; private long statPos, statOra;
+
+    /** Ogni 5 s di ascolto: "giorno|id" -> "ms audio,ms veri". La differenza è il tempo risparmiato (velocità, silenzi). */
+    private void contaAscolto(boolean suona) {
+        MediaItem m = player != null ? player.getCurrentMediaItem() : null;
+        long ora = android.os.SystemClock.elapsedRealtime(), pos = player != null ? player.getCurrentPosition() : 0;
+        if (m != null && suona && m.mediaId.equals(statId) && statOra > 0) {
+            long vero = ora - statOra, audio = eRadio(m) ? vero : pos - statPos;
+            // salti e cambi fanno numeri strani: si contano solo i tratti plausibili
+            if (vero > 0 && vero < 20_000 && audio >= 0 && audio <= vero * 5) aggiungiStat(this, m.mediaId, audio, vero);
+        }
+        statId = m != null && suona ? m.mediaId : null; statPos = pos; statOra = suona ? ora : 0;
+    }
+
+    static synchronized void aggiungiStat(android.content.Context c, String id, long audio, long vero) {
+        String giorno = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+        android.content.SharedPreferences sp = c.getSharedPreferences(STATISTICHE, 0);
+        String k = giorno + "|" + id, v = sp.getString(k, "0,0");
+        long a = 0, b = 0;
+        try { String[] x = v.split(","); a = Long.parseLong(x[0]); b = Long.parseLong(x[1]); } catch (Exception ignorata) { }
+        sp.edit().putString(k, (a + audio) + "," + (b + vero)).apply();
+    }
+
+    /** Letti dall'app e tolti insieme: il servizio non scrive a metà. */
+    static synchronized java.util.Map<String, ?> prendiStat(android.content.Context c) {
+        android.content.SharedPreferences sp = c.getSharedPreferences(STATISTICHE, 0);
+        java.util.Map<String, ?> tutto = new java.util.HashMap<>(sp.getAll());
+        sp.edit().clear().commit();
+        return tutto;
+    }
+
     private final Runnable battitoPos = new Runnable() {
         @Override public void run() {
+            contaAscolto(true);
             salvaPosizione();
             if (player != null && player.isPlaying()) main.postDelayed(this, 5000);
         }
@@ -336,6 +370,8 @@ public class PlaybackService extends MediaSessionService {
 
     private final Player.Listener ascoltaPos = new Player.Listener() {
         @Override public void onIsPlayingChanged(boolean si) {
+            // fermandosi si conta l'ultimo tratto e si azzera (la pausa non è ascolto); partendo si prende il punto di partenza
+            if (!si) { contaAscolto(true); contaAscolto(false); } else contaAscolto(true);
             main.removeCallbacks(battitoPos);
             if (si) main.postDelayed(battitoPos, 5000); else salvaPosizione();
         }

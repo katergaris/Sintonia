@@ -1,0 +1,39 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open …\n2. Tap …\n3. …"
+  - type: input
+    id: version
+    attributes:
+      label: Sintonia version
+      description: More → Sintonia → Version (for example "1.0.0 · build 70 · GitHub")
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Android version
+      placeholder: "Example: Pixel 8, Android 15"
+    validations:
+      required: true
+  - type: dropdown
+    id: section
+    attributes:
+      label: Section
+      options: [Podcasts, Radio, Music, Downloads, Player, Other]
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or a podcast feed address that shows the problem
