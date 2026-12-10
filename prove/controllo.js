@@ -25,6 +25,13 @@ const path = require('path');
   v('la riga mostra 30 min', await pg.evaluate(r => /30 min/.test(document.querySelector(r).textContent), riga));
   await pg.evaluate(() => { S.imp.oreControllo = 6; sincronizzaAvvisi(); }); await att(1000);
   v('6 h → 360 minuti', await pg.evaluate(() => window._ultimiAvvisi.minuti === 360 && window._ultimiAvvisi.ore === 6));
+  // download ad app chiusa: su Xiaomi due voci, altrove solo la batteria
+  await pg.evaluate(() => { window._sfondo = { xiaomi: true, batteriaLibera: false }; document.querySelector('[data-a="sfondoDl"]').click(); }); await att(450); await foto('3-sfondo');
+  v('Xiaomi: avvio automatico e batteria', await pg.evaluate(() => document.querySelectorAll('[data-a="sfondoApri"]').length === 2));
+  await pg.evaluate(() => document.querySelector('[data-a="sfondoApri"][data-v="autoavvio"]').click()); await att(500);
+  v('tocco: apre l\'avvio automatico', await pg.evaluate(() => window._sfondoAperto === 'autoavvio'));
+  await pg.evaluate(() => { window._sfondo = { xiaomi: false, batteriaLibera: true }; document.querySelector('[data-a="sfondoDl"]').click(); }); await att(450);
+  v('altri telefoni: solo batteria, già libera con la spunta', await pg.evaluate(() => document.querySelectorAll('[data-a="sfondoApri"]').length === 1 && !!document.querySelector('[data-a="sfondoApri"] .dx')));
   v('nessun errore di pagina', !err.length, err);
   console.log(ok ? 'TUTTO OK' : 'QUALCOSA NON VA');
   await b.close(); process.exit(ok ? 0 : 1);

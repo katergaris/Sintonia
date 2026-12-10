@@ -531,6 +531,58 @@ public class PlayerPlugin extends Plugin {
         call.resolve();
     }
 
+    // ---------- download ad app chiusa: HyperOS/MIUI chiudono tutto togliendo l'app dai recenti ----------
+
+    static boolean eXiaomi() {
+        String m = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase(java.util.Locale.ROOT);
+        return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco");
+    }
+
+    /** Telefono Xiaomi? Batteria già senza ottimizzazione per Sintonia? */
+    @PluginMethod
+    public void sfondo(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("xiaomi", eXiaomi());
+        boolean libera = true;
+        if (Build.VERSION.SDK_INT >= 23) {
+            android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            libera = pm != null && pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        }
+        o.put("batteriaLibera", libera);
+        call.resolve(o);
+    }
+
+    private boolean prova(Intent i) {
+        try {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
+    /** tipo: "autoavvio" (solo Xiaomi) o "batteria"; se la schermata non esiste si aprono le informazioni dell'app. */
+    @PluginMethod
+    public void apriSfondo(PluginCall call) {
+        String tipo = call.getString("tipo", "batteria"), pkg = getContext().getPackageName();
+        boolean fatto = false;
+        if ("autoavvio".equals(tipo)) {
+            fatto = prova(new Intent().setComponent(new android.content.ComponentName("com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity")));
+        } else if (eXiaomi()) {
+            Intent i = new Intent().setComponent(new android.content.ComponentName("com.miui.powerkeeper",
+                    "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"));
+            i.putExtra("package_name", pkg);
+            i.putExtra("package_label", getContext().getApplicationInfo().loadLabel(getContext().getPackageManager()));
+            fatto = prova(i);
+        } else if (Build.VERSION.SDK_INT >= 23) {
+            fatto = prova(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+        }
+        if (!fatto) prova(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)));
+        JSObject o = new JSObject();
+        o.put("diretta", fatto);
+        call.resolve(o);
+    }
+
     /** Brani del telefono (MediaStore, solo quelli segnati come musica). */
     @PluginMethod
     public void musicaBrani(PluginCall call) {

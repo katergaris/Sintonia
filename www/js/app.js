@@ -655,7 +655,8 @@ function altroPodcast() {
     '<button class="voce" data-a="silenzi">' + I('silenzio', 22) + '<span class="t">' + T('Togli i silenzi') + '</span><span class="int' + (S.imp.silenzi ? ' on' : '') + '"></span></button>' +
     voceRiga() +
     '<div class="voce">' + I('coda', 22) + '<span class="t">' + T('A fine coda') + '</span>' + seg('fineCoda', [['ferma', T('Fermati')], ['podcast', T('Continua')]], S.imp.fineCoda) + '</div></div>' +
-    '<h3 class="sez">' + T('Download') + '</h3><div class="lista">' + righeDownload() + '</div>' +
+    '<h3 class="sez">' + T('Download') + '</h3><div class="lista">' + righeDownload() +
+    '<button class="voce" data-a="sfondoDl"><span class="t">' + T('Download ad app chiusa') + '</span>' + I('giu', 16, 2.2) + '</button></div>' +
     '<h3 class="sez">' + T('Notifiche') + '</h3><div class="lista">' +
     '<button class="voce" data-a="sceltaDl" data-k="oreControllo">' + I('novita', 22) + '<span class="t">' + SCELTE.oreControllo.titolo + '</span><span class="v">' + testoScelta('oreControllo', S.imp.oreControllo || 1) + '</span>' + I('giu', 16, 2.2) + '</button>' +
     '<button class="voce" data-a="provaAvvisi">' + I('aggiorna', 22) + '<span class="t">' + T('Podcast con notifica') + '</span><span class="v">' + Object.keys(S.podcast).filter(function (pid) { return S.podcast[pid].imp && S.podcast[pid].imp.avvisi; }).length + '</span></button></div>';
@@ -1330,6 +1331,16 @@ var AZ = {
   provaAvvisi: function () { Sistema.controllaOra(); toast(T('Controllo avviato')); },
   regoleDl: function () { apriFoglio('<h2>' + T('Regole dei download') + '</h2><div class="lista" style="margin-top:12px">' + righeDownload() + '</div>'); },
   sceltaDl: function (el) { foglioSceltaDl(el.dataset.k); },
+  /* HyperOS/MIUI chiudono tutto togliendo l'app dai recenti: servono avvio automatico e batteria senza restrizioni */
+  sfondoDl: function () {
+    Sistema.sfondo().then(function (r) {
+      apriFoglio('<h2>' + T('Download ad app chiusa') + '</h2><div class="menu-v">' +
+        (r.xiaomi ? '<button data-a="sfondoApri" data-v="autoavvio">' + I('aggiorna', 22) + T('Avvio automatico') + '</button>' : '') +
+        '<button data-a="sfondoApri" data-v="batteria">' + I('batteria', 22) + T('Batteria senza restrizioni') +
+        (r.batteriaLibera ? '<span class="dx">' + I('spunta', 20, 2.4) + '</span>' : '') + '</button></div>');
+    });
+  },
+  sfondoApri: function (el) { var t = el.dataset.v; chiudiFoglio().then(function () { Sistema.apriSfondo(t); }); },
   sceltaDlV: function (el) {
     var k = el.dataset.k; S.imp[k] = JSON.parse(el.dataset.v); salvaStato();
     if (k === 'oreControllo') sincronizzaAvvisi();

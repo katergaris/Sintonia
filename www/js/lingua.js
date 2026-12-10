@@ -17,6 +17,9 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Download ad app chiusa|Downloads with the app closed|Descargas con la app cerrada|Téléchargements app fermée|Downloads bei geschlossener App
+Avvio automatico|Autostart|Inicio automático|Démarrage automatique|Autostart
+Batteria senza restrizioni|Battery without restrictions|Batería sin restricciones|Batterie sans restrictions|Akku ohne Einschränkungen
 Metti il tuo nome|Add your name|Añade tu nombre|Ajoutez votre nom|Namen eintragen
 Metti il tuo nome tra i sostenitori|Add your name to the supporters|Añade tu nombre a los colaboradores|Ajoutez votre nom aux soutiens|Namen bei den Unterstützern eintragen
 Sostieni Sintonia|Support Sintonia|Apoya Sintonia|Soutenir Sintonia|Sintonia unterstützen
