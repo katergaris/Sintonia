@@ -17,6 +17,21 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+In tendenza|Trending|Tendencias|Tendances|Im Trend
+Comicità|Comedy|Comedia|Humour|Comedy
+Società e cultura|Society & Culture|Sociedad y cultura|Société et culture|Gesellschaft und Kultur
+True crime|True Crime|True crime|True crime|True Crime
+Storia|History|Historia|Histoire|Geschichte
+Scienza|Science|Ciencia|Sciences|Wissenschaft
+Tecnologia|Technology|Tecnología|Technologie|Technologie
+Economia|Business|Negocios|Économie|Wirtschaft
+Sport|Sports|Deportes|Sport|Sport
+Salute|Health & Fitness|Salud y forma física|Santé et forme|Gesundheit und Fitness
+Istruzione|Education|Educación|Éducation|Bildung
+TV e cinema|TV & Film|TV y cine|TV et cinéma|TV und Film
+Narrativa|Fiction|Ficción|Fiction|Fiktion
+Bambini e famiglia|Kids & Family|Niños y familia|Enfants et famille|Kinder und Familie
+Classifica non disponibile|Chart not available|Clasificación no disponible|Classement indisponible|Charts nicht verfügbar
 Download ad app chiusa|Downloads with the app closed|Descargas con la app cerrada|Téléchargements app fermée|Downloads bei geschlossener App
 Avvio automatico|Autostart|Inicio automático|Démarrage automatique|Autostart
 Batteria senza restrizioni|Battery without restrictions|Batería sin restricciones|Batterie sans restrictions|Akku ohne Einschränkungen

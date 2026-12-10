@@ -5,7 +5,7 @@ var VERSIONE = '1.1.2';
 var BUILD = ''; // numero della build, messo da GitHub Actions
 var CANALE = 'github'; // 'play' nelle versioni per il Play Store (tag v*)
 var SEZIONI_PROSSIME = false;
-var V = { sel: null, scheda: 'libreria', pila: [], riordina: false, riordinaCart: false, cartella: null, filtroNov: 'tutte', filtroEp: 'tutte', quanteEp: 80, cerca: { q: '', ris: null }, anteprima: null, liberi: 0, aggiornando: false, timerFine: 0, timerEp: false };
+var V = { sel: null, scheda: 'libreria', pila: [], riordina: false, riordinaCart: false, cartella: null, filtroNov: 'tutte', filtroEp: 'tutte', quanteEp: 80, cerca: { q: '', ris: null }, top: { gen: 0, ris: {}, car: false }, anteprima: null, liberi: 0, aggiornando: false, timerFine: 0, timerEp: false };
 var playing = false, inCarica = false, ultimoSalvataggio = 0, chiaveVista = '';
 function $(s, r) { return (r || document).querySelector(s); }
 var vista = $('#vista');
@@ -472,13 +472,29 @@ function risCerca() {
   var q = V.cerca.q.trim();
   if (/^https?:\/\//i.test(q)) return '<button class="btn" style="width:100%;margin-top:6px" data-a="aggiungiUrl">' + I('link', 20) + ' ' + T('Aggiungi questo feed') + '</button>';
   if (V.cerca.car) return '<div class="vuoto"><div class="carica"></div></div>';
+  if (!q) return htmlTop();
   if (!V.cerca.ris) return '';
   if (!V.cerca.ris.length) return '<div class="vuoto">' + I('cerca', 40, 1.4) + '<span>' + T('Nessun risultato') + '</span></div>';
-  return V.cerca.ris.map(function (r, i) {
-    var gia = S.podcast['p' + hash(r.url)];
-    return '<div class="riga" data-a="anteprima" data-i="' + i + '"><div class="c">' + cop(r) + '</div><div class="t"><b>' + esc(r.titolo) + '</b><span>' + esc(r.autore) + '</span></div>' +
-      (gia ? '<span class="ib ok">' + I('scaricata', 24) + '</span>' : '<button class="ib bordo" data-a="iscriviRis" data-i="' + i + '">' + I('piu', 20, 2.2) + '</button>') + '</div>';
-  }).join('');
+  return V.cerca.ris.map(function (r, i) { return rigaRis(r, i, ''); }).join('');
+}
+function rigaRis(r, i, src, n) {
+  var gia = S.podcast['p' + hash(r.url)];
+  return '<div class="riga" data-a="anteprima" data-i="' + i + '" data-s="' + src + '">' + (n ? '<span class="pos-top">' + n + '</span>' : '') + '<div class="c">' + cop(r) + '</div><div class="t"><b>' + esc(r.titolo) + '</b><span>' + esc(r.autore) + '</span></div>' +
+    (gia ? '<span class="ib ok">' + I('scaricata', 24) + '</span>' : '<button class="ib bordo" data-a="iscriviRis" data-i="' + i + '" data-s="' + src + '">' + I('piu', 20, 2.2) + '</button>') + '</div>';
+}
+function risDa(el) { return el.dataset.s === 't' ? V.top.ris[V.top.gen] : V.cerca.ris; }
+/* ricerca vuota: classifiche del paese, per categoria */
+function htmlTop() {
+  var g = V.top.gen, l = V.top.ris[g];
+  if (!l && !V.top.car) caricaTop(g);
+  return '<div class="chips top-gen">' + GENERI_TOP.map(function (x) { return '<button class="chip' + (x[0] === g ? ' on' : '') + '" data-a="topGen" data-v="' + x[0] + '">' + T(x[1]) + '</button>'; }).join('') + '</div>' +
+    (!l ? '<div class="vuoto"><div class="carica"></div></div>' : !l.length ? '<div class="vuoto">' + I('cerca', 40, 1.4) + '<span>' + T('Classifica non disponibile') + '</span></div>' :
+      l.map(function (r, i) { return rigaRis(r, i, 't', i + 1); }).join(''));
+}
+function caricaTop(g) {
+  V.top.car = true;
+  classifica(g).then(function (l) { V.top.ris[g] = l; }, function () { V.top.ris[g] = []; })
+    .then(function () { V.top.car = false; if ($('#ris') && !V.cerca.q.trim() && V.top.gen === g) $('#ris').innerHTML = risCerca(); });
 }
 var cercaRimbalzo = rimbalzo(function () { faiRicerca(); }, 550);
 function faiRicerca() {
@@ -1504,8 +1520,13 @@ var AZ = {
   filtroEp: function (el) { V.filtroEp = el.dataset.v; V.quanteEp = 80; render(); },
   altreEp: function () { V.quanteEp += 80; render(); },
   filtroNov: function (el) { V.filtroNov = el.dataset.v; render(); },
+  topGen: function (el) {
+    var sx = $('.top-gen') ? $('.top-gen').scrollLeft : 0;
+    V.top.gen = +el.dataset.v; $('#ris').innerHTML = risCerca();
+    if ($('.top-gen')) $('.top-gen').scrollLeft = sx;
+  },
   anteprima: function (el) {
-    var r = V.cerca.ris[+el.dataset.i];
+    var r = risDa(el)[+el.dataset.i];
     var pid = 'p' + hash(r.url);
     if (S.podcast[pid]) { apri({ tipo: 'podcast', id: pid }); return; }
     toast(T('Caricamento…'));
@@ -1516,7 +1537,7 @@ var AZ = {
     }, function () { toast(T('Feed non raggiungibile')); });
   },
   iscriviRis: function (el) {
-    var r = V.cerca.ris[+el.dataset.i];
+    var r = risDa(el)[+el.dataset.i];
     el.innerHTML = '<div class="carica"></div>';
     iscrivi(r.url, r).then(function () { $('#ris').innerHTML = risCerca(); toast(T('Iscritto a') + ' ' + r.titolo); renderSchede(); }, function () { toast(T('Feed non raggiungibile')); $('#ris').innerHTML = risCerca(); });
   },

@@ -37,6 +37,8 @@ img { display: block; }
 .sw .fr { color: var(--ink2); margin-top: 3px; }
 .indietro { display: flex; align-items: center; gap: 4px; height: 44px; padding-right: 10px; margin-left: -10px; font-weight: 600; color: var(--ink2); }
 
+.pos-top { flex: none; width: 22px; text-align: center; font-weight: 800; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.top-gen { margin-top: 4px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; height: 36px; padding: 0 14px; border-radius: 18px; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; border: 1.5px solid var(--linea); white-space: nowrap; }

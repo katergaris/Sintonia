@@ -221,6 +221,28 @@ function scriviOPML(gruppi) { // gruppi: [{nome|null, podcast:[{titolo,url}]}]
   return s + '  </body>\n</opml>\n';
 }
 
+/* ---------- classifiche di Apple Podcasts per paese e categoria (RSS pubblico, senza chiave) ---------- */
+var GENERI_TOP = [[0, 'In tendenza'], [1489, 'Notizie'], [1303, 'Comicità'], [1324, 'Società e cultura'], [1488, 'True crime'],
+  [1487, 'Storia'], [1533, 'Scienza'], [1318, 'Tecnologia'], [1321, 'Economia'], [1545, 'Sport'], [1512, 'Salute'],
+  [1304, 'Istruzione'], [1309, 'TV e cinema'], [1310, 'Musica'], [1483, 'Narrativa'], [1305, 'Bambini e famiglia']];
+function classifica(genere) {
+  var u = 'https://itunes.apple.com/' + paeseLocale().toLowerCase() + '/rss/toppodcasts/limit=50' + (genere ? '/genre=' + genere : '') + '/json';
+  return fetch(u).then(function (r) { return r.json(); }).then(function (j) {
+    var voci = (j.feed && j.feed.entry) || [];
+    if (!Array.isArray(voci)) voci = [voci];
+    var ids = voci.map(function (e) { return e.id && e.id.attributes && e.id.attributes['im:id']; }).filter(Boolean);
+    if (!ids.length) return [];
+    // l'indirizzo del feed non è nella classifica: una sola richiesta per tutti
+    return fetch('https://itunes.apple.com/lookup?entity=podcast&id=' + ids.join(',')).then(function (r) { return r.json(); }).then(function (l) {
+      var per = {};
+      (l.results || []).forEach(function (x) { if (x.feedUrl) per[x.collectionId] = x; });
+      return ids.map(function (id) { return per[id]; }).filter(Boolean).map(function (x) {
+        return { url: x.feedUrl, titolo: x.collectionName, autore: x.artistName, img: x.artworkUrl600 || x.artworkUrl100 || '', genere: x.primaryGenreName || '' };
+      });
+    });
+  });
+}
+
 /* ---------- ricerca (catalogo pubblico di Apple Podcasts) ---------- */
 function cercaPodcast(q) {
   var u = 'https://itunes.apple.com/search?media=podcast&entity=podcast&limit=40&country=' + paeseLocale() + '&term=' + encodeURIComponent(q);

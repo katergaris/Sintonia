@@ -4,6 +4,7 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+- Search: with an empty search box you see your country's top podcasts, by category
 - Other → Downloads → "Downloads with the app closed": opens Autostart (Xiaomi) and the battery settings, so downloads keep going when you swipe the app away
 - Google Drive: a spinner shows while syncing (automatic rounds too); turning sync on shows progress until Google answers, and turns back off with the reason if it fails
 - Play shows a spinner from the tap until the audio actually starts (episode rows, mini player, player)
