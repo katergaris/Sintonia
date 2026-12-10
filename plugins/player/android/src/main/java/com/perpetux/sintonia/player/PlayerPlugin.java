@@ -111,6 +111,12 @@ public class PlayerPlugin extends Plugin {
     private JSObject avvisoInAttesa;
 
     private static JSObject avvisoDa(Intent i) {
+        if (i != null && i.getStringExtra("sintonia_scorciatoia") != null) {
+            JSObject o = new JSObject();
+            o.put("scorciatoia", i.getStringExtra("sintonia_scorciatoia"));
+            i.removeExtra("sintonia_scorciatoia");
+            return o;
+        }
         if (i == null || i.getStringExtra("sintonia_pid") == null) return null;
         JSObject o = new JSObject();
         o.put("pid", i.getStringExtra("sintonia_pid"));
@@ -125,6 +131,33 @@ public class PlayerPlugin extends Plugin {
         super.handleOnNewIntent(intent);
         JSObject a = avvisoDa(intent);
         if (a != null) notifyListeners("avviso", a, true);
+    }
+
+    /** Scorciatoie dalla pressione lunga sull'icona: [{id: riprendi|coda|radio, corto, lungo}] (dinamiche: niente manifest). */
+    @PluginMethod
+    public void scorciatoie(PluginCall call) {
+        try {
+            com.getcapacitor.JSArray voci = call.getArray("voci", new com.getcapacitor.JSArray());
+            List<androidx.core.content.pm.ShortcutInfoCompat> l = new ArrayList<>();
+            Context c = getContext();
+            for (int k = 0; k < voci.length() && k < 4; k++) {
+                org.json.JSONObject v = voci.getJSONObject(k);
+                String id = v.getString("id");
+                Intent i = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+                if (i == null) continue;
+                i.setAction(Intent.ACTION_VIEW);
+                i.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+                i.putExtra("sintonia_scorciatoia", id);
+                int icona = "coda".equals(id) ? R.drawable.ic_scorc_coda : "radio".equals(id) ? R.drawable.ic_scorc_radio : R.drawable.ic_scorc_play;
+                l.add(new androidx.core.content.pm.ShortcutInfoCompat.Builder(c, id)
+                        .setShortLabel(v.optString("corto", id))
+                        .setLongLabel(v.optString("lungo", v.optString("corto", id)))
+                        .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(c, icona))
+                        .setIntent(i).setRank(k).build());
+            }
+            androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(c, l);
+            call.resolve();
+        } catch (Exception e) { call.reject(e.getMessage()); }
     }
 
     @PluginMethod

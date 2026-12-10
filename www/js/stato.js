@@ -94,6 +94,7 @@ function assicuraCopertine() { Object.keys(S.podcast).forEach(assicuraCopertina)
 
 /* ---------- salvataggio ---------- */
 var salvaStato = rimbalzo(function () {
+  if (window.aggiornaScorciatoie) aggiornaScorciatoie();
   DB.scrivi('stato', { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp,
     radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, radioOra: S.radioOra, playlist: S.playlist, ordineM: S.ordineM, prefM: S.prefM, musicaOra: S.musicaOra, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb, musicaVer: S.musicaVer, musicaProp: S.musicaProp, stat: S.stat });
 }, 300);

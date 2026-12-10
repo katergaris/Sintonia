@@ -2065,7 +2065,22 @@ function controllaFile() {
     pod.forEach(function (p) { if (via[p.cop]) { delete p.cop; delete p.copDa; delete p.copV; salvaPodcast(p.id); } });
   }, function () {});
 }
+/* scorciatoie dalla pressione lunga sull'icona: Riprendi (puntata in corso), Coda, Radio preferita */
+var aggiornaScorciatoie = rimbalzo(function () {
+  var voci = [], e = S.corrente && puntata(S.corrente), r = radioPreferite()[0];
+  if (e) voci.push({ id: 'riprendi', corto: T('Riprendi'), lungo: (T('Riprendi') + ': ' + e.titolo).slice(0, 25) });
+  voci.push({ id: 'coda', corto: T('Coda'), lungo: T('Coda') });
+  if (r) voci.push({ id: 'radio', corto: S.radio[r].titolo.slice(0, 10), lungo: S.radio[r].titolo.slice(0, 25) });
+  var k = JSON.stringify(voci);
+  if (k !== aggiornaScorciatoie.ultime) { aggiornaScorciatoie.ultime = k; Sistema.scorciatoie(voci); }
+}, 1500);
+function gestisciScorciatoia(id) {
+  if (id === 'coda') { if (S.imp.sezione && S.imp.sezione !== 'podcast') { S.imp.sezione = 'podcast'; V.sel = null; salvaStato(); } V.pila = []; vaiScheda('coda'); return; }
+  if (id === 'radio') { var r = radioPreferite()[0]; if (r) suonaRadio(S.radio[r]); return; }
+  if (id === 'riprendi' && S.corrente && puntata(S.corrente)) { if (!(playing && !S.radioOra && !S.musicaOra)) ascolta(S.corrente); }
+}
 function gestisciAvviso(a) {
+  if (a && a.scorciatoia) { gestisciScorciatoia(a.scorciatoia); return; }
   if (!a || !S.podcast[a.pid]) return;
   var trova = function () { return (S.ep[a.pid] || []).find(function (e) { return e.guid === a.guid || e.url === a.guid; }); };
   var vai = function () {

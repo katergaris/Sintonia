@@ -46,6 +46,11 @@ jobs:
           sed -i "s/^var BUILD = '';/var BUILD = '${GITHUB_RUN_NUMBER}';/; s/^var VERSIONE = '[^']*';/var VERSIONE = '${VERSION}';/" www/js/app.js
           # versione per il Play Store solo dai tag v* (quando lo decide Salvo); le build di tutti i giorni sono solo APK
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then sed -i "s/^var CANALE = '[^']*';/var CANALE = 'play';/" www/js/app.js; fi
+          # icona a tema di Android 13+: livello monocromatico (disegno nel plugin) aggiunto all'icona adattiva
+          for f in android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml; do
+            grep -q monochrome "$f" || sed -i 's#</adaptive-icon>#    <monochrome android:drawable="@drawable/ic_sintonia_monocromo"/>\n</adaptive-icon>#' "$f"
+          done
+          cat android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           npx cap sync android
 
       - name: Compila

@@ -17,6 +17,7 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Riprendi|Resume|Reanudar|Reprendre|Fortsetzen
 Statistiche|Statistics|Estadísticas|Statistiques|Statistiken
 di ascolto dal|listened since|de escucha desde el|d'écoute depuis le|gehört seit
 Questa settimana|This week|Esta semana|Cette semaine|Diese Woche
