@@ -149,7 +149,7 @@ function unisciPuntate(pid, nuove, primaVolta) {
   var lista = nuove.map(function (n, i) {
     var v = vecchie[n.guid];
     var e = v || { id: 'e' + hash(pid + '|' + n.guid), pid: pid, guid: n.guid, pos: 0, ascoltata: false, nuova: false, archiviata: false, file: '', fileBytes: 0 };
-    ['titolo', 'data', 'url', 'tipo', 'bytes', 'img', 'note', 'capitoli', 'stagione', 'numero'].forEach(function (k) { e[k] = n[k]; });
+    ['titolo', 'data', 'url', 'tipo', 'bytes', 'img', 'note', 'capitoli', 'stagione', 'stagioneNome', 'numero', 'persone', 'trascr'].forEach(function (k) { e[k] = n[k]; });
     if (n.dur || !e.dur) e.dur = n.dur;
     if (!v) {
       // come Pocket Casts: all'iscrizione nessuna puntata è nuova; dopo, solo quelle uscite dopo l'iscrizione
@@ -174,7 +174,8 @@ function iscrivi(url, info) {
   return leggiFeed(url).then(function (f) {
     S.podcast[pid] = {
       id: pid, url: url, titolo: f.pod.titolo, autore: f.pod.autore, descr: f.pod.descr,
-      img: f.pod.img || (info && info.img) || '', sito: f.pod.sito, tipo: f.pod.tipo, aggiunto: Date.now(), aggiornato: Date.now(), imp: {}
+      img: f.pod.img || (info && info.img) || '', sito: f.pod.sito, tipo: f.pod.tipo, aggiunto: Date.now(), aggiornato: Date.now(), imp: {},
+      sostieni: f.pod.sostieni, persone: f.pod.persone
     };
     unisciPuntate(pid, f.ep, true);
     S.ordine.push({ t: 'p', id: pid, dim: '1' });
@@ -194,6 +195,7 @@ function aggiorna(pid) {
     p.descr = f.pod.descr || p.descr;
     if (f.pod.nuovoUrl) p.url = f.pod.nuovoUrl;
     p.tipo = f.pod.tipo || p.tipo || '';
+    p.sostieni = f.pod.sostieni; p.persone = f.pod.persone;
     var nuove = unisciPuntate(pid, f.ep, false);
     p.aggiornato = Date.now();
     salvaPodcast(pid);

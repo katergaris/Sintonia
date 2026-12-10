@@ -17,6 +17,10 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Ospite|Guest|Invitado|Invité|Gast
+Conduce|Host|Presenta|Animateur|Moderation
+Sostieni il podcast|Support the podcast|Apoya el pódcast|Soutenir le podcast|Podcast unterstützen
+Stagione|Season|Temporada|Saison|Staffel
 Fine capitolo|End of chapter|Fin del capítulo|Fin du chapitre|Kapitelende
 Pausa a fine capitolo|Pause at the end of the chapter|Pausa al final del capítulo|Pause à la fin du chapitre|Pause am Kapitelende
 Timer prolungato|Timer extended|Temporizador ampliado|Minuteur prolongé|Timer verlängert

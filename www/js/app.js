@@ -436,7 +436,8 @@ function pagPodcast(pid) {
   var h = '<div class="testa"><button class="indietro" data-a="indietro">' + I('indietroFreccia', 24, 2.2) + '</button><span class="spazio"></span>' +
     (p ? '<button class="tb' + (p.imp && p.imp.avvisi ? ' on' : '') + '" data-a="campanello" data-id="' + pid + '">' + I('novita', 22) + '</button><button class="tb' + (V.cercaEp != null ? ' on' : '') + '" data-a="cercaEp">' + I('cerca', 22) + '</button><button class="tb" data-a="aggiornaPod" data-id="' + pid + '">' + I('aggiorna', 22) + '</button><button class="tb" data-a="impPod" data-id="' + pid + '">' + I('impost', 22) + '</button><button class="tb" data-a="menuPod" data-id="' + pid + '">' + I('altro', 22) + '</button>' : '') + '</div>' +
     '<div class="scheda-p"><div class="c">' + cop(info) + '</div><div><h2>' + esc(info.titolo) + '</h2><div class="aut">' + esc(info.autore) + '</div></div></div>' +
-    (info.descr ? '<div class="descr" data-a="espandi">' + esc(testoPiano(info.descr)) + '</div>' : '');
+    (info.descr ? '<div class="descr" data-a="espandi">' + esc(testoPiano(info.descr)) + '</div>' : '') +
+    htmlPersone(info.persone) + htmlSostieni(info.sostieni);
   if (!p) {
     return h + '<button class="btn" style="width:100%;margin-bottom:8px" data-a="iscriviAnteprima">' + I('piu', 20, 2.2) + ' ' + T('Iscriviti') + '</button>' +
       '<h3 class="sez">' + lista.length + ' ' + T('puntate') + '</h3>' + lista.slice(0, 50).map(function (e) {
@@ -448,6 +449,21 @@ function pagPodcast(pid) {
     return '<button class="chip' + (f === c[0] ? ' on' : '') + '" data-a="filtroEp" data-v="' + c[0] + '">' + c[1] + '</button>';
   }).join('') + '</div><div id="elenco-ep">' + elencoEp(pid) + '</div>';
 }
+/* Podcasting 2.0: persone (conduttori, ospiti) e "Sostieni il podcast" dal feed */
+function htmlPersone(l) {
+  if (!l || !l.length) return '';
+  return '<div class="persone">' + l.map(function (x) {
+    var dentro = '<b class="av"><i>' + esc(x.n.charAt(0)) + '</i>' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</b><span>' + esc(x.n) + (x.ruolo && x.ruolo !== 'host' ? '<small>' + esc(T(x.ruolo === 'guest' ? 'Ospite' : x.ruolo === 'cohost' || x.ruolo === 'co-host' ? 'Conduce' : 'Conduce')) + '</small>' : '') + '</span>';
+    return x.href ? '<a class="persona" href="' + esc(x.href) + '" target="_blank" rel="noopener">' + dentro + '</a>' : '<span class="persona">' + dentro + '</span>';
+  }).join('') + '</div>';
+}
+function htmlSostieni(l) {
+  if (!l || !l.length) return '';
+  return '<div class="sostieni-pod">' + l.map(function (x) {
+    return '<a class="btn l" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + I('cuore', 18) + ' ' + esc(x.testo && x.testo.length <= 28 ? x.testo : T('Sostieni il podcast')) + '</a>';
+  }).join('') + '</div>';
+}
+function nomeStagione(e) { return T('Stagione') + ' ' + e.stagione + (e.stagioneNome ? ' · ' + e.stagioneNome : ''); }
 function elencoEp(pid) {
   var f = V.filtroEp, q = (V.cercaEp || '').trim().toLowerCase(), lista = puntateOrdinate(pid), nasc = S.imp.nascondiArch !== false;
   var arch = lista.filter(function (e) { return e.archiviata; }).length;
@@ -459,8 +475,19 @@ function elencoEp(pid) {
   return '<h3 class="sez" style="margin-top:4px"><span>' + vis.length + (vis.length === 1 ? ' ' + T('puntata') : ' ' + T('puntate')) + (arch ? ' · ' + arch + (arch === 1 ? ' ' + T('archiviata') : ' ' + T('archiviate')) : '') + '</span>' +
     '<button data-a="ordine" data-id="' + pid + '" style="display:flex;align-items:center;gap:5px">' + I('ordina', 15, 2.4) + nomeOrdine(ordineDi(pid)) + '</button></h3>' +
     (arch ? '<button class="mostra-arch" data-a="mostraArch">' + (nasc ? T('Mostra archiviate') : T('Nascondi archiviate')) + '</button>' : '') +
-    (vis.length ? vis.slice(0, V.quanteEp).map(function (e) { return rigaEp(e, false); }).join('') : '<div class="vuoto">' + I('mic', 40, 1.4) + '<span>' + T('Nessuna puntata') + '</span></div>') +
+    (vis.length ? righeConStagioni(vis.slice(0, V.quanteEp), !q) : '<div class="vuoto">' + I('mic', 40, 1.4) + '<span>' + T('Nessuna puntata') + '</span></div>') +
     (vis.length > V.quanteEp ? '<button class="btn l" style="width:100%;margin-top:12px" data-a="altreEp">' + T('Altre') + ' ' + Math.min(80, vis.length - V.quanteEp) + '</button>' : '');
+}
+
+/* divisori per stagione, solo se le puntate ne hanno più di una */
+function righeConStagioni(l, conDivisori) {
+  var st = {}; l.forEach(function (e) { if (e.stagione) st[e.stagione] = 1; });
+  var dividi = conDivisori && Object.keys(st).length > 1, prima = null;
+  return l.map(function (e) {
+    var h = '';
+    if (dividi && e.stagione && e.stagione !== prima) { h = '<h4 class="stagione">' + esc(nomeStagione(e)) + '</h4>'; prima = e.stagione; }
+    return h + rigaEp(e, false);
+  }).join('');
 }
 
 /* ---------- ricerca ---------- */

@@ -4,6 +4,7 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+- Podcasting 2.0: hosts and guests, "Support the podcast" links, season names and season dividers in the episode list
 - Sleep timer: "End of chapter", and shake the phone to restart the timer (also right after it paused); option in Other → Player
 - An episode you interrupt to play another one goes back to the top of the queue
 - Search: with an empty search box you see your country's top podcasts, by category

@@ -75,6 +75,19 @@ function figlio(el, nome) {
   return null;
 }
 function testoDi(el, nome) { var n = figlio(el, nome); return n ? n.textContent.trim() : ''; }
+function figli(el, nome) { var l = []; for (var i = 0; i < el.children.length; i++) if (el.children[i].tagName === nome) l.push(el.children[i]); return l; }
+/* Podcasting 2.0: ospiti e conduttori (podcast:person), solo indirizzi http(s) */
+function persone(el) {
+  return figli(el, 'podcast:person').map(function (x) {
+    var h = x.getAttribute('href') || '', im = x.getAttribute('img') || '';
+    return { n: senzaEntita(x.textContent.trim()), ruolo: (x.getAttribute('role') || 'host').toLowerCase(), img: /^https?:/.test(im) ? im : '', href: /^https?:/.test(h) ? h : '' };
+  }).filter(function (x) { return x.n; }).slice(0, 12);
+}
+/* podcast:funding: "Sostieni il podcast" */
+function finanziamenti(el) {
+  return figli(el, 'podcast:funding').map(function (x) { return { url: x.getAttribute('url') || '', testo: senzaEntita(x.textContent.trim()).slice(0, 80) }; })
+    .filter(function (x) { return /^https?:/.test(x.url); }).slice(0, 3);
+}
 function secondi(s) {
   if (!s) return 0;
   s = String(s).trim();
@@ -117,14 +130,17 @@ function parseFeed(xml, feedUrl) {
     img: img || '',
     sito: testoDi(ch, 'link'),
     tipo: (testoDi(ch, 'itunes:type') || '').toLowerCase(),
-    nuovoUrl: nuovoUrl && nuovoUrl !== feedUrl ? nuovoUrl : ''
+    nuovoUrl: nuovoUrl && nuovoUrl !== feedUrl ? nuovoUrl : '',
+    sostieni: finanziamenti(ch),
+    persone: persone(ch),
+    bloccato: /^yes$/i.test(testoDi(ch, 'podcast:locked')) // solo informazione: Sintonia non ripubblica i feed
   };
   var items = ch.getElementsByTagName('item'), ep = [];
   for (var i = 0; i < items.length; i++) {
     var it = items[i], enc = figlio(it, 'enclosure');
     if (!enc || !enc.getAttribute('url')) continue;
     var url = enc.getAttribute('url'), guid = testoDi(it, 'guid') || url;
-    var iim = figlio(it, 'itunes:image'), cap = figlio(it, 'podcast:chapters');
+    var iim = figlio(it, 'itunes:image'), cap = figlio(it, 'podcast:chapters'), stg = figlio(it, 'podcast:season'), num = figlio(it, 'podcast:episode');
     ep.push({
       guid: guid,
       titolo: senzaEntita(testoDi(it, 'title')) || T('Puntata'),
@@ -136,8 +152,12 @@ function parseFeed(xml, feedUrl) {
       img: iim ? iim.getAttribute('href') || '' : '',
       note: testoDi(it, 'content:encoded') || testoDi(it, 'description') || testoDi(it, 'itunes:summary'),
       capitoli: cap ? cap.getAttribute('url') || '' : '',
-      stagione: parseInt(testoDi(it, 'itunes:season'), 10) || 0,
-      numero: parseInt(testoDi(it, 'itunes:episode'), 10) || 0
+      stagione: parseInt(testoDi(it, 'itunes:season'), 10) || (stg ? parseInt(stg.textContent, 10) || 0 : 0),
+      stagioneNome: stg ? senzaEntita(stg.getAttribute('name') || '').slice(0, 60) : '',
+      numero: parseInt(testoDi(it, 'itunes:episode'), 10) || (num ? parseInt(num.textContent, 10) || 0 : 0),
+      persone: persone(it),
+      trascr: figli(it, 'podcast:transcript').map(function (x) { return { url: x.getAttribute('url') || '', tipo: (x.getAttribute('type') || '').toLowerCase(), lingua: x.getAttribute('language') || '' }; })
+        .filter(function (x) { return /^https?:/.test(x.url); })
     });
   }
   ep.sort(function (a, b) { return b.data - a.data; });

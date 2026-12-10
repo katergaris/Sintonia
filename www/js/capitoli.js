@@ -62,7 +62,12 @@ function rigaSegnalibro(s, conPuntata) {
     '<button class="ib" data-a="segnNome" data-i="' + i + '">' + I('matita', 19) + '</button><button class="ib" data-a="segnVia" data-i="' + i + '">' + I('cestino', 19) + '</button></div>';
 }
 function corpoLettore(e) {
-  if (V.lt === 'note') return '<div class="note" data-id="' + e.id + '">' + noteSicure(e.note) + '</div>';
+  if (V.lt === 'note') {
+    var p = S.podcast[e.pid] || {};
+    return (e.stagione ? '<div class="note-st">' + esc(nomeStagione(e)) + (e.numero ? ' · ' + T('Puntata') + ' ' + e.numero : '') + '</div>' : '') +
+      htmlPersone(e.persone && e.persone.length ? e.persone : p.persone) + htmlSostieni(p.sostieni) +
+      '<div class="note" data-id="' + e.id + '">' + noteSicure(e.note) + '</div>';
+  }
   if (V.lt === 'segnalibri') {
     var l = segnalibriDi(e.id);
     return l.length ? l.map(function (s) { return rigaSegnalibro(s, false); }).join('') : '<div class="vuoto">' + I('segnalibro', 44, 1.4) + '<span>' + T('Nessun segnalibro') + '</span></div>';

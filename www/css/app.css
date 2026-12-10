@@ -39,6 +39,18 @@ img { display: block; }
 
 .pos-top { flex: none; width: 22px; text-align: center; font-weight: 800; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .top-gen { margin-top: 4px; }
+.persone { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 2px 0 12px; }
+.persone::-webkit-scrollbar { display: none; }
+.persona { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 22px; background: var(--carta2); color: inherit; text-decoration: none; min-height: 44px; }
+.persona .av { position: relative; width: 34px; height: 34px; flex: none; }
+.persona img, .persona i { position: absolute; inset: 0; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+.persona i { display: grid; place-items: center; font-style: normal; font-weight: 800; background: var(--linea); color: var(--ink2); }
+.persona span { display: flex; flex-direction: column; font-weight: 700; font-size: 13.5px; line-height: 1.2; white-space: nowrap; }
+.persona small { font-weight: 600; font-size: 11.5px; color: var(--ink2); }
+.sostieni-pod { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.sostieni-pod .btn { text-decoration: none; }
+h4.stagione { margin: 18px 0 4px; font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--ink2); }
+.note-st { font-size: 13px; font-weight: 700; color: var(--ink2); margin-bottom: 10px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; height: 36px; padding: 0 14px; border-radius: 18px; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; border: 1.5px solid var(--linea); white-space: nowrap; }
