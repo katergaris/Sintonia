@@ -912,13 +912,14 @@ function prepara(e, play, pos) {
 function ascolta(eid, pos) {
   var e = puntata(eid);
   if (!e) return;
+  var eraNelLettore = !altroOra(); // la puntata corrente era nel lettore (non sostituita prima da radio, musica o libro)
   S.radioOra = null; brano = ''; S.musicaOra = null; S.libroOra = null;
   if (S.corrente && S.corrente !== eid) {
     var vec = puntata(S.corrente);
     if (vec) {
       salvaPuntata(vec);
       // interrotta a metà da un'altra puntata: torna in cima alla coda, come in Pocket Casts
-      if (!vec.ascoltata && vec.pos > 10 && (!vec.dur || vec.pos < vec.dur - 30)) S.coda = [vec.id].concat(S.coda.filter(function (x) { return x !== vec.id && x !== eid; }));
+      if (eraNelLettore && !vec.ascoltata && vec.pos > 10 && (!vec.dur || vec.pos < vec.dur - 30)) S.coda = [vec.id].concat(S.coda.filter(function (x) { return x !== vec.id && x !== eid; }));
     }
   }
   S.corrente = eid;
@@ -952,7 +953,7 @@ Lettore.on('stato', function (d) {
   var e = S.corrente && puntata(S.corrente);
   if (!e || (d.id && d.id !== e.id)) return;
   // come radio e musica conta playWhenReady (vuole), non solo "suona davvero": dal tocco alla partenza c'è la rotellina
-  var p = (d.vuole != null ? !!d.vuole : !!d.playing) && !d.finito, c = !!d.caricamento && p;
+  var p = (d.vuole != null ? !!d.vuole : !!d.playing) && !d.finito && !d.inattivo, c = !!d.caricamento && p;
   var cambiato = p !== playing || c !== inCarica;
   playing = p; inCarica = c;
   if (d.pos != null && (d.playing || d.pos > 0)) { e.pos = d.pos; e.posT = Date.now(); }

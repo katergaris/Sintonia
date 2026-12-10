@@ -166,7 +166,7 @@ function libroStato(d) {
   var parti = d.id.split(':'), l = libroOra();
   if (!l || parti[0] !== l.id) return true;
   var i = +parti[1], cambiato = i !== l.pos.i;
-  var p = (d.vuole != null ? !!d.vuole : !!d.playing) && !d.finito, c = !!d.caricamento && p;
+  var p = (d.vuole != null ? !!d.vuole : !!d.playing) && !d.finito && !d.inattivo, c = !!d.caricamento && p;
   if (p !== playing || c !== inCarica) cambiato = true;
   playing = p; inCarica = c;
   if (d.pos != null && (p || d.pos > 0 || cambiato)) { l.pos = { i: i, t: d.pos }; l.posT = Date.now(); }

@@ -366,6 +366,8 @@ public class PlayerPlugin extends Plugin {
         o.put("caricamento", ctl.getPlaybackState() == Player.STATE_BUFFERING || PlaybackService.riprovo && PlaybackService.eRadio(m));
         o.put("vel", ctl.getPlaybackParameters().speed);
         o.put("finito", ctl.getPlaybackState() == Player.STATE_ENDED);
+        // dopo un errore (rete caduta) il lettore resta inattivo con playWhenReady ancora acceso: non sta suonando
+        o.put("inattivo", ctl.getPlaybackState() == Player.STATE_IDLE);
         if (PlaybackService.eMusica(m)) {
             o.put("indice", ctl.getCurrentMediaItemIndex());
             o.put("casuale", ctl.getShuffleModeEnabled());

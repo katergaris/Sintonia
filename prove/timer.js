@@ -21,6 +21,9 @@ const { chromium } = require('playwright'); const path = require('path');
   v('appena iniziata (3 s): non torna in coda', await pg.evaluate(ids => S.coda.indexOf(ids[1]) < 0, ids));
   await pg.evaluate(ids => { const e = puntata(ids[2]); e.pos = 1790; e.dur = 1800; ascolta(ids[0]); }, ids); await att(200);
   v('quasi finita: non torna in coda', await pg.evaluate(ids => S.coda.indexOf(ids[2]) < 0, ids));
+  await pg.evaluate(ids => { const e = puntata(ids[0]); e.pos = 300; e.dur = 1800; S.musicaOra = { ids: [], i: 0 }; ascolta(ids[1]); }, ids); await att(200);
+  v('ferma da prima della musica: non torna in coda', await pg.evaluate(ids => S.coda.indexOf(ids[0]) < 0, ids), await pg.evaluate(() => S.coda));
+  await pg.evaluate(ids => ascolta(ids[0]), ids); await att(200);
   // ---- fine capitolo
   await pg.evaluate(ids => { const e = puntata(ids[0]); e.cap = [{ t: 0, n: 'Sigla' }, { t: 100, n: 'Intervista' }, { t: 600, n: 'Saluti' }]; e.pos = 150; e.dur = 1800; AZ.apriLettore(); }, ids); await att(400);
   await pg.evaluate(() => AZ.fTimer()); await att(450); await foto('1-foglio');
