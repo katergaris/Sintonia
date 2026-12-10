@@ -17,6 +17,35 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Brevi|Short ones|Breves|Courts|Kurze
+Nuove della settimana|New this week|Nuevos de la semana|Nouveautés de la semaine|Neu diese Woche
+Tutti i podcast|All podcasts|Todos los pódcasts|Tous les podcasts|Alle Podcasts
+Regole|Rules|Reglas|Règles|Regeln
+Uscite|Released|Publicados|Publiés|Erschienen
+Puntate|Episodes|Episodios|Épisodes|Folgen
+Ordine|Order|Orden|Ordre|Reihenfolge
+Solo scaricate|Downloaded only|Solo descargados|Téléchargés uniquement|Nur geladene
+Intelligente|Smart|Inteligente|Intelligente|Intelligent
+Nome della playlist|Playlist name|Nombre de la lista|Nom de la playlist|Name der Playlist
+Aggiungi a playlist|Add to playlist|Añadir a una lista|Ajouter à une playlist|Zur Playlist hinzufügen
+Aggiunta a|Added to|Añadido a|Ajouté à|Hinzugefügt zu
+Tolta da|Removed from|Quitado de|Retiré de|Entfernt aus
+puntata aggiunta alla coda|episode added to the queue|episodio añadido a la cola|épisode ajouté à la file|Folge zur Liste hinzugefügt
+puntate aggiunte alla coda|episodes added to the queue|episodios añadidos a la cola|épisodes ajoutés à la file|Folgen zur Liste hinzugefügt
+Metti in coda|Add to queue|Añadir a la cola|Ajouter à la file|Zur Liste hinzufügen
+Sempre|Any time|Siempre|Toujours|Immer
+Ultime 24 ore|Last 24 hours|Últimas 24 horas|Dernières 24 heures|Letzte 24 Stunden
+Ultimi 3 giorni|Last 3 days|Últimos 3 días|3 derniers jours|Letzte 3 Tage
+Ultima settimana|Last week|Última semana|Dernière semaine|Letzte Woche
+Ultime 2 settimane|Last 2 weeks|Últimas 2 semanas|2 dernières semaines|Letzte 2 Wochen
+Ultimo mese|Last month|Último mes|Dernier mois|Letzter Monat
+Qualsiasi|Any|Cualquiera|Toutes|Beliebig
+Meno di 15 min|Under 15 min|Menos de 15 min|Moins de 15 min|Unter 15 Min.
+Meno di 25 min|Under 25 min|Menos de 25 min|Moins de 25 min|Unter 25 Min.
+Meno di 45 min|Under 45 min|Menos de 45 min|Moins de 45 min|Unter 45 Min.
+Più di 45 min|Over 45 min|Más de 45 min|Plus de 45 min|Über 45 Min.
+Più di 1 ora|Over 1 hour|Más de 1 hora|Plus d'1 heure|Über 1 Stunde
+Non iniziate|Not started|Sin empezar|Non commencés|Nicht angefangen
 Riprendi|Resume|Reanudar|Reprendre|Fortsetzen
 Statistiche|Statistics|Estadísticas|Statistiques|Statistiken
 di ascolto dal|listened since|de escucha desde el|d'écoute depuis le|gehört seit

@@ -1,6 +1,9 @@
 /* Icone a tratto 24x24 (le stesse dei mockup). */
 'use strict';
 var ICONE = {
+  filtro: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+  freccia: '<path d="M9 5l7 7-7 7"/>',
+  playlist: '<path d="M4 6h12M4 11h12M4 16h7"/><path d="M17 13v7l4-2.5z" fill="currentColor"/>',
   grafico: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
   batteria: '<rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21.5 10.5v3"/><path d="M7 10v4M10.5 10v4"/>',
   play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',

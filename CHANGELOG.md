@@ -4,6 +4,7 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+- Playlists, from the Queue: smart (podcasts, played state, release date, length, downloaded only, order) and manual (add from the episode menu); play all or add to the queue
 - Long-press the app icon: Resume, Queue, favourite radio
 - Themed icon on Android 13+
 - Statistics in Other: listening time (also with the screen off), this week and month, last 7 days, time saved by speed and silences, by section, most played podcasts

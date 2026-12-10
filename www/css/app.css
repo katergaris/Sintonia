@@ -61,6 +61,11 @@ h4.stagione { margin: 18px 0 4px; font-size: 13px; font-weight: 800; letter-spac
 .stat-barre .b { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
 .stat-barre i { display: block; width: 100%; max-width: 28px; border-radius: 6px 6px 3px 3px; background: var(--arancio); }
 .stat-barre span { font-size: 12px; font-weight: 700; color: var(--ink2); }
+.azioni button.largo { grid-column: 1 / -1; flex-direction: row; min-height: 52px; gap: 10px; font-size: 13.5px; }
+.pl-ic { flex: none; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: var(--carta2); color: var(--arancio); }
+.pl-regole .chip { font-weight: 600; }
+.spunta-q { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--linea); display: grid; place-items: center; color: transparent; }
+.spunta-q.on { background: var(--ink); border-color: var(--ink); color: var(--carta); }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; height: 36px; padding: 0 14px; border-radius: 18px; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; border: 1.5px solid var(--linea); white-space: nowrap; }

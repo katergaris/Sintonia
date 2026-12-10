@@ -560,7 +560,7 @@ function pagNovita() {
 function pagCoda() {
   var cor = S.corrente && puntata(S.corrente);
   var durCoda = S.coda.reduce(function (s, id) { var e = puntata(id); return s + (e ? Math.max(0, (e.dur || 0) - (e.pos || 0)) : 0); }, 0);
-  return testa(T('Coda'), S.coda.length > 1 ? '<button class="tb" data-a="mischia">' + I('mischia', 22) + '</button>' : '') +
+  return testa(T('Coda'), (S.coda.length > 1 ? '<button class="tb" data-a="mischia">' + I('mischia', 22) + '</button>' : '') + '<button class="tb" data-a="playlist">' + I('playlist', 22) + '</button>') +
     (cor ? '<h3 class="sez">' + T('In ascolto') + '</h3>' + rigaEp(cor, true) : '') +
     (S.coda.length ? '<h3 class="sez"><span>' + T('Prossime') + ' · ' + S.coda.length + (durCoda ? ' · ' + durataBreve(durCoda) : '') + '</span><button data-a="svuotaCoda">' + T('Svuota') + '</button></h3><div data-trascina="coda">' + S.coda.map(function (eid) {
       var e = puntata(eid), p = S.podcast[e.pid] || {};
@@ -752,6 +752,10 @@ function render() {
   if (top && top.tipo === 'podcast') { chiave = 'pod:' + top.id; html = pagPodcast(top.id); }
   else if (top && top.tipo === 'segnalibri') { chiave = 'segnalibri'; html = pagSegnalibri(); }
   else if (top && top.tipo === 'statistiche') { chiave = 'statistiche'; html = pagStatistiche(); }
+  else if (top && top.tipo === 'playlist') { chiave = 'playlist'; html = pagPlaylist(); }
+  else if (top && top.tipo === 'pl') { chiave = 'pl:' + top.id; html = pagUnaPlaylist(top.id); }
+  else if (top && top.tipo === 'plRegole') { chiave = 'plr:' + top.id; html = pagRegolePl(top.id); }
+  else if (top && top.tipo === 'plPod') { chiave = 'plp:' + top.id; html = pagPodcastPl(top.id); }
   else if (top && top.tipo === 'cerca') { chiave = 'cerca'; html = pagCerca(); }
   else { chiave = V.scheda === 'libreria' && inRadio() ? 'radio:' + VR.f : V.scheda === 'libreria' && inMusica() ? chiaveMusica() : V.scheda; html = { libreria: pagLibreria, novita: pagNovita, coda: pagCoda, download: pagDownload, altro: pagAltro }[V.scheda](); }
   var sc = vista.scrollTop;
@@ -1076,7 +1080,7 @@ function esportaCopia() {
     ep[pid] = S.ep[pid].map(function (e) { var c = {}; for (var k in e) if (k !== 'note' && k !== 'file' && k !== 'fileBytes') c[k] = e[k]; return c; });
   });
   var copia = { app: 'sintonia', formato: 1, data: new Date().toISOString(), podcast: S.podcast, ep: ep,
-    stato: { stat: S.stat, ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp, radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, playlist: S.playlist, ordineM: S.ordineM, prefM: S.prefM, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb } };
+    stato: { stat: S.stat, plP: S.plP, plOrd: S.plOrd, ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp, radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, playlist: S.playlist, ordineM: S.ordineM, prefM: S.prefM, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb } };
   var d = new Date(), nome = 'sintonia-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
   Scarichi.salvaFile(nome, 'application/json', JSON.stringify(copia)).then(function (r) { if (r && r.salvato) toast(T('Copia salvata') + (r.percorso ? ': ' + r.percorso : '')); }, function () { toast(T('Salvataggio non riuscito')); });
 }
@@ -1098,6 +1102,7 @@ function ripristinaCopia(testo) {
     S.radio = st.radio || {}; S.ordineR = st.ordineR || []; S.recentiR = st.recentiR || []; S.brani = st.brani || []; S.radioOra = null; brano = ''; S.playlist = st.playlist || {}; S.ordineM = st.ordineM || []; S.prefM = st.prefM || {}; S.musicaOra = null; S.musicaFix = st.musicaFix || {}; S.musicaAlb = st.musicaAlb || {}; S.musicaVer = {}; S.musicaProp = {}; M.grezzi = null; M.brani = null;
     if (st.imp) for (var k in st.imp) S.imp[k] = st.imp[k];
     if (st.stat) S.stat = st.stat;
+    S.plP = st.plP || null; S.plOrd = st.plOrd || null;
     rifaiIndice();
     DB.scrivi('podcast', S.podcast);
     Object.keys(S.ep).forEach(function (pid) { DB.scrivi('ep:' + pid, S.ep[pid]); });
@@ -1132,6 +1137,7 @@ function foglioEp(eid) {
     '<button data-a="dl" data-id="' + eid + '" data-chiudi="1">' + I(e.file ? 'cestino' : 'scarica', 24) + (e.file ? T('Elimina file') : S.dl[eid] ? T('Annulla') : T('Scarica')) + '</button>' +
     '<button data-a="ascoltata" data-id="' + eid + '">' + I(e.ascoltata ? 'aggiorna' : 'spunta', 24) + (e.ascoltata ? T('Da ascoltare') : T('Ascoltata')) + '</button>' +
     '<button data-a="archivia" data-id="' + eid + '">' + I('archivia', 24) + (e.archiviata ? T('Togli dall\'archivio') : T('Archivia')) + '</button>' +
+    '<button class="largo" data-a="plDaEp" data-id="' + eid + '">' + I('playlist', 24) + T('Aggiungi a playlist') + '</button>' +
     '</div>' +
     (sb.length ? '<h3 class="sez">' + T('Segnalibri') + '</h3><div class="lista">' + sb.map(function (s) {
       return '<button class="voce" data-a="tempo" data-id="' + eid + '" data-t="' + s.pos + '">' + I('segnalibro', 20) + '<span class="t">' + durata(s.pos) + '</span><span class="v">' + dataBreve(s.quando) + '</span></button>';
