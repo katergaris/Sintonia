@@ -49,7 +49,9 @@ function bandiera(cc) { return /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(1273
 
 /* ---------- modello ---------- */
 function inRadio() { return S.imp.sezione === 'radio'; }
-function suonaEp(eid) { return playing && !S.radioOra && !S.musicaOra && eid === S.corrente; }
+/* qualcosa che non è una puntata è caricato nel lettore: radio, musica o audiolibro */
+function altroOra() { return !!(S.radioOra || S.musicaOra || S.libroOra); }
+function suonaEp(eid) { return playing && !altroOra() && eid === S.corrente; }
 function radioOra() { return S.radioOra ? S.radio[S.radioOra] : null; }
 function preferita(id) { return !!S.ordineR.find(function (o) { return o.t === 'p' && o.id === id; }) || !!cartellaDi(id); }
 function radioPreferite() { // nell'ordine della griglia, cartelle comprese
@@ -88,11 +90,11 @@ function segnaRecente(id) {
 }
 function suonaRadio(r) {
   var e = S.corrente && puntata(S.corrente);
-  if (e && !S.radioOra && !S.musicaOra) salvaPuntata(e);
+  if (e && !altroOra()) salvaPuntata(e);
   if (!S.radio[r.id]) S.radio[r.id] = r;
   r = S.radio[r.id];
   S.musicaOra = null;
-  S.radioOra = r.id; brano = ''; radioKo = false; radioDa = Date.now();
+  S.radioOra = r.id; brano = ''; radioKo = false; radioDa = Date.now(); S.libroOra = null;
   playing = true; inCarica = true;
   if (V.timerEp) { V.timerEp = false; Lettore.timer(0, false); }
   segnaRecente(r.id);

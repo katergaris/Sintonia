@@ -107,6 +107,21 @@ public class PlaybackService extends MediaSessionService {
         return l;
     }
 
+    // ---------- audiolibri: un libro è un elenco di file, id "<idLibro>:<indice>" ----------
+    static boolean eLibro(MediaItem m) { return m != null && m.mediaId.startsWith("b") && m.mediaId.contains(":"); }
+
+    static MediaItem voceLibro(org.json.JSONObject o, String libro, String autore, String img) {
+        MediaMetadata.Builder md = new MediaMetadata.Builder()
+                .setTitle(o.optString("titolo", libro))
+                .setArtist(autore)
+                .setAlbumTitle(libro)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER);
+        if (img != null && !img.isEmpty()) md.setArtworkUri(img.startsWith("/") ? Uri.fromFile(new File(img)) : Uri.parse(img));
+        String url = o.optString("url", "");
+        Uri u = url.startsWith("/") ? Uri.fromFile(new File(url)) : Uri.parse(url);
+        return new MediaItem.Builder().setMediaId(o.optString("id", url)).setUri(u).setMediaMetadata(md.build()).build();
+    }
+
     // ---------- musica sul telefono ----------
     static boolean eMusica(MediaItem m) { return m != null && m.mediaId.startsWith("m"); }
 
@@ -320,8 +335,16 @@ public class PlaybackService extends MediaSessionService {
     private void salvaPosizione() {
         if (player == null) return;
         MediaItem m = player.getCurrentMediaItem();
-        if (m == null || !m.mediaId.startsWith("e") || player.getPlaybackState() == Player.STATE_IDLE) return;
+        if (m == null || player.getPlaybackState() == Player.STATE_IDLE) return;
         long d = player.getDuration();
+        if (eLibro(m)) { // per libro: posizione nel file, ora, durata del file, indice del file
+            String[] p = m.mediaId.split(":", 2);
+            getSharedPreferences(POSIZIONI, 0).edit()
+                    .putString(p[0], player.getCurrentPosition() + "|" + System.currentTimeMillis() + "|" + (d > 0 ? d : 0) + "|" + p[1])
+                    .apply();
+            return;
+        }
+        if (!m.mediaId.startsWith("e")) return;
         getSharedPreferences(POSIZIONI, 0).edit()
                 .putString(m.mediaId, player.getCurrentPosition() + "|" + System.currentTimeMillis() + "|" + (d > 0 ? d : 0))
                 .apply();

@@ -352,8 +352,8 @@ function suonaMusica(lista, i, opz) {
   opz = opz || {};
   if (!lista.length) return;
   var e = S.corrente && puntata(S.corrente);
-  if (e && !S.radioOra && !S.musicaOra) salvaPuntata(e);
-  S.radioOra = null; brano = '';
+  if (e && !altroOra()) salvaPuntata(e);
+  S.radioOra = null; brano = ''; S.libroOra = null;
   if (V.timerEp) { V.timerEp = false; Lettore.timer(0, false); }
   var prima = S.musicaOra || {}, ripeti = prima.ripeti || 'no';
   var casuale = opz.casuale != null ? opz.casuale : S.imp.musRicordaCas !== false && !!prima.casuale;
