@@ -255,6 +255,41 @@ await prova('Audiolibri e novità native', async () => {
   v('capitoli ID3 CHAP nell\'mp3, in ordine', cf.some(x => x === 'cap.mp3=0:Primo,45:Secondo,99:Terzo è qui'), cf);
   await js(() => { Lettore.pausa(); delete S.libri.bT; S.libroOra = null; salvaStato(); renderMini(); });
 });
+await prova('Audiobookshelf vero', async () => {
+  adb('reverse tcp:13378 tcp:13378');
+  const okSrv = await js(() => fetch('http://127.0.0.1:13378/status').then(r => r.ok, () => false));
+  v('server Audiobookshelf raggiungibile', okSrv);
+  if (!okSrv) return;
+  await js(() => { S.imp.sezione = 'libri'; vaiScheda('libreria'); return Abs.accedi('http://127.0.0.1:13378', 'root', 'rootpw').then(() => Abs.aggiorna()); });
+  const s0 = await js(() => ({ acc: !!(S.absSrv && S.absSrv.acc), ref: !!(S.absSrv && S.absSrv.ref), libri: Object.values(S.libri).filter(l => l.src === 'abs').map(l => ({ t: l.titolo, a: l.autore, d: durLibro(l) })) }));
+  console.log('abs: dopo l\'accesso', JSON.stringify(s0));
+  v('accesso: token d\'accesso e di rinnovo', s0.acc && s0.ref, s0);
+  const lb = s0.libri.find(l => /Libro ABS/.test(l.t));
+  v('libro della libreria con autore e durata', !!lb && lb.a === 'Autore R' && lb.d > 250, s0.libri);
+  if (!lb) return;
+  foto('abs-libreria');
+  await js(() => { const l = Object.values(S.libri).find(l => l.src === 'abs'); window._absId = l.id; window._absItem = l.abs.item; return ascoltaLibro(l.id); });
+  v('streaming con il token nell\'intestazione: suona', await fino(() => Lettore.stato().then(s => s.id === _absId + ':0' && s.playing && s.pos > 2), 25000), await js(() => Lettore.stato()));
+  const caps = await js(() => capitoliLibro(S.libri[_absId]).map(c => Math.round(c.t) + ':' + c.n).join());
+  v('capitoli dal server: Apertura, Centro, Chiusura', caps === '0:Apertura,60:Centro,180:Chiusura', caps);
+  const tr = await js(() => S.libri[_absId].file.map(f => ({ uri: f.uri, dur: f.dur, inizio: f.inizio })));
+  console.log('abs: tracce', JSON.stringify(tr));
+  v('traccia senza token nell\'indirizzo', tr.length === 1 && !/token=/.test(tr[0].uri), tr);
+  await js(() => vaiCapitolo(0, 70)); await aspetta(3000);
+  await js(() => { VA.sync = 0; }); await aspetta(2500); await js(() => Lettore.pausa()); await aspetta(2500);
+  const pr = await js(() => Abs.chiamata('GET', '/api/me/progress/' + _absItem).catch(e => ({ errore: e.message })));
+  console.log('abs: avanzamento sul server', JSON.stringify(pr));
+  v('avanzamento salvato sul server (dopo 70 s)', pr && pr.currentTime >= 70, pr);
+  await js(() => AZ.libSegna()); await aspetta(1500);
+  const bm = await js(() => Abs.chiamata('GET', '/api/me').then(m => (m.bookmarks || []).filter(b => b.libraryItemId === _absItem)));
+  v('segnalibro salvato sul server', bm.length >= 1 && bm[0].time >= 70, bm);
+  // download della traccia con l'intestazione Authorization (ScaricaWorker)
+  await js(() => absScarica(S.libri[_absId]));
+  v('download della traccia', await fino(() => S.libri[_absId].file.every(f => f.loc), 40000), await js(() => [S.libri[_absId].file, VA.dl]));
+  await js(() => Abs.esci());
+  v('scollegato', await js(() => !S.absSrv && !Object.values(S.libri).some(l => l.src === 'abs')));
+  await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); });
+});
 await prova('Rete che cade', async () => {
   await cmd('lento=20000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Sei'); window._n = S.ep[p.id][0].id; ascolta(_n); }); v('parte in streaming', await fino(() => playing && puntata(_n).pos > 1, 20000)); await cmd('audioGiu=1'); await js(() => Lettore.vai(400)); await aspetta(15000); foto('rete-giu'); const giu = await js(() => [playing, inCarica, puntata(_n).pos]); await cmd('audioGiu=0&lento=0'); await aspetta(1500);
   await js(() => AZ.pp()); v('torna la rete: il tasto play riparte dallo stesso punto', await fino(() => playing && puntata(_n).pos > 395 && puntata(_n).pos < 440, 15000), [giu, await js(() => [playing, inCarica, puntata(_n).pos])]);

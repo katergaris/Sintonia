@@ -9,7 +9,7 @@ ffmpeg -v error -y -i dati/lungo.mp3 -i dati/cap.txt -map 0:a -map_metadata 1 -m
 mkdir -p dati/hls && ffmpeg -v error -y -stream_loop -1 -t 900 -i dati/lungo.mp3 -c:a aac -b:a 64k -f hls -hls_time 4 -hls_list_size 0 dati/hls/r.m3u8
 i=0; for c in 0x1d6fa5 0xd9a521 0x7a2e8c 0x2f7d32; do ffmpeg -v error -y -f lavfi -i color=c=$c:s=600x600 -frames:v 1 dati/cop$i.png; i=$((i+1)); done
 node server.mjs > uscita/server.log 2>&1 & SRV=$!
-adb wait-for-device; adb reverse tcp:8765 tcp:8765
+adb wait-for-device; adb reverse tcp:8765 tcp:8765; adb reverse tcp:13378 tcp:13378
 adb shell settings put global hide_error_dialogs 1; sleep 25; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 adb install -r -g ../../android/app/build/outputs/apk/debug/app-debug.apk
 # musica sul telefono: 2 album da 3 brani (il primo con copertina), poi scansione di MediaStore
