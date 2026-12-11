@@ -824,8 +824,10 @@ public class PlayerPlugin extends Plugin {
             for (int i = 0; i < voci.length(); i++) {
                 org.json.JSONObject v = voci.optJSONObject(i);
                 if (v == null) continue;
-                String u = v.optString("uri", ""), cop = v.optString("cop", "");
-                r.put(u, Libri.dati(getContext(), Uri.parse(u), cop.isEmpty() ? null : new File(dir, cop)));
+                String u = v.optString("uri", ""), cop = v.optString("cop", ""), nome = v.optString("nome", "");
+                JSObject d = Libri.dati(getContext(), Uri.parse(u), cop.isEmpty() ? null : new File(dir, cop));
+                if (!nome.isEmpty()) d.put("cap", CapitoliFile.leggi(getContext(), Uri.parse(u), nome)); // capitoli dentro il file
+                r.put(u, d);
             }
             JSObject o = new JSObject();
             o.put("dati", r);

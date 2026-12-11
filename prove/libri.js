@@ -24,6 +24,7 @@ const { chromium } = require('playwright'); const path = require('path');
       f([], 'Sciolto.m4b')
     ];
     const dati = {}; voci.forEach((x, i) => { dati[x.uri] = { dur: 600 + i * 60, titolo: x.nome === '02 Mezzo.mp3' ? 'Il mezzo del libro' : '', autore: '' }; });
+    dati[U + '/Autore B/Libro Tre.m4b'].cap = [{ t: 0, n: 'Prologo' }, { t: 200, n: 'Uno' }, { t: 400, n: 'Due' }]; // capitoli dentro il file
     window._libriFinti = { [U]: { voci, immagini: [{ uri: U + '/Autore A/Libro Uno/cover.jpg', nome: 'cover.jpg', cart: ['Autore A', 'Libro Uno'] }, { uri: U + '/Autore A/Libro Uno/retro.jpg', nome: 'retro.jpg', cart: ['Autore A', 'Libro Uno'] }], dati } };
     window._cartellaScelta = { uri: U, nome: 'Audiolibri' };
     // l'audio vero dei file finti: tutti lo stesso wav
@@ -110,6 +111,21 @@ const { chromium } = require('playwright'); const path = require('path');
   // statistiche: sezione Audiolibri
   await pg.evaluate(id => { window._statNative = [{ giorno: giornoDi(Date.now()), id: id + ':0', audio: 900, vero: 600 }]; return raccogliStatistiche(); }, id1);
   v('statistiche: sezione audiolibri', await pg.evaluate(() => S.stat.s.audiolibri && S.stat.s.audiolibri.v === 600));
+  // capitoli dentro un m4b
+  const id4 = await pg.evaluate(() => { Lettore.stato = () => Promise.resolve({}); Lettore.libroVai = () => Promise.resolve(); const l = Object.values(S.libri).find(l => l.titolo === 'Libro Tre'); ascoltaLibro(l.id, false); AZ.apriLettore(); return l.id; }); await att(600);
+  v('m4b: capitoli letti dal file', await pg.evaluate(() => /1\/3 · Prologo/.test(document.querySelector('.lt-cap').textContent)), await pg.evaluate(() => document.querySelector('.lt-cap').textContent));
+  await pg.evaluate(id => Lettore._emetti('stato', { id: id + ':0', vuole: false, playing: false, pos: 250, dur: 960 }), id4); await att(300);
+  v('m4b: capitolo in corso e barra sul capitolo', await pg.evaluate(() => /2\/3 · Uno/.test(document.querySelector('.lt-cap').textContent) && document.querySelector('#lt-pos').textContent === '0:50' && document.querySelector('#lt-rest').textContent === '−2:30'));
+  await clic('.lt-extra [data-a="fTimer"]'); await att(450); await clic('[data-a="timerV"][data-v="ep"]'); await att(400);
+  v('m4b: "Fine capitolo" si ferma a 400 s nel file', await pg.evaluate(() => window._timer.finoA === 400 && V.timerCap));
+  await pg.evaluate(() => Lettore.timer(0, false)); await pg.evaluate(() => { V.timerCap = false; });
+  await clic('[data-a="libCapSucc"]'); await att(300);
+  v('m4b: successivo = stesso file a 400 s, con "Torna a"', await pg.evaluate(id => S.libri[id].pos.i === 0 && Math.abs(S.libri[id].pos.t - 400) < 2 && !!document.querySelector('[data-a="libTorna"]'), id4), await pg.evaluate(id => S.libri[id].pos, id4));
+  await clic('[data-a="libTorna"]'); await att(300);
+  v('"Torna a": di nuovo a 250 s', await pg.evaluate(id => Math.abs(S.libri[id].pos.t - 250) < 2, id4));
+  await clic('.lt-extra [data-a="libCapitoli"]'); await att(500); await foto('10-capitoli-m4b');
+  v('foglio Capitoli: i tre capitoli del file', await pg.evaluate(() => [...document.querySelectorAll('.lib-capitoli b')].map(x => x.textContent).join() === 'Prologo,Uno,Due'));
+  await pg.evaluate(() => chiudiFoglio()); await att(400);
   // la sezione è nel menu delle sezioni
   await pg.evaluate(() => AZ.sezioni()); await att(450);
   v('menu sezioni: Audiolibri attiva', await pg.evaluate(() => !!document.querySelector('[data-a="vaiSezione"][data-v="libri"] .dx')));

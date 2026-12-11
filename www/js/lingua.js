@@ -17,6 +17,7 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Torna a|Back to|Volver a|Retour à|Zurück zu
 Aggiorna la libreria|Refresh the library|Actualizar la biblioteca|Actualiser la bibliothèque|Bibliothek aktualisieren
 Aggiungi una cartella|Add a folder|Añadir una carpeta|Ajouter un dossier|Ordner hinzufügen
 Autore|Author|Autor|Auteur|Autor
