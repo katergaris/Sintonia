@@ -92,6 +92,29 @@ function immagineDi(dir, immagini, unFile) {
   qui.sort(function (a, b) { var r = /^(cover|folder|front|copertina)\./i; return (r.test(b.nome) ? 1 : 0) - (r.test(a.nome) ? 1 : 0); });
   return qui[0];
 }
+/* scelte dell'utente salvate sulla cartella (restano dopo ogni scansione):
+   c.dividi[chiave] = un libro diviso per sottocartella o, se non ce ne sono, per file;
+   c.unisci[chiave] = chiave del libro in cui finiscono i suoi file */
+function applicaScelte(c, gruppi) {
+  var fuori = [];
+  gruppi.forEach(function (g) {
+    if (!(c.dividi || {})[g.chiave] || g.file.length < 2) { fuori.push(g); return; }
+    var sotto = {}, ord = [], liv = g.dir.length, perCartella = g.file.some(function (v) { return v.cart.length > liv; });
+    g.file.forEach(function (v) {
+      var nome = perCartella && v.cart.length > liv ? v.cart[liv] : '#' + v.nome;
+      if (!sotto[nome]) { sotto[nome] = { chiave: g.chiave + '|' + nome, titolo: nome.charAt(0) === '#' ? senzaEst(v.nome) : nome, autore: g.autore, dir: perCartella && v.cart.length > liv ? g.dir.concat(nome) : g.dir, file: [], da: g.chiave }; ord.push(nome); }
+      sotto[nome].file.push(v);
+    });
+    ord.forEach(function (n) { fuori.push(sotto[n]); });
+  });
+  var per = {}; fuori.forEach(function (g) { per[g.chiave] = g; });
+  return fuori.filter(function (g) {
+    var dest = (c.unisci || {})[g.chiave], d = dest && dest !== g.chiave && per[dest];
+    if (!d) return true;
+    d.file = d.file.concat(g.file).sort(function (a, b) { return naturale(a.cart.concat(a.nome).join('/'), b.cart.concat(b.nome).join('/')); });
+    return false;
+  });
+}
 function contaLibri(c, voci, modo) { return raggruppa({ uri: c.uri, nome: c.nome, modo: modo }, voci).length; }
 
 /* ---------- scansione ---------- */
@@ -102,13 +125,13 @@ function scansionaCartella(c, gia) {
   return (gia ? Promise.resolve(gia) : LibriN.scansiona(c.uri)).then(function (r) {
     c.err = '';
     var visti = {};
-    raggruppa(c, r.voci).forEach(function (g) {
+    applicaScelte(c, raggruppa(c, r.voci)).forEach(function (g) {
       var id = 'b' + hash(c.uri + '|' + g.chiave), l = S.libri[id];
       visti[id] = 1;
       if (!l) l = S.libri[id] = { id: id, src: 'tel', cart: c.uri, titolo: g.titolo, autore: g.autore, file: [], pos: { i: 0, t: 0 }, gruppo: 'nuovo', aggiunto: Date.now(), ultimo: 0, segni: [] };
       if (!l.titoloMan) l.titolo = g.titolo;
       if (g.autore && !l.autoreMan) l.autore = g.autore;
-      l.dir = g.dir;
+      l.dir = g.dir; l.chiave = g.chiave; l.da = g.da || '';
       var vecchi = {}, att = l.file[l.pos.i] && l.file[l.pos.i].uri;
       l.file.forEach(function (f) { vecchi[f.uri] = f; });
       l.file = g.file.map(function (v) { var o = vecchi[v.uri]; return { uri: v.uri, nome: senzaEst(v.nome), est: v.nome, tit: o ? o.tit : '', dur: o ? o.dur : 0, err: o ? o.err : false, cap: o ? o.cap : null, capL: o ? o.capL : false }; });
@@ -381,6 +404,9 @@ function pagLibri() {
   });
   return h;
 }
+function cartellaDiLibro(l) { return S.cartLibri.find(function (c) { return c.uri === l.cart; }); }
+function libriDellaCartella(l) { return libriVisibili().filter(function (x) { return x.cart === l.cart; }); }
+function unitiIn(l) { var c = cartellaDiLibro(l) || {}; return Object.keys(c.unisci || {}).filter(function (k) { return c.unisci[k] === l.chiave; }); }
 function vistaLibri(l) { return S.imp.libVista === 'elenco' ? l.map(rigaLibro).join('') : '<div class="lib-griglia">' + l.map(cartaLibro).join('') + '</div>'; }
 function serieTesto(l) { return l.serie ? l.serie + (l.parte ? ' ' + l.parte : '') : ''; }
 function suonaLibro(id) { return playing && S.libroOra === id; }
@@ -540,7 +566,10 @@ var AZL = {
       '<button data-a="libRinomina" data-id="' + l.id + '">' + I('matita', 24) + T('Titolo') + '</button>' +
       '<button data-a="libAutore" data-id="' + l.id + '">' + I('mic', 24) + T('Autore') + '</button>' +
       '<button data-a="libSerie" data-id="' + l.id + '">' + I('capitoli', 24) + T('Serie') + '</button>' +
-      '<button data-a="libNascondi" data-id="' + l.id + '">' + I('archivia', 24) + T('Nascondi') + '</button></div>');
+      '<button data-a="libNascondi" data-id="' + l.id + '">' + I('archivia', 24) + T('Nascondi') + '</button>' +
+      (l.src === 'tel' && l.chiave != null && S.libri && libriDellaCartella(l).length > 1 ? '<button data-a="libUnisci" data-id="' + l.id + '">' + I('piu', 24, 2.2) + T('Unisci con…') + '</button>' : '') +
+      (l.da ? '<button data-a="libRiunisci" data-id="' + l.id + '">' + I('libro', 24) + T('Riunisci') + '</button>' : unitiIn(l).length ? '<button data-a="libSepara" data-id="' + l.id + '">' + I('griglia', 24) + T('Separa') + '</button>' :
+        l.file.length > 1 && l.src === 'tel' ? '<button data-a="libDividi" data-id="' + l.id + '">' + I('griglia', 24) + T('Dividi') + '</button>' : '') + '</div>');
   },
   libGruppo: function (el) {
     var l = S.libri[el.dataset.id], g = el.dataset.v; if (!l) return;
@@ -566,6 +595,42 @@ var AZL = {
       if (!l.serie) { l.parte = ''; salvaStato(); render(); return; }
       return chiediTesto(T('Numero nella serie'), l.parte || '', T('Salva')).then(function (n) { l.parte = (n || '').trim().slice(0, 8); salvaStato(); render(); });
     });
+  },
+  libUnisci: function (el) {
+    var l = S.libri[el.dataset.id];
+    var altri = libriDellaCartella(l).filter(function (x) { return x.id !== l.id; }).sort(function (a, b) { return naturale(a.titolo, b.titolo); });
+    apriFoglio('<h2>' + T('Unisci con…') + '</h2><div class="sotto">' + esc(l.titolo) + '</div><div class="menu-v">' + altri.map(function (x) {
+      return '<button data-a="libUnisciV" data-id="' + l.id + '" data-d="' + x.id + '">' + I('libro', 22) + esc(x.titolo) + '</button>';
+    }).join('') + '</div>');
+  },
+  libUnisciV: function (el) {
+    var l = S.libri[el.dataset.id], d = S.libri[el.dataset.d], c = cartellaDiLibro(l);
+    if (!l || !d || !c) return;
+    if (S.libroOra === l.id) { chiudiFoglio(); toast(T('Ferma prima l\'ascolto di questo libro')); return; }
+    c.unisci = c.unisci || {};
+    c.unisci[l.chiave] = d.chiave;
+    Object.keys(c.unisci).forEach(function (k) { if (c.unisci[k] === l.chiave) c.unisci[k] = d.chiave; }); // chi era unito a lui segue
+    delete S.libri[l.id];
+    salvaStato(); chiudiFoglio().then(function () { return scansionaCartella(c); }).then(function () { toast(T('Libri uniti')); });
+  },
+  libSepara: function (el) { // annulla le unioni verso questo libro
+    var l = S.libri[el.dataset.id], c = cartellaDiLibro(l); if (!c) return;
+    Object.keys(c.unisci || {}).forEach(function (k) { if (c.unisci[k] === l.chiave) delete c.unisci[k]; });
+    salvaStato(); chiudiFoglio().then(function () { return scansionaCartella(c); });
+  },
+  libDividi: function (el) {
+    var l = S.libri[el.dataset.id], c = cartellaDiLibro(l); if (!c) return;
+    if (S.libroOra === l.id) { chiudiFoglio(); toast(T('Ferma prima l\'ascolto di questo libro')); return; }
+    c.dividi = c.dividi || {}; c.dividi[l.chiave] = true;
+    delete S.libri[l.id];
+    salvaStato(); chiudiFoglio().then(function () { return scansionaCartella(c); });
+  },
+  libRiunisci: function (el) {
+    var l = S.libri[el.dataset.id], c = cartellaDiLibro(l); if (!c || !c.dividi) return;
+    if (libriDellaCartella(l).some(function (x) { return x.da === l.da && x.id === S.libroOra; })) { chiudiFoglio(); toast(T('Ferma prima l\'ascolto di questo libro')); return; }
+    delete c.dividi[l.da];
+    libriDellaCartella(l).forEach(function (x) { if (x.da === l.da) delete S.libri[x.id]; });
+    salvaStato(); chiudiFoglio().then(function () { return scansionaCartella(c); });
   },
   libRaggV: function (el) { S.imp.libRagg = el.dataset.v; salvaStato(); render(); },
   libNascondi: function (el) {

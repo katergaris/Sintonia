@@ -17,6 +17,12 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Unisci con…|Join with…|Unir con…|Fusionner avec…|Zusammenführen mit…
+Riunisci|Join again|Volver a unir|Regrouper|Wieder zusammenführen
+Separa|Separate|Separar|Séparer|Trennen
+Dividi|Split|Dividir|Diviser|Aufteilen
+Libri uniti|Books joined|Libros unidos|Livres fusionnés|Bücher zusammengeführt
+Ferma prima l'ascolto di questo libro|Stop listening to this book first|Primero deja de escuchar este libro|Arrêtez d'abord l'écoute de ce livre|Stoppe zuerst die Wiedergabe dieses Buchs
 Serie|Series|Serie|Série|Reihe
 Raggruppa|Group by|Agrupar|Regrouper|Gruppieren
 Senza serie|No series|Sin serie|Sans série|Ohne Reihe

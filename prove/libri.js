@@ -111,7 +111,25 @@ const { chromium } = require('playwright'); const path = require('path');
   await pg.evaluate(() => { S.imp.libRagg = 'serie'; render(); }); await att(300);
   const sez2 = await pg.evaluate(() => [...document.querySelectorAll('#vista h3.sez')].map(x => x.textContent));
   v('raggruppati per serie', sez2.join('|') === 'Saga A · 1|Senza serie · 4', sez2);
-  await pg.evaluate(() => { S.imp.libRagg = ''; render(); vaiScheda('altro'); }); await att(400);
+  await pg.evaluate(() => { S.imp.libRagg = ''; render(); }); await att(300);
+  // unisci e dividi (restano dopo una nuova scansione)
+  const t3 = await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'Libro Tre').id);
+  await pg.evaluate(id => AZ.libMenu({ dataset: { id } }), t3); await att(450);
+  await clic('[data-a="libUnisci"]'); await att(450);
+  await pg.evaluate(() => { const b = [...document.querySelectorAll('[data-a="libUnisciV"]')].find(x => /Libro Quattro/.test(x.textContent)); b.click(); }); await att(900);
+  const unito = await pg.evaluate(() => { const l = Object.values(S.libri).find(l => l.titolo === 'Libro Quattro'); return l && l.file.length; });
+  v('unisci: Libro Tre dentro Libro Quattro (2 file)', unito === 2 && await pg.evaluate(() => !Object.values(S.libri).some(l => l.titolo === 'Libro Tre')), unito);
+  await pg.evaluate(() => scansionaCartella(S.cartLibri[0])); await att(500);
+  v('unione rimasta dopo una nuova scansione', await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'Libro Quattro').file.length === 2));
+  const q4 = await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'Libro Quattro').id);
+  await pg.evaluate(id => AZ.libMenu({ dataset: { id } }), q4); await att(450); await clic('[data-a="libSepara"]'); await att(800);
+  v('separa: di nuovo due libri', await pg.evaluate(() => Object.values(S.libri).some(l => l.titolo === 'Libro Tre') && Object.values(S.libri).find(l => l.titolo === 'Libro Quattro').file.length === 1));
+  await pg.evaluate(id => AZ.libMenu({ dataset: { id } }), id2); await att(450); await clic('[data-a="libDividi"]'); await att(800);
+  v('dividi: Libro Due diventa CD 1 e CD 2', await pg.evaluate(() => { const t = Object.values(S.libri).map(l => l.titolo); return t.includes('CD 1') && t.includes('CD 2') && !t.includes('Libro Due'); }), await pg.evaluate(() => Object.values(S.libri).map(l => l.titolo)));
+  const cd1 = await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'CD 1').id);
+  await pg.evaluate(id => AZ.libMenu({ dataset: { id } }), cd1); await att(450); await clic('[data-a="libRiunisci"]'); await att(800);
+  v('riunisci: di nuovo Libro Due con 2 file', await pg.evaluate(() => { const l = Object.values(S.libri).find(l => l.titolo === 'Libro Due'); return l && l.file.length === 2 && !Object.values(S.libri).some(l => /^CD /.test(l.titolo)); }));
+  await pg.evaluate(() => vaiScheda('altro')); await att(400);
   // cambio di modo: un libro solo
   await pg.evaluate(() => document.querySelector('[data-a="libCartella"]').click()); await att(450);
   await clic('[data-a="libCambiaModo"]'); await att(800);
