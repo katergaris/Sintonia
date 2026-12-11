@@ -404,6 +404,38 @@ function pagLibri() {
   });
   return h;
 }
+/* copertina da internet: catalogo Apple di audiolibri ed ebook (senza chiave), immagini a 600 px */
+function cercaCopLibro(q) {
+  var paese = paeseLocale(), u = function (media) { return 'https://itunes.apple.com/search?media=' + media + '&entity=' + media + '&limit=12&country=' + paese + '&term=' + encodeURIComponent(q); };
+  return Promise.all([u('audiobook'), u('ebook')].map(function (x) {
+    return fetch(x).then(function (r) { return r.json(); }).then(function (j) { return j.results || []; }, function () { return []; });
+  })).then(function (r) {
+    var visti = {};
+    return r[0].concat(r[1]).map(function (x) { return (x.artworkUrl100 || x.artworkUrl60 || '').replace(/\/\d+x\d+(bb)?\.(jpg|png)$/, '/600x600bb.jpg'); })
+      .filter(function (x) { if (!x || visti[x]) return false; visti[x] = 1; return true; }).slice(0, 18);
+  });
+}
+function foglioCopertina(id) {
+  var l = S.libri[id]; if (!l) return;
+  VL.copPer = id; VL.copRis = null;
+  apriFoglio('<h2>' + T('Copertina') + '</h2><div class="cerca-cop"><input class="campo" id="campo-cop-l" type="search" enterkeyhint="search" value="' + esc((l.titolo + ' ' + (l.autore || '')).trim()) + '"><button class="ib bordo" data-a="libCopQ">' + I('cerca', 20) + '</button></div>' +
+    '<div id="cop-ris" class="cop-ris"><div class="vuoto"><div class="carica"></div></div></div>' +
+    '<div class="due" style="margin-top:12px"><button class="btn l" data-a="libCopTel">' + I('griglia', 18) + ' ' + T('Dal telefono') + '</button>' +
+    (l.copMan ? '<button class="btn l" data-a="libCopOriginale">' + I('aggiorna', 18) + ' ' + T('Originale') + '</button>' : '') + '</div>', function (f) {
+    var c = $('#campo-cop-l', f); if (c) c.addEventListener('keydown', function (e) { if (e.key === 'Enter') { c.blur(); cercaCopertinaLibro(id, c.value); } });
+  });
+  cercaCopertinaLibro(id, (l.titolo + ' ' + (l.autore || '')).trim());
+}
+function cercaCopertinaLibro(id, q) {
+  var box = $('#cop-ris'); if (!box) return;
+  box.innerHTML = '<div class="vuoto"><div class="carica"></div></div>';
+  cercaCopLibro(q).then(function (l) {
+    if (VL.copPer !== id || !$('#cop-ris')) return;
+    VL.copRis = l;
+    $('#cop-ris').innerHTML = l.length ? l.map(function (u, i) { return '<button data-a="libCopV" data-i="' + i + '"><img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></button>'; }).join('') :
+      '<div class="vuoto">' + I('cerca', 36, 1.4) + '<span>' + T('Nessun risultato') + '</span></div>';
+  });
+}
 function cartellaDiLibro(l) { return S.cartLibri.find(function (c) { return c.uri === l.cart; }); }
 function libriDellaCartella(l) { return libriVisibili().filter(function (x) { return x.cart === l.cart; }); }
 function unitiIn(l) { var c = cartellaDiLibro(l) || {}; return Object.keys(c.unisci || {}).filter(function (k) { return c.unisci[k] === l.chiave; }); }
@@ -566,6 +598,7 @@ var AZL = {
       '<button data-a="libRinomina" data-id="' + l.id + '">' + I('matita', 24) + T('Titolo') + '</button>' +
       '<button data-a="libAutore" data-id="' + l.id + '">' + I('mic', 24) + T('Autore') + '</button>' +
       '<button data-a="libSerie" data-id="' + l.id + '">' + I('capitoli', 24) + T('Serie') + '</button>' +
+      '<button data-a="libCopertina" data-id="' + l.id + '">' + I('griglia', 24) + T('Copertina') + '</button>' +
       '<button data-a="libNascondi" data-id="' + l.id + '">' + I('archivia', 24) + T('Nascondi') + '</button>' +
       (l.src === 'tel' && l.chiave != null && S.libri && libriDellaCartella(l).length > 1 ? '<button data-a="libUnisci" data-id="' + l.id + '">' + I('piu', 24, 2.2) + T('Unisci con…') + '</button>' : '') +
       (l.da ? '<button data-a="libRiunisci" data-id="' + l.id + '">' + I('libro', 24) + T('Riunisci') + '</button>' : unitiIn(l).length ? '<button data-a="libSepara" data-id="' + l.id + '">' + I('griglia', 24) + T('Separa') + '</button>' :
@@ -631,6 +664,24 @@ var AZL = {
     delete c.dividi[l.da];
     libriDellaCartella(l).forEach(function (x) { if (x.da === l.da) delete S.libri[x.id]; });
     salvaStato(); chiudiFoglio().then(function () { return scansionaCartella(c); });
+  },
+  libCopertina: function (el) { var id = el.dataset.id; chiudiFoglio().then(function () { foglioCopertina(id); }); },
+  libCopQ: function () { var id = VL.copPer, c = $('#campo-cop-l'); if (c) cercaCopertinaLibro(id, c.value); },
+  libCopV: function (el) {
+    var l = S.libri[VL.copPer]; if (!l) return;
+    var u = (VL.copRis || [])[+el.dataset.i]; if (!u) return;
+    l.cop = u; l.copV = Date.now(); l.copMan = true; salvaStato(); chiudiFoglio().then(function () { render(); renderMini(); if (lettoreAperto()) renderLettore(); });
+  },
+  libCopTel: function () {
+    var l = S.libri[VL.copPer]; if (!l) return;
+    LibriN.immagine(l.id + '-m.jpg').then(function (p) {
+      if (!p) return;
+      l.cop = p; l.copV = Date.now(); l.copMan = true; salvaStato(); chiudiFoglio().then(function () { render(); renderMini(); });
+    }, function (e) { if (!/annullato/.test(e && (e.message || e))) toast(T('Immagine non valida')); });
+  },
+  libCopOriginale: function () {
+    var l = S.libri[VL.copPer]; if (!l) return;
+    l.cop = ''; l.copMan = false; salvaStato(); chiudiFoglio().then(function () { completaDati(); render(); });
   },
   libRaggV: function (el) { S.imp.libRagg = el.dataset.v; salvaStato(); render(); },
   libNascondi: function (el) {

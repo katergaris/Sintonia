@@ -17,6 +17,9 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Copertina|Cover|Portada|Couverture|Cover
+Dal telefono|From the phone|Del teléfono|Depuis le téléphone|Vom Telefon
+Immagine non valida|Invalid image|Imagen no válida|Image non valide|Ungültiges Bild
 Unisci con…|Join with…|Unir con…|Fusionner avec…|Zusammenführen mit…
 Riunisci|Join again|Volver a unir|Regrouper|Wieder zusammenführen
 Separa|Separate|Separar|Séparer|Trennen

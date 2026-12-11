@@ -182,6 +182,7 @@ var LibriN = (function () {
   if (Plug) return {
     cartella: function () { return Plug.libriCartella(); },
     file: function () { return Plug.libriFile(); },
+    immagine: function (nome) { return Plug.libriImmagine({ nome: nome }).then(function (r) { return r && r.cop || ''; }); },
     permessi: function () { return Plug.libriPermessi().then(function (r) { return r && r.uri || []; }, function () { return null; }); },
     togli: function (uri) { return Plug.libriTogliCartella({ uri: uri }).catch(function () {}); },
     scansiona: function (uri) { return Plug.libriScansiona({ uri: uri }); },
@@ -193,6 +194,7 @@ var LibriN = (function () {
   return {
     cartella: function () { return window._cartellaScelta ? Promise.resolve(window._cartellaScelta) : Promise.reject(new Error('annullato')); },
     file: function () { return window._fileScelto ? Promise.resolve(window._fileScelto) : Promise.reject(new Error('annullato')); },
+    immagine: function () { return window._immagineScelta ? Promise.resolve(window._immagineScelta) : Promise.reject(new Error('annullato')); },
     permessi: function () { return Promise.resolve(Object.keys(F())); },
     togli: function (uri) { window._cartellaTolta = uri; return Promise.resolve(); },
     scansiona: function (uri) { var c = F()[uri]; return c ? Promise.resolve({ voci: c.voci, immagini: c.immagini || [] }) : Promise.reject(new Error('permesso')); },

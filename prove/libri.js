@@ -152,6 +152,24 @@ const { chromium } = require('playwright'); const path = require('path');
   await pg.evaluate(() => scansionaCartella(S.cartLibri.find(c => c.modo === 'file'))); await att(400);
   v('riletto senza scansione: resta un libro', await pg.evaluate(() => Object.values(S.libri).filter(l => l.cart === 'content://F/racconto.m4b').length === 1 && !S.cartLibri.find(c => c.modo === 'file').err));
   await pg.evaluate(() => vaiScheda('libreria')); await att(300);
+  // copertina da internet (risposte finte del catalogo Apple) e dal telefono
+  await pg.route(/itunes\.apple\.com\/search/, r => {
+    const media = /media=(\w+)/.exec(r.request().url())[1];
+    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ results: [{ artworkUrl100: 'https://example.com/' + media + '/a/100x100bb.jpg' }, { artworkUrl100: 'https://example.com/comune/100x100bb.jpg' }] }) });
+  });
+  await pg.route(/example\.com\/.*\.jpg/, r => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }));
+  const idc = await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'Libro Quattro').id);
+  await pg.evaluate(id => AZ.libMenu({ dataset: { id } }), idc); await att(450);
+  await clic('[data-a="libCopertina"]'); await att(900); await foto('12-copertina');
+  const ris = await pg.evaluate(() => [...document.querySelectorAll('#cop-ris img')].map(x => x.getAttribute('src')));
+  v('copertine da internet a 600 px, senza doppioni', ris.length === 3 && ris.every(u => /600x600bb\.jpg$/.test(u)), ris);
+  await clic('[data-a="libCopV"][data-i="1"]'); await att(500);
+  v('scelta: copertina del libro', await pg.evaluate(id => S.libri[id].cop === 'https://example.com/comune/600x600bb.jpg' && S.libri[id].copMan, idc), await pg.evaluate(id => S.libri[id].cop, idc));
+  await pg.evaluate(id => { window._immagineScelta = '/files/libri/' + id + '-m.jpg'; foglioCopertina(id); }, idc); await att(600);
+  await clic('[data-a="libCopTel"]'); await att(500);
+  v('dal telefono', await pg.evaluate(id => /-m\.jpg$/.test(S.libri[id].cop), idc));
+  await pg.evaluate(id => foglioCopertina(id), idc); await att(500); await clic('[data-a="libCopOriginale"]'); await att(500);
+  v('originale: torna quella della cartella o del file', await pg.evaluate(id => !S.libri[id].copMan, idc));
   // capitoli dentro un m4b
   const id4 = await pg.evaluate(() => { Lettore.stato = () => Promise.resolve({}); Lettore.libroVai = () => Promise.resolve(); const l = Object.values(S.libri).find(l => l.titolo === 'Libro Tre'); ascoltaLibro(l.id, false); AZ.apriLettore(); return l.id; }); await att(600);
   v('m4b: capitoli letti dal file', await pg.evaluate(() => /1\/3 · Prologo/.test(document.querySelector('.lt-cap').textContent)), await pg.evaluate(() => document.querySelector('.lt-cap').textContent));

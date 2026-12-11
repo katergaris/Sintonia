@@ -257,6 +257,7 @@ public class PlayerPlugin extends Plugin {
         consensoScrittura = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::scritturaConcessa);
         sceltaCartella = getActivity().registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), this::cartellaScelta);
         sceltaFileLibro = getActivity().registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::fileLibroScelto);
+        sceltaImmagine = getActivity().registerForActivityResult(new ActivityResultContracts.GetContent(), this::immagineScelta);
         avvisoInAttesa = avvisoDa(getActivity().getIntent());
         ScaricaWorker.ascolto = o -> notifyListeners("download", o);
         getActivity().runOnUiThread(() -> getActivity().getOnBackPressedDispatcher().addCallback(getActivity(),
@@ -805,6 +806,32 @@ public class PlayerPlugin extends Plugin {
         o.put("uri", u.toString());
         o.put("nome", nome == null || nome.isEmpty() ? "audio" : nome);
         call.resolve(o);
+    }
+
+    private ActivityResultLauncher<String> sceltaImmagine;
+    private PluginCall chiamataImmagine;
+
+    /** Copertina scelta dal telefono, copiata subito nei file dell'app (files/libri/<nome>). */
+    @PluginMethod
+    public void libriImmagine(PluginCall call) {
+        chiamataImmagine = call;
+        try { sceltaImmagine.launch("image/*"); } catch (Exception e) { chiamataImmagine = null; call.reject("non disponibile"); }
+    }
+
+    private void immagineScelta(Uri u) {
+        PluginCall call = chiamataImmagine; chiamataImmagine = null;
+        if (call == null) return;
+        if (u == null) { call.reject("annullato"); return; }
+        String nome = call.getString("nome", "copertina.jpg");
+        poolCopertine.submit(() -> {
+            File dest = new File(new File(getContext().getFilesDir(), "libri"), nome);
+            if (dest.exists()) dest.delete();
+            String p = Libri.copertina(getContext(), u, dest);
+            if (p.isEmpty()) { call.reject("immagine"); return; }
+            JSObject o = new JSObject();
+            o.put("cop", p);
+            call.resolve(o);
+        });
     }
 
     /** Cartelle con il permesso ancora valido (dopo un ripristino da backup il permesso si perde). */
