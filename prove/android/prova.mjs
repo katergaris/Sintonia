@@ -242,6 +242,17 @@ await prova('Audiolibri e novità native', async () => {
   await js(() => Lettore.timer(0, false));
   const sc = sh('dumpsys shortcut');
   v('scorciatoie dell\'icona registrate', /riprendi|coda/.test(sc.slice(sc.indexOf(PK), sc.indexOf(PK) + 20000)), sc.length);
+  // capitoli scritti dentro i file (CapitoliFile.java): m4b Nero, m4b QuickTime, mp3 ID3 CHAP
+  execSync('python3 capitoli-finti.py /tmp/capf');
+  const dir = '/sdcard/Android/data/' + PK + '/files';
+  for (const f of ['cap-nero.m4b', 'cap-qt.m4b', 'cap.mp3']) adb(`push /tmp/capf/${f} ${dir}/${f}`);
+  adb(`push dati/libro.m4b ${dir}/libro.m4b`);
+  const cf = await js(d => LibriN.dati(['cap-nero.m4b', 'cap-qt.m4b', 'cap.mp3', 'libro.m4b'].map(n => ({ uri: 'file://' + d + '/' + n, nome: n, cop: '' }))).then(r => Object.keys(r).map(k => k.split('/').pop() + '=' + (r[k].cap || []).map(c => c.t + ':' + c.n).join(','))), dir);
+  console.log('capitoli nei file', JSON.stringify(cf));
+  v('capitoli Nero (chpl) nell\'m4b', cf.some(x => x === 'cap-nero.m4b=0:Apertura,90.5:Seconda parte,300:Finale'), cf);
+  v('capitoli QuickTime nell\'m4b', cf.some(x => x === 'cap-qt.m4b=0:Inizio,60:Àncora,180:Coda'), cf);
+  v('m4b scritto da ffmpeg: Sigla, Sponsor, Intervista', cf.some(x => /^libro\.m4b=0:Sigla,10(\.\d+)?:Sponsor,20(\.\d+)?:Intervista$/.test(x)), cf);
+  v('capitoli ID3 CHAP nell\'mp3, in ordine', cf.some(x => x === 'cap.mp3=0:Primo,45:Secondo,99:Terzo è qui'), cf);
   await js(() => { Lettore.pausa(); delete S.libri.bT; S.libroOra = null; salvaStato(); renderMini(); });
 });
 await prova('Rete che cade', async () => {
