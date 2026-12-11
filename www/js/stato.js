@@ -28,6 +28,7 @@ var S = {
   libri: {},            // audiolibri (libri.js): id b… -> libro
   cartLibri: [],        // cartelle degli audiolibri: [{uri, nome, modo: 'uno'|'cartelle'|'autori', err}]
   libroOra: null,       // libro caricato nel lettore
+  absSrv: null,         // server Audiobookshelf (abs.js); non va nella copia completa né in Drive
   dl: {}                // eid -> {letti, totale}  (solo in memoria)
 };
 var idx = {};           // eid -> puntata
@@ -100,7 +101,7 @@ function assicuraCopertine() { Object.keys(S.podcast).forEach(assicuraCopertina)
 var salvaStato = rimbalzo(function () {
   if (window.aggiornaScorciatoie) aggiornaScorciatoie();
   DB.scrivi('stato', { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp,
-    radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, radioOra: S.radioOra, playlist: S.playlist, ordineM: S.ordineM, prefM: S.prefM, musicaOra: S.musicaOra, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb, musicaVer: S.musicaVer, musicaProp: S.musicaProp, stat: S.stat, plP: S.plP, plOrd: S.plOrd, libri: S.libri, cartLibri: S.cartLibri, libroOra: S.libroOra });
+    radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, radioOra: S.radioOra, playlist: S.playlist, ordineM: S.ordineM, prefM: S.prefM, musicaOra: S.musicaOra, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb, musicaVer: S.musicaVer, musicaProp: S.musicaProp, stat: S.stat, plP: S.plP, plOrd: S.plOrd, libri: S.libri, cartLibri: S.cartLibri, libroOra: S.libroOra, absSrv: S.absSrv });
 }, 300);
 var daSalvare = {};
 var salvaPodcastOra = rimbalzo(function () {
@@ -120,7 +121,7 @@ function salvaPuntata(e) { salvaPodcast(e.pid); }
 function caricaTutto() {
   return Promise.all([DB.leggi('stato'), DB.leggi('podcast')]).then(function (r) {
     var st = r[0] || {};
-    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri', 'radio', 'ordineR', 'recentiR', 'brani', 'radioOra', 'playlist', 'ordineM', 'prefM', 'musicaOra', 'musicaFix', 'musicaAlb', 'musicaVer', 'musicaProp', 'stat', 'plP', 'plOrd', 'libri', 'cartLibri', 'libroOra'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
+    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri', 'radio', 'ordineR', 'recentiR', 'brani', 'radioOra', 'playlist', 'ordineM', 'prefM', 'musicaOra', 'musicaFix', 'musicaAlb', 'musicaVer', 'musicaProp', 'stat', 'plP', 'plOrd', 'libri', 'cartLibri', 'libroOra', 'absSrv'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
     if (st.imp) for (var k in st.imp) S.imp[k] = st.imp[k];
     S.podcast = r[1] || {};
     return Promise.all(Object.keys(S.podcast).map(function (pid) {

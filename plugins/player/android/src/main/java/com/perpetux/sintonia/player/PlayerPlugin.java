@@ -902,6 +902,15 @@ public class PlayerPlugin extends Plugin {
         });
     }
 
+    /** Audiobookshelf: server (host:porta) e token d'accesso del momento, per lo streaming e i download. Vuoti = scollegato. */
+    @PluginMethod
+    public void absToken(PluginCall call) {
+        String url = call.getString("url", ""), host = "";
+        try { if (!url.isEmpty()) { Uri u = Uri.parse(url); host = u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : ""); } } catch (Exception ignorata) { }
+        getContext().getSharedPreferences(PlaybackService.ABS, 0).edit().putString("host", host).putString("token", call.getString("token", "")).apply();
+        call.resolve();
+    }
+
     /** Un libro = elenco di file (capitoli) uno dopo l'altro; id dei capitoli "<idLibro>:<indice>". */
     @PluginMethod
     public void caricaLibro(PluginCall call) {

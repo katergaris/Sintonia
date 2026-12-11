@@ -23,8 +23,8 @@ function copLibro(l) {
   return NATIVO && window.Capacitor && Capacitor.convertFileSrc ? Capacitor.convertFileSrc(l.cop) + '?v=' + (l.copV || 0) : l.cop;
 }
 function copL(l) { return cop({ titolo: l.titolo, id: l.id }, copLibro(l)); }
-function durLibro(l) { return l.file.reduce(function (s, f) { return s + (f.dur || 0); }, 0); }
-function posAssoluta(l) { var t = 0; for (var i = 0; i < l.pos.i && i < l.file.length; i++) t += l.file[i].dur || 0; return t + (l.pos.t || 0); }
+function durLibro(l) { return l.file.length ? l.file.reduce(function (s, f) { return s + (f.dur || 0); }, 0) : l.durAbs || 0; }
+function posAssoluta(l) { if (!l.file.length && l.posAbs != null) return l.posAbs; var t = 0; for (var i = 0; i < l.pos.i && i < l.file.length; i++) t += l.file[i].dur || 0; return t + (l.pos.t || 0); }
 function mancaLibro(l) { return Math.max(0, durLibro(l) - posAssoluta(l)); }
 function percLibro(l) { var d = durLibro(l); return l.gruppo === 'finito' ? 100 : d ? Math.min(100, posAssoluta(l) / d * 100) : 0; }
 function nomeCap(l, i) { var f = l.file[i]; return f ? f.tit || f.nome : ''; }
@@ -193,9 +193,18 @@ function completaDati() {
 }
 
 /* ---------- riproduzione ---------- */
-function elencoLibro(l) { return l.file.map(function (f, i) { return { id: l.id + ':' + i, url: f.uri, titolo: f.tit || f.nome }; }); }
+function elencoLibro(l) { return l.file.map(function (f, i) { return { id: l.id + ':' + i, url: f.loc || f.uri, titolo: f.tit || f.nome }; }); }
 function ascoltaLibro(id, play) {
-  var l = S.libri[id]; if (!l || !l.file.length) return Promise.resolve();
+  var l = S.libri[id]; if (!l) return Promise.resolve();
+  // Audiobookshelf: prima la sessione (tracce, capitoli, posizione del server); senza rete basta che sia scaricato
+  if (l.src === 'abs' && !VA.pronti[id]) {
+    if (play !== false) { S.libroOra = id; inPartenza(); }
+    return absPrepara(l).then(function () { return ascoltaLibro(id, play); }, function () {
+      if (l.file.length && l.file.every(function (f) { return f.loc; })) { VA.pronti[id] = true; return ascoltaLibro(id, play); }
+      playing = false; inCarica = false; aggiornaPlay(); toast(T('Server non raggiungibile'));
+    });
+  }
+  if (!l.file.length) return Promise.resolve();
   var e = S.corrente && puntata(S.corrente);
   if (e && !altroOra()) salvaPuntata(e);
   S.radioOra = null; brano = ''; S.musicaOra = null; S.libroOra = id;
@@ -229,6 +238,8 @@ function libroStato(d) {
   if (d.dur && l.file[i] && Math.abs((l.file[i].dur || 0) - d.dur) > 1) l.file[i].dur = d.dur;
   if (p) l.ultimo = Date.now();
   if (Date.now() - (VL.salvato || 0) > 15000 || cambiato && !playing) { VL.salvato = Date.now(); salvaStato(); }
+  // Audiobookshelf: avanzamento sul server ogni 30 s d'ascolto e a ogni pausa
+  if (l.src === 'abs' && window.Abs && (p && Date.now() - VA.sync > 30000 || cambiato && !p && VA.sync)) { VA.sync = Date.now(); Abs.sincronizza(l); }
   if (cambiato) aggiornaLibro(); else tempoLibro();
   return true;
 }
@@ -240,7 +251,7 @@ function posizioneLibro(x) { // posizione salvata dal servizio (anche ad app chi
 }
 function libroFinito() {
   var l = libroOra(); playing = false; inCarica = false;
-  if (l) { l.gruppo = 'finito'; l.pos = { i: Math.max(0, l.file.length - 1), t: l.file.length ? l.file[l.file.length - 1].dur || 0 : 0 }; }
+  if (l) { l.gruppo = 'finito'; l.pos = { i: Math.max(0, l.file.length - 1), t: l.file.length ? l.file[l.file.length - 1].dur || 0 : 0 }; if (l.src === 'abs' && window.Abs) Abs.sincronizza(l, true); }
   if (V.timerEp) { V.timerEp = false; Lettore.timer(0, false); }
   salvaStato(); aggiornaPlay(); render();
 }
@@ -396,9 +407,19 @@ function pagLibri() {
   h += senzaAccesso.map(function (c) {
     return '<div class="avviso-l">' + I('cartella', 22) + '<span>' + esc(c.nome) + '</span><button class="btn" data-a="libConsenti" data-u="' + esc(c.uri) + '">' + T('Consenti l\'accesso') + '</button></div>';
   }).join('');
-  if (!S.cartLibri.length) return h + '<div class="vuoto">' + I('libro', 48, 1.4) + '<span>' + T('Nessun audiolibro') + '</span><button class="btn" data-a="libAggiungi" style="margin-top:14px">' + I('cartella', 18) + ' ' + T('Scegli una cartella') + '</button>' +
-    '<button class="btn l" data-a="libAggiungiFile" style="margin-top:8px">' + I('libro', 18) + ' ' + T('Scegli un file') + '</button></div>';
+  if (absSrv() && absSrv().err === 'accesso') h += '<div class="avviso-l">' + I('nuvola', 22) + '<span>Audiobookshelf</span><button class="btn" data-a="absCollega">' + T('Accedi di nuovo') + '</button></div>';
+  if (!S.cartLibri.length && !absSrv()) return h + '<div class="vuoto">' + I('libro', 48, 1.4) + '<span>' + T('Nessun audiolibro') + '</span><button class="btn" data-a="libAggiungi" style="margin-top:14px">' + I('cartella', 18) + ' ' + T('Scegli una cartella') + '</button>' +
+    '<button class="btn l" data-a="libAggiungiFile" style="margin-top:8px">' + I('libro', 18) + ' ' + T('Scegli un file') + '</button>' +
+    '<button class="btn l" data-a="absCollega" style="margin-top:8px">' + I('nuvola', 18) + ' Audiobookshelf</button></div>';
   var tutti = libriVisibili(), q = VL.f === 'cerca' ? VL.q.trim().toLowerCase() : '';
+  // Telefono / Audiobookshelf (URS §0), solo se ci sono tutte e due
+  var dueFonti = tutti.some(function (l) { return l.src === 'abs'; }) && tutti.some(function (l) { return l.src !== 'abs'; });
+  if (dueFonti) {
+    h += '<div class="chips">' + [['', T('Tutti')], ['tel', T('Telefono')], ['abs', 'Audiobookshelf']].map(function (x) {
+      return '<button class="chip' + ((VL.src || '') === x[0] ? ' on' : '') + '" data-a="libFonte" data-v="' + x[0] + '">' + x[1] + '</button>';
+    }).join('') + '</div>';
+    if (VL.src) tutti = tutti.filter(function (l) { return VL.src === 'abs' ? l.src === 'abs' : l.src !== 'abs'; });
+  }
   if (q) tutti = tutti.filter(function (l) {
     return (l.titolo + ' ' + (l.autore || '')).toLowerCase().indexOf(q) >= 0 || l.file.some(function (f) { return (f.tit || f.nome).toLowerCase().indexOf(q) >= 0 || (f.cap || []).some(function (c) { return (c.n || '').toLowerCase().indexOf(q) >= 0; }); });
   });
@@ -469,15 +490,21 @@ function cercaCopertinaLibro(id, q) {
 function cartellaDiLibro(l) { return S.cartLibri.find(function (c) { return c.uri === l.cart; }); }
 function libriDellaCartella(l) { return libriVisibili().filter(function (x) { return x.cart === l.cart; }); }
 function unitiIn(l) { var c = cartellaDiLibro(l) || {}; return Object.keys(c.unisci || {}).filter(function (k) { return c.unisci[k] === l.chiave; }); }
+/* iconcina della provenienza sulla copertina: nuvola = Audiobookshelf, spunta = scaricato */
+function segnoFonte(l) {
+  if (l.src !== 'abs') return '';
+  var sc = l.file.length && l.file.every(function (f) { return f.loc; });
+  return '<span class="lib-fonte">' + I(sc ? 'scaricata' : 'nuvola', 14) + '</span>';
+}
 function vistaLibri(l) { return S.imp.libVista === 'elenco' ? l.map(rigaLibro).join('') : '<div class="lib-griglia">' + l.map(cartaLibro).join('') + '</div>'; }
 function serieTesto(l) { return l.serie ? l.serie + (l.parte ? ' ' + l.parte : '') : ''; }
 function suonaLibro(id) { return playing && S.libroOra === id; }
 function cartaLibro(l) {
   return '<div class="lib-c" data-a="libApri" data-id="' + l.id + '" data-lib="' + l.id + '"><div class="cc">' + copL(l) + '<div class="prog"><i data-lp="' + l.id + '" style="width:' + percLibro(l) + '%"></i></div>' +
-    '<button class="lib-menu" data-a="libMenu" data-id="' + l.id + '">' + I('altro', 18) + '</button></div><b>' + esc(l.titolo) + '</b><span>' + esc(S.imp.libRagg === 'autore' && l.serie ? serieTesto(l) : l.autore || serieTesto(l)) + '</span></div>';
+    '<button class="lib-menu" data-a="libMenu" data-id="' + l.id + '">' + I('altro', 18) + '</button>' + segnoFonte(l) + '</div><b>' + esc(l.titolo) + '</b><span>' + esc(S.imp.libRagg === 'autore' && l.serie ? serieTesto(l) : l.autore || serieTesto(l)) + '</span></div>';
 }
 function rigaLibro(l) {
-  return '<div class="riga" data-a="libApri" data-id="' + l.id + '" data-lib="' + l.id + '"><div class="c">' + copL(l) + '</div><div class="t"><b>' + esc(l.titolo) + '</b><span>' + esc([l.autore, serieTesto(l), testoManca(l) || durataBreve(durLibro(l))].filter(Boolean).join(' · ')) + '</span>' +
+  return '<div class="riga" data-a="libApri" data-id="' + l.id + '" data-lib="' + l.id + '"><div class="c">' + copL(l) + '</div><div class="t"><b>' + esc(l.titolo) + '</b><span>' + esc([l.autore, serieTesto(l), testoManca(l) || durataBreve(durLibro(l))].filter(Boolean).join(' · ')) + '</span>' + (l.src === 'abs' ? '<small class="abs-dl" data-absdl="' + l.id + '">' + esc(testoDlAbs(l)) + '</small>' : '') +
     '<div class="prog"><i data-lp="' + l.id + '" style="width:' + percLibro(l) + '%"></i></div></div><button class="ib" data-a="libMenu" data-id="' + l.id + '">' + I('altro', 20) + '</button></div>';
 }
 function aggiornaCarteLibri() {
@@ -515,8 +542,7 @@ function altroLibri() {
     '<h3 class="sez">' + T('Aspetto') + '</h3><div class="lista">' +
     '<div class="voce">' + I('griglia', 22) + '<span class="t">' + T('Libreria') + '</span>' + seg('libVistaV', [['griglia', T('Griglia')], ['elenco', T('Elenco')]], S.imp.libVista || 'griglia') + '</div>' +
     '<div class="voce">' + I('filtro', 22) + '<span class="t">' + T('Raggruppa') + '</span>' + seg('libRaggV', [['', T('No')], ['autore', T('Autore')], ['serie', T('Serie')]], S.imp.libRagg || '') + '</div></div>' +
-    '<h3 class="sez">Audiobookshelf</h3><div class="lista">' +
-    '<button class="voce" data-a="presto">' + I('nuvola', 22) + '<span class="t">' + T('Collega un server') + '</span><span class="v">' + T('Presto') + '</span></button></div>';
+    (window.righeAbs ? righeAbs() : '');
 }
 
 /* ---------- aggiunta di una cartella: si propone il modo più probabile, con quanti libri dà ciascuno ---------- */
@@ -546,7 +572,8 @@ var AZL = {
   },
   libAggiungiMenu: function () {
     apriFoglio('<div class="menu-v"><button data-a="libAggiungi" data-chiudi="1">' + I('cartella', 22) + T('Scegli una cartella') + '</button>' +
-      '<button data-a="libAggiungiFile" data-chiudi="1">' + I('libro', 22) + T('Scegli un file') + '</button></div>');
+      '<button data-a="libAggiungiFile" data-chiudi="1">' + I('libro', 22) + T('Scegli un file') + '</button>' +
+      (window.absSrv && !absSrv() ? '<button data-a="absCollega">' + I('nuvola', 22) + 'Audiobookshelf</button>' : '') + '</div>');
   },
   libAggiungiFile: function (el) {
     (el && el.dataset && el.dataset.chiudi ? chiudiFoglio() : Promise.resolve()).then(function () { return LibriN.file(); }).then(function (f) {
@@ -621,7 +648,7 @@ var AZL = {
   libPlay: function (el) { var id = el.dataset.id; if (S.libroOra === id) ppLibro(); else ascoltaLibro(id); },
   libMenu: function (el) {
     var l = S.libri[el.dataset.id]; if (!l) return;
-    apriFoglio('<h2>' + esc(l.titolo) + '</h2><div class="sotto">' + esc([l.autore, l.file.length + ' ' + (l.file.length === 1 ? T('file') : T('file')), durataBreve(durLibro(l))].filter(Boolean).join(' · ')) + '</div>' +
+    apriFoglio('<h2>' + esc(l.titolo) + '</h2><div class="sotto">' + esc([l.autore, l.src === 'abs' ? 'Audiobookshelf' : l.file.length + ' ' + T('file'), durataBreve(durLibro(l))].filter(Boolean).join(' · ')) + '</div>' +
       '<div class="azioni">' +
       '<button data-a="libPlay" data-id="' + l.id + '" data-chiudi="1">' + I(suonaLibro(l.id) ? 'pausa' : 'play', 24) + (suonaLibro(l.id) ? T('Pausa') : T('Ascolta')) + '</button>' +
       GRUPPI_L.map(function (g) { return g[0] === l.gruppo ? '' : '<button data-a="libGruppo" data-id="' + l.id + '" data-v="' + g[0] + '">' + I(g[0] === 'finito' ? 'spunta' : g[0] === 'nuovo' ? 'aggiorna' : 'play', 24) + T(g[1]) + '</button>'; }).join('') +
@@ -630,6 +657,8 @@ var AZL = {
       '<button data-a="libSerie" data-id="' + l.id + '">' + I('capitoli', 24) + T('Serie') + '</button>' +
       '<button data-a="libCopertina" data-id="' + l.id + '">' + I('griglia', 24) + T('Copertina') + '</button>' +
       '<button data-a="libNascondi" data-id="' + l.id + '">' + I('archivia', 24) + T('Nascondi') + '</button>' +
+      (l.src === 'abs' ? (l.file.some(function (f) { return f.loc; }) ? '<button data-a="absTogliDl" data-id="' + l.id + '">' + I('cestino', 24) + T('Togli il download') + '</button>' : '') +
+        (!l.file.length || l.file.some(function (f) { return !f.loc; }) ? '<button data-a="absScarica" data-id="' + l.id + '">' + I('scarica', 24) + T('Scarica') + '</button>' : '') : '') +
       (l.src === 'tel' && l.chiave != null && S.libri && libriDellaCartella(l).length > 1 ? '<button data-a="libUnisci" data-id="' + l.id + '">' + I('piu', 24, 2.2) + T('Unisci con…') + '</button>' : '') +
       (l.da ? '<button data-a="libRiunisci" data-id="' + l.id + '">' + I('libro', 24) + T('Riunisci') + '</button>' : unitiIn(l).length ? '<button data-a="libSepara" data-id="' + l.id + '">' + I('griglia', 24) + T('Separa') + '</button>' :
         l.file.length > 1 && l.src === 'tel' ? '<button data-a="libDividi" data-id="' + l.id + '">' + I('griglia', 24) + T('Dividi') + '</button>' : '') + '</div>');
@@ -640,6 +669,7 @@ var AZL = {
     if (g === 'nuovo') { l.pos = { i: 0, t: 0 }; l.segni = l.segni || []; } // "Da iniziare" riparte dall'inizio, come in Voice
     if (g === 'finito' && S.libroOra === l.id && playing) Lettore.pausa();
     if (S.libroOra === l.id && g === 'nuovo') Lettore.libroVai(0, 0);
+    if (l.src === 'abs' && window.Abs && absSrv()) { if (g === 'nuovo') { l.posAbs = l.file.length ? null : 0; } Abs.sincronizza(l, g === 'finito'); }
     salvaStato(); chiudiFoglio().then(render);
   },
   libRinomina: function (el) {
@@ -775,49 +805,6 @@ var AZL = {
   }
 };
 Object.assign(AZ, AZL);
-
-/* ---------- Audiobookshelf (fase C): cliente delle API, non ancora collegato all'interfaccia ----------
-   Server 2.26+: accesso con utente e password, token nelle chiamate. I libri arrivano con src 'abs' e
-   abs: { server, item }, i file sono indirizzi in streaming con il token. */
-var Abs = {
-  chiamata: function (srv, metodo, percorso, corpo) {
-    var o = { method: metodo, headers: { 'Content-Type': 'application/json' } };
-    if (srv.token) o.headers.Authorization = 'Bearer ' + srv.token;
-    if (corpo) o.body = JSON.stringify(corpo);
-    return fetch(srv.url.replace(/\/+$/, '') + percorso, o).then(function (r) {
-      if (r.status === 401) throw new Error('accesso');
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.status === 204 ? null : r.json();
-    });
-  },
-  accedi: function (url, utente, password) {
-    var srv = { url: url };
-    return Abs.chiamata(srv, 'POST', '/login', { username: utente, password: password }).then(function (r) {
-      srv.token = r && r.user && r.user.token; srv.utente = utente;
-      if (!srv.token) throw new Error('accesso');
-      return srv;
-    });
-  },
-  librerie: function (srv) { return Abs.chiamata(srv, 'GET', '/api/libraries').then(function (r) { return (r.libraries || []).filter(function (x) { return x.mediaType === 'book'; }); }); },
-  elementi: function (srv, lib) {
-    return Abs.chiamata(srv, 'GET', '/api/libraries/' + lib + '/items?limit=0&minified=1').then(function (r) {
-      return (r.results || []).map(function (x) {
-        var m = x.media || {}, md = m.metadata || {};
-        return { id: 'b' + hash(srv.url + '|' + x.id), src: 'abs', abs: { item: x.id, lib: lib }, titolo: md.title || '', autore: md.authorName || '', dur: m.duration || 0, cop: srv.url.replace(/\/+$/, '') + '/api/items/' + x.id + '/cover?token=' + encodeURIComponent(srv.token) };
-      });
-    });
-  },
-  // avvio dell'ascolto: tracce in streaming (una o più) con la posizione salvata sul server
-  ascolto: function (srv, item) {
-    return Abs.chiamata(srv, 'POST', '/api/items/' + item + '/play', { deviceInfo: { clientName: 'Sintonia', deviceId: 'sintonia' }, supportedMimeTypes: ['audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/flac', 'audio/aac'], forceDirectPlay: true })
-      .then(function (r) {
-        return { sessione: r.id, pos: r.currentTime || 0, tracce: (r.audioTracks || []).map(function (t) { return { url: srv.url.replace(/\/+$/, '') + t.contentUrl + (t.contentUrl.indexOf('?') < 0 ? '?' : '&') + 'token=' + encodeURIComponent(srv.token), titolo: t.title || '', dur: t.duration || 0, inizio: t.startOffset || 0 }; }) };
-      });
-  },
-  progresso: function (srv, item, secondi, durata, finito) {
-    return Abs.chiamata(srv, 'PATCH', '/api/me/progress/' + item, { currentTime: secondi, duration: durata, progress: durata ? secondi / durata : 0, isFinished: !!finito });
-  }
-};
 
 /* all'avvio: libreria riletta se l'ultima scansione ha più di un'ora (file aggiunti o tolti dal computer) */
 setTimeout(function () {

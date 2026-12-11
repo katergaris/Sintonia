@@ -994,10 +994,12 @@ function aggiornaPlay() {
 function riprendiDownload() { // finiti o ancora in corso mentre l'app era chiusa
   return Scarichi.stato().then(function (r) {
     (r && r.finiti || []).forEach(function (d) {
+      if (String(d.id).indexOf('#') > 0) { if (window.dlLibro) dlLibro({ id: d.id, fatto: true, file: d.file, bytes: d.bytes }); return; }
       if (puntata(d.id)) dlEvento({ id: d.id, fatto: true, file: d.file, bytes: d.bytes });
       else { Scarichi.elimina(d.file); Scarichi.registrato(d.id); } // podcast tolto nel frattempo
     });
     (r && r.inCorso || []).forEach(function (id) {
+      if (String(id).indexOf('#') > 0) { if (window.VA) VA.dl[id] = VA.dl[id] || { letti: 0, totale: 0 }; return; }
       var e = puntata(id);
       if (!e) Scarichi.annulla(id);
       else if (!S.dl[id] && !e.file) S.dl[id] = { letti: 0, totale: e.bytes || 0, attesa: true };
@@ -1007,6 +1009,7 @@ function riprendiDownload() { // finiti o ancora in corso mentre l'app era chius
 }
 Scarichi.on(dlEvento);
 function dlEvento(d) {
+  if (d.id && String(d.id).indexOf('#') > 0) { if (window.dlLibro) dlLibro(d); return; } // tracce degli audiolibri
   var e = puntata(d.id);
   if (!e) return;
   if (d.fatto) setTimeout(function () { Scarichi.registrato(d.id); }, 2000); // dopo il salvataggio

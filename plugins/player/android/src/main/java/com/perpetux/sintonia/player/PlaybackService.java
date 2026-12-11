@@ -1,5 +1,7 @@
 package com.perpetux.sintonia.player;
 
+import android.content.Context;
+
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.media.audiofx.LoudnessEnhancer;
@@ -23,6 +25,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -105,6 +108,16 @@ public class PlaybackService extends MediaSessionService {
             }
         }
         return l;
+    }
+
+    // ---------- Audiobookshelf: il token d'accesso dura un'ora, quindi non sta negli indirizzi audio ----------
+    // L'app lo aggiorna (absToken); ogni richiesta verso quel server riceve l'intestazione Authorization del momento.
+    static final String ABS = "sintonia-abs";
+    static String absHost(Context c) { return c.getSharedPreferences(ABS, 0).getString("host", ""); }
+    static String absToken(Context c) { return c.getSharedPreferences(ABS, 0).getString("token", ""); }
+    static boolean perAbs(Context c, Uri u) {
+        String h = absHost(c);
+        return u != null && !h.isEmpty() && h.equalsIgnoreCase(u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : ""));
     }
 
     // ---------- audiolibri: un libro è un elenco di file, id "<idLibro>:<indice>" ----------
@@ -449,7 +462,13 @@ public class PlaybackService extends MediaSessionService {
                 .setUserAgent("Sintonia/0.1 (Android)")
                 .setConnectTimeoutMs(15000)
                 .setReadTimeoutMs(20000);
-        DefaultDataSource.Factory dati = new DefaultDataSource.Factory(this, http);
+        DefaultDataSource.Factory base = new DefaultDataSource.Factory(this, http);
+        final Context ctx = this;
+        ResolvingDataSource.Factory dati = new ResolvingDataSource.Factory(base, spec -> {
+            if (!perAbs(ctx, spec.uri)) return spec;
+            String t = absToken(ctx);
+            return t.isEmpty() ? spec : spec.withAdditionalHeaders(java.util.Collections.singletonMap("Authorization", "Bearer " + t));
+        });
         player = new ExoPlayer.Builder(this)
                 // molti mp3 dei podcast (megaphone, con pubblicità inserita) non hanno l'intestazione Xing/Info:
                 // senza il salto a bitrate costante Media3 li considera non posizionabili e riparte sempre da 0
