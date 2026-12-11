@@ -4,6 +4,8 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+
+## 1.2.1 (2026-12-11)
 - Audiobookshelf: sign in to your server (2.26+ tokens, renewed automatically), libraries, books with series and covers, streaming with chapters, progress and bookmarks synced both ways, downloads for offline listening, Phone / Audiobookshelf filter
 - Audiobooks: chapters stored inside the files (M4B Nero and QuickTime chapters, MP3 ID3 chapters), shown as one chapter list with the seek bar on the current chapter
 - Audiobooks: "Back to…" after jumping to another chapter or bookmark, "End of chapter" timer inside M4B files
