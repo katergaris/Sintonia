@@ -568,7 +568,7 @@ function pagCoda() {
       var e = puntata(eid), p = S.podcast[e.pid] || {};
       return '<div class="riga" data-k="e:' + eid + '" data-a="ep" data-id="' + eid + '"><span class="maniglia ib">' + I('maniglia', 22) + '</span><div class="c">' + cop(p) + '</div><div class="t"><small>' + esc(p.titolo) + '</small><b>' + esc(e.titolo) + '</b><span>' + infoEp(e) + '</span></div>' +
         '<button class="ib" data-a="togliCoda" data-id="' + eid + '">' + I('x', 18) + '</button></div>';
-    }).join('') + '</div>' : (cor ? '' : '<div class="vuoto">' + I('coda', 48, 1.4) + '<span>' + T('Coda vuota') + '</span></div>'));
+    }).join('') + '</div>' : (cor ? (window.htmlPoi ? htmlPoi() : '') : '<div class="vuoto">' + I('coda', 48, 1.4) + '<span>' + T('Coda vuota') + '</span></div>'));
 }
 var ORDINI = [['recenti', T('Più recenti')], ['vecchie', T('Dalla prima')], ['brevi', T('Più brevi')], ['lunghe', T('Più lunghe')]];
 function nomeOrdine(o) { var x = ORDINI.find(function (v) { return v[0] === o; }); return x ? x[1] : o; }
@@ -701,7 +701,7 @@ function altroPodcast() {
     '<button class="voce" data-a="silenzi">' + I('silenzio', 22) + '<span class="t">' + T('Togli i silenzi') + '</span><span class="int' + (S.imp.silenzi ? ' on' : '') + '"></span></button>' +
     voceRiga() +
     '<button class="voce" data-a="scuoti">' + I('luna', 22) + '<span class="t">' + T('Scuoti per prolungare il timer') + '</span><span class="int' + (S.imp.scuoti !== false ? ' on' : '') + '"></span></button>' +
-    '<div class="voce">' + I('coda', 22) + '<span class="t">' + T('A fine coda') + '</span>' + seg('fineCoda', [['ferma', T('Fermati')], ['podcast', T('Continua')]], S.imp.fineCoda) + '</div></div>' +
+    '<div class="voce">' + I('coda', 22) + '<span class="t">' + T('A fine coda') + '</span>' + seg('fineCoda', [['ferma', T('Fermati')], ['podcast', T('Podcast')], ['intelligente', T('Intelligente')]], S.imp.fineCoda) + '</div></div>' +
     '<h3 class="sez">' + T('Download') + '</h3><div class="lista">' + righeDownload() +
     '<button class="voce" data-a="sfondoDl"><span class="t">' + T('Download ad app chiusa') + '</span>' + I('giu', 16, 2.2) + '</button></div>' +
     '<h3 class="sez">' + T('Notifiche') + '</h3><div class="lista">' +
@@ -909,10 +909,16 @@ function prepara(e, play, pos) {
     .then(function () { voceForte(); return Lettore.silenzi(!!S.imp.silenzi); })
     .catch(function (err) { playing = false; inCarica = false; aggiornaPlay(); toast(T('Riproduzione non riuscita')); console.error(err); });
 }
-function ascolta(eid, pos) {
+function ascolta(eid, pos, auto) { // auto = scelta dalla riproduzione intelligente
   var e = puntata(eid);
   if (!e) return;
   var eraNelLettore = !altroOra(); // la puntata corrente era nel lettore (non sostituita prima da radio, musica o libro)
+  // abitudini (intelligente.js): cosa si ascolta, quando e dopo cosa
+  if (window.registraAscolto && S.corrente !== eid) {
+    var prec = eraNelLettore && S.corrente && puntata(S.corrente);
+    registraCambio(prec);
+    if (auto) VI.auto = { eid: eid, q: Date.now() }; else registraAscolto(e, prec ? prec.pid : ultimoPodcast());
+  }
   S.radioOra = null; brano = ''; S.musicaOra = null; S.libroOra = null;
   if (S.corrente && S.corrente !== eid) {
     var vec = puntata(S.corrente);
@@ -937,13 +943,15 @@ function finita() {
   if (S.libroOra) { libroFinito(); return; }
   var e = S.corrente && puntata(S.corrente);
   if (!e) return;
-  var seguente = S.imp.fineCoda === 'podcast' ? prossimaDelPodcast(e) : null;
+  var seguente = S.imp.fineCoda === 'podcast' ? prossimaDelPodcast(e) : null, intel = null;
   segnaAscoltata(e, true);
+  if (window.registraFine) registraFine(e);
+  if (S.imp.fineCoda === 'intelligente' && !S.coda.length && window.sceltaIntelligente) { intel = sceltaIntelligente(e); seguente = intel && intel.e; }
   if (impPod(e.pid).dopoAscolto === 0 && e.file) eliminaFile(e);
   pulizia();
   var dopo = S.coda.shift();
   if (!dopo && seguente && !V.timerEp) dopo = seguente.id;
-  if (dopo && puntata(dopo) && !V.timerEp) ascolta(dopo);
+  if (dopo && puntata(dopo) && !V.timerEp) { ascolta(dopo, undefined, !!(intel && intel.e.id === dopo)); if (intel && intel.e.id === dopo) toast(T('Ora') + ': ' + puntata(dopo).titolo); }
   else { playing = false; if (V.timerEp) { V.timerEp = false; Lettore.timer(0, false); } salvaStato(); render(); }
 }
 Lettore.on('stato', function (d) {
@@ -1094,7 +1102,7 @@ function esportaCopia() {
     ep[pid] = S.ep[pid].map(function (e) { var c = {}; for (var k in e) if (k !== 'note' && k !== 'file' && k !== 'fileBytes') c[k] = e[k]; return c; });
   });
   var copia = { app: 'sintonia', formato: 1, data: new Date().toISOString(), podcast: S.podcast, ep: ep,
-    stato: { stat: S.stat, plP: S.plP, plOrd: S.plOrd, ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp, radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, playlist: S.playlist, ordineM: S.ordineM, prefM: S.prefM, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb } };
+    stato: { abitudini: S.abitudini, stat: S.stat, plP: S.plP, plOrd: S.plOrd, ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp, radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, playlist: S.playlist, ordineM: S.ordineM, prefM: S.prefM, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb } };
   var d = new Date(), nome = 'sintonia-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
   Scarichi.salvaFile(nome, 'application/json', JSON.stringify(copia)).then(function (r) { if (r && r.salvato) toast(T('Copia salvata') + (r.percorso ? ': ' + r.percorso : '')); }, function () { toast(T('Salvataggio non riuscito')); });
 }
@@ -1116,6 +1124,7 @@ function ripristinaCopia(testo) {
     S.radio = st.radio || {}; S.ordineR = st.ordineR || []; S.recentiR = st.recentiR || []; S.brani = st.brani || []; S.radioOra = null; brano = ''; S.playlist = st.playlist || {}; S.ordineM = st.ordineM || []; S.prefM = st.prefM || {}; S.musicaOra = null; S.musicaFix = st.musicaFix || {}; S.musicaAlb = st.musicaAlb || {}; S.musicaVer = {}; S.musicaProp = {}; M.grezzi = null; M.brani = null;
     if (st.imp) for (var k in st.imp) S.imp[k] = st.imp[k];
     if (st.stat) S.stat = st.stat;
+    if (st.abitudini) S.abitudini = st.abitudini;
     S.plP = st.plP || null; S.plOrd = st.plOrd || null;
     rifaiIndice();
     DB.scrivi('podcast', S.podcast);

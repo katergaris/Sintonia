@@ -4,6 +4,7 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+- Smart play: when the queue ends, Sintonia plays what you would choose (what you usually play after that podcast, at that time of day, your favourites; less of what you abandon). Until it has learnt enough it plays the next unplayed episode of the same podcast. The Queue shows what comes next and why
 
 ## 1.2.1 (2026-12-11)
 - Audiobookshelf: sign in to your server (2.26+ tokens, renewed automatically), libraries, books with series and covers, streaming with chapters, progress and bookmarks synced both ways, downloads for offline listening, Phone / Audiobookshelf filter

@@ -9,7 +9,7 @@ var S = {
   coda: [],             // [eid]
   corrente: null,       // eid
   segnalibri: [],       // [{eid, pos, quando, nome}]
-  imp: { colonne: 3, indietro: 15, avanti: 30, silenzi: false, vel: 1, sezione: 'podcast', fineCoda: 'ferma', badge: 'pallino', oreControllo: 1,
+  imp: { colonne: 3, indietro: 15, avanti: 30, silenzi: false, vel: 1, sezione: 'podcast', fineCoda: 'intelligente', badge: 'pallino', oreControllo: 1,
          // download: valori generali, ogni podcast può cambiarli
          autoDl: false, soloWifi: true, tieni: 0, dopoAscolto: 24, nonAscoltate: 0, limiteGB: 0 },
   radio: {},            // rid -> {id, uuid, titolo, url, img, genere, paese, bit, hls}  (preferite, recenti, in ascolto)
@@ -28,6 +28,7 @@ var S = {
   libri: {},            // audiolibri (libri.js): id b… -> libro
   cartLibri: [],        // cartelle degli audiolibri: [{uri, nome, modo: 'uno'|'cartelle'|'autori', err}]
   libroOra: null,       // libro caricato nel lettore
+  abitudini: null,      // riproduzione intelligente (intelligente.js)
   absSrv: null,         // server Audiobookshelf (abs.js); non va nella copia completa né in Drive
   dl: {}                // eid -> {letti, totale}  (solo in memoria)
 };
@@ -101,7 +102,7 @@ function assicuraCopertine() { Object.keys(S.podcast).forEach(assicuraCopertina)
 var salvaStato = rimbalzo(function () {
   if (window.aggiornaScorciatoie) aggiornaScorciatoie();
   DB.scrivi('stato', { ordine: S.ordine, cartelle: S.cartelle, coda: S.coda, corrente: S.corrente, segnalibri: S.segnalibri, imp: S.imp,
-    radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, radioOra: S.radioOra, playlist: S.playlist, ordineM: S.ordineM, prefM: S.prefM, musicaOra: S.musicaOra, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb, musicaVer: S.musicaVer, musicaProp: S.musicaProp, stat: S.stat, plP: S.plP, plOrd: S.plOrd, libri: S.libri, cartLibri: S.cartLibri, libroOra: S.libroOra, absSrv: S.absSrv });
+    radio: S.radio, ordineR: S.ordineR, recentiR: S.recentiR, brani: S.brani, radioOra: S.radioOra, playlist: S.playlist, ordineM: S.ordineM, prefM: S.prefM, musicaOra: S.musicaOra, musicaFix: S.musicaFix, musicaAlb: S.musicaAlb, musicaVer: S.musicaVer, musicaProp: S.musicaProp, stat: S.stat, plP: S.plP, plOrd: S.plOrd, libri: S.libri, cartLibri: S.cartLibri, libroOra: S.libroOra, absSrv: S.absSrv, abitudini: S.abitudini });
 }, 300);
 var daSalvare = {};
 var salvaPodcastOra = rimbalzo(function () {
@@ -121,8 +122,10 @@ function salvaPuntata(e) { salvaPodcast(e.pid); }
 function caricaTutto() {
   return Promise.all([DB.leggi('stato'), DB.leggi('podcast')]).then(function (r) {
     var st = r[0] || {};
-    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri', 'radio', 'ordineR', 'recentiR', 'brani', 'radioOra', 'playlist', 'ordineM', 'prefM', 'musicaOra', 'musicaFix', 'musicaAlb', 'musicaVer', 'musicaProp', 'stat', 'plP', 'plOrd', 'libri', 'cartLibri', 'libroOra', 'absSrv'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
+    ['ordine', 'cartelle', 'coda', 'corrente', 'segnalibri', 'radio', 'ordineR', 'recentiR', 'brani', 'radioOra', 'playlist', 'ordineM', 'prefM', 'musicaOra', 'musicaFix', 'musicaAlb', 'musicaVer', 'musicaProp', 'stat', 'plP', 'plOrd', 'libri', 'cartLibri', 'libroOra', 'absSrv', 'abitudini'].forEach(function (k) { if (st[k] != null) S[k] = st[k]; });
     if (st.imp) for (var k in st.imp) S.imp[k] = st.imp[k];
+    // 2026-12-11: a fine coda si continua (riproduzione intelligente); chi aveva "Fermati" passa una volta sola
+    if (!S.imp.fineCoda2) { if (S.imp.fineCoda === 'ferma') S.imp.fineCoda = 'intelligente'; S.imp.fineCoda2 = 1; }
     S.podcast = r[1] || {};
     return Promise.all(Object.keys(S.podcast).map(function (pid) {
       return DB.leggi('ep:' + pid).then(function (l) { S.ep[pid] = l || []; });
