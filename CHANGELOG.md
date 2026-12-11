@@ -4,6 +4,12 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+- Audiobooks: chapters stored inside the files (M4B Nero and QuickTime chapters, MP3 ID3 chapters), shown as one chapter list with the seek bar on the current chapter
+- Audiobooks: "Back to…" after jumping to another chapter or bookmark, "End of chapter" timer inside M4B files
+- Audiobooks: add a single file, series with number, group the library by author or series, join / split books
+- Audiobooks: cover from the internet (Apple audiobooks and ebooks catalogue) or from the phone
+- Audiobooks: bookmarks with a note, a type (Favourite, Note, Quote, Revisit), 15-second nudge and filters
+- Sleep timer: the volume fades out in the last 10 seconds
 - New Audiobooks section, modelled on Voice: pick a folder (one book, every folder is a book, or folders are authors, with a suggestion), chapters from the files in natural order, cover from the folder or the file, library in grid or list with Current / Not started / Completed, search including chapters, player with chapters, speed and skip silence per book, bookmarks, auto rewind, hidden books
 - Playlists, from the Queue: smart (podcasts, played state, release date, length, downloaded only, order) and manual (add from the episode menu); play all or add to the queue
 - Long-press the app icon: Resume, Queue, favourite radio

@@ -97,7 +97,8 @@ public class PlayerPlugin extends Plugin {
     private ListenableFuture<MediaController> futuro;
     private final List<Consumer<MediaController>> inAttesa = new ArrayList<>();
     private Runnable battito;
-    private Runnable timer, finoA, fineScossa;
+    private Runnable timer, finoA, fineScossa, sfuma;
+    private static final long SFUMATURA = 10_000L; // il volume scende negli ultimi 10 s del timer (Voice)
     private int timerMinuti;          // durata scelta: scuotendo il telefono si riparte da qui
     private long timerScattato, ultimaScossa;
     private boolean scuoti;
@@ -1267,7 +1268,15 @@ public class PlayerPlugin extends Plugin {
         });
     }
 
+    /** Volume di nuovo pieno (con la normalizzazione della musica, se c'è). */
+    private void volumePieno() {
+        if (sfuma != null) main.removeCallbacks(sfuma);
+        sfuma = null;
+        if (PlaybackService.player != null) { PlaybackService.player.setVolume(1f); PlaybackService.applicaRg(); }
+    }
+
     private void fermaTimer() {
+        volumePieno();
         if (timer != null) main.removeCallbacks(timer);
         if (finoA != null) main.removeCallbacks(finoA);
         if (fineScossa != null) main.removeCallbacks(fineScossa);
@@ -1279,8 +1288,23 @@ public class PlayerPlugin extends Plugin {
         if (timer != null) main.removeCallbacks(timer);
         if (fineScossa != null) main.removeCallbacks(fineScossa);
         timerScattato = 0;
+        volumePieno();
+        long totale = minuti * 60_000L, inizio = System.currentTimeMillis() + totale - SFUMATURA;
+        sfuma = new Runnable() {
+            @Override public void run() {
+                if (PlaybackService.player == null) return;
+                float resto = Math.max(0f, Math.min(1f, (inizio + SFUMATURA - System.currentTimeMillis()) / (float) SFUMATURA));
+                PlaybackService.player.setVolume(Math.max(0.03f, resto * resto));
+                if (resto > 0f) main.postDelayed(this, 250);
+            }
+        };
+        if (totale > SFUMATURA) main.postDelayed(sfuma, totale - SFUMATURA);
         timer = () -> {
             if (ctl != null) ctl.pause();
+            if (sfuma != null) main.removeCallbacks(sfuma);
+            sfuma = null;
+            // volume pieno poco dopo la pausa: la ripresa non deve partire muta
+            main.postDelayed(() -> { if (sfuma == null && PlaybackService.player != null) { PlaybackService.player.setVolume(1f); PlaybackService.applicaRg(); } }, 400);
             timer = null; timerScattato = System.currentTimeMillis();
             notifyListeners("timer", new JSObject());
             fineScossa = () -> { fineScossa = null; timerScattato = 0; aggiornaScossa(); };
