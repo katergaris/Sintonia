@@ -17,6 +17,11 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Preferito|Favorite|Favorito|Favori|Favorit
+Nota|Note|Nota|Note|Notiz
+Citazione|Quote|Cita|Citation|Zitat
+Da rivedere|Revisit|Para revisar|À revoir|Nochmal hören
+Segnalibro|Bookmark|Marcador|Signet|Lesezeichen
 Copertina|Cover|Portada|Couverture|Cover
 Dal telefono|From the phone|Del teléfono|Depuis le téléphone|Vom Telefon
 Immagine non valida|Invalid image|Imagen no válida|Image non valide|Ungültiges Bild

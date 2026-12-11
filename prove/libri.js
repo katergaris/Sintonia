@@ -70,7 +70,14 @@ const { chromium } = require('playwright'); const path = require('path');
   v('silenzi per libro', await pg.evaluate(id => S.libri[id].silenzi === true && !S.imp.silenzi, id1));
   await clic('[data-a="libSegna"]'); await att(200);
   v('segnalibro', await pg.evaluate(id => S.libri[id].segni.length === 1 && S.libri[id].segni[0].i === 1, id1));
+  // modifica del segnalibro: nota, tipo, spostamento
+  await pg.evaluate(id => foglioSegno(S.libri[id].segni[0].quando), id1); await att(450);
+  await pg.evaluate(() => { document.querySelector('#campo-segno').value = 'Frase da ricordare'; }); await clic('[data-a="libSegnoTipo"][data-v="citazione"]'); await clic('[data-a="libSegnoSposta"][data-v="-15"]'); await att(100);
+  const tPrima = await pg.evaluate(id => S.libri[id].segni[0].t, id1);
+  await clic('[data-a="libSegnoSalva"]'); await att(450);
+  v('segnalibro: nota, tipo Citazione', await pg.evaluate(id => { const g = S.libri[id].segni[0]; return g.nome === 'Frase da ricordare' && g.tipo === 'citazione'; }, id1), await pg.evaluate(id => S.libri[id].segni[0], id1));
   await clic('.lt-extra [data-a="libCapitoli"]'); await att(500); await foto('6-capitoli');
+  v('foglio Capitoli: filtro per tipo', await pg.evaluate(() => [...document.querySelectorAll('[data-a="libSegniF"]')].map(x => x.textContent).join() === 'Tutti,Citazione'));
   v('foglio Capitoli con segnalibri e capitolo in corso', await pg.evaluate(() => document.querySelectorAll('[data-a="libSegnoVai"]').length === 1 && document.querySelectorAll('.lib-capitoli .riga').length === 3 && !!document.querySelector('.lib-capitoli .ora')));
   await pg.evaluate(() => chiudiFoglio()); await att(400);
   // riavvolgi alla ripresa (2 s predefinito)
