@@ -98,6 +98,20 @@ const { chromium } = require('playwright'); const path = require('path');
   v('Altro: cartella con modo e numero di libri, nascosti, riavvolgi', await pg.evaluate(() => /Le cartelle sono autori · 4 libri/.test(vista.textContent) && !!document.querySelector('[data-a="libNascosti"]') && /2 s/.test(document.querySelector('[data-a="libRiavScelta"]').textContent)));
   await clic('[data-a="libNascosti"]'); await att(450); await clic('[data-a="libMostra"]'); await att(400);
   v('mostrato di nuovo', await pg.evaluate(id => !S.libri[id].nascosto, id3));
+  // serie dal menu del libro e raggruppamento
+  const id2 = await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'Libro Due').id);
+  await pg.evaluate(id => { vaiScheda('libreria'); AZ.libMenu({ dataset: { id } }); }, id2); await att(450);
+  await clic('[data-a="libSerie"]'); await att(500);
+  await pg.evaluate(() => { document.querySelector('#campo-t').value = 'Saga A'; AZ.testoOk(); }); await att(600);
+  await pg.evaluate(() => { document.querySelector('#campo-t').value = '2'; AZ.testoOk(); }); await att(500);
+  v('serie e numero salvati', await pg.evaluate(id => S.libri[id].serie === 'Saga A' && S.libri[id].parte === '2', id2));
+  await pg.evaluate(() => { S.imp.libRagg = 'autore'; render(); }); await att(300); await foto('11-autori');
+  const sez = await pg.evaluate(() => [...document.querySelectorAll('#vista h3.sez')].map(x => x.textContent));
+  v('raggruppati per autore, "Senza autore" in fondo', sez.join('|') === 'Autore A · 2|Autore B · 1|Autore C · 1|Senza autore · 1', sez);
+  await pg.evaluate(() => { S.imp.libRagg = 'serie'; render(); }); await att(300);
+  const sez2 = await pg.evaluate(() => [...document.querySelectorAll('#vista h3.sez')].map(x => x.textContent));
+  v('raggruppati per serie', sez2.join('|') === 'Saga A · 1|Senza serie · 4', sez2);
+  await pg.evaluate(() => { S.imp.libRagg = ''; render(); vaiScheda('altro'); }); await att(400);
   // cambio di modo: un libro solo
   await pg.evaluate(() => document.querySelector('[data-a="libCartella"]').click()); await att(450);
   await clic('[data-a="libCambiaModo"]'); await att(800);

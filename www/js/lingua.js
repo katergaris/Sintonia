@@ -17,6 +17,11 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Serie|Series|Serie|Série|Reihe
+Raggruppa|Group by|Agrupar|Regrouper|Gruppieren
+Senza serie|No series|Sin serie|Sans série|Ohne Reihe
+Senza autore|No author|Sin autor|Sans auteur|Ohne Autor
+Numero nella serie|Number in the series|Número en la serie|Numéro dans la série|Nummer in der Reihe
 Aggiungi un file|Add a single file|Añadir un archivo|Ajouter un fichier|Einzelne Datei hinzufügen
 Scegli un file|Choose a file|Elige un archivo|Choisir un fichier|Datei wählen
 File già presente|File already added|El archivo ya está|Fichier déjà ajouté|Datei bereits vorhanden

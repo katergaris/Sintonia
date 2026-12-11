@@ -356,21 +356,40 @@ function pagLibri() {
   if (eroe) h += '<div class="lib-eroe" data-a="libApri" data-id="' + eroe.id + '"><div class="c">' + copL(eroe) + '</div><div class="t"><small>' + T('Continua ad ascoltare') + '</small><b>' + esc(eroe.titolo) + '</b><span>' + esc(nomeCap(eroe, eroe.pos.i)) + '</span>' +
     '<div class="prog"><i style="width:' + percLibro(eroe) + '%"></i></div><span>' + esc(testoManca(eroe)) + '</span></div>' +
     '<button class="play-t" data-a="libPlay" data-id="' + eroe.id + '">' + I(suonaLibro(eroe.id) ? 'pausa' : 'play', 22) + '</button></div>';
+  var ragg = !q && S.imp.libRagg;
+  if (ragg) { // Voice: sotto "In ascolto" i libri raggruppati per autore o serie
+    var inAscolto = tutti.filter(function (x) { return x.gruppo === 'corrente' && x !== eroe; });
+    if (inAscolto.length) h += '<h3 class="sez">' + T('In ascolto') + ' · ' + inAscolto.length + '</h3>' + vistaLibri(inAscolto);
+    var gr = {}, chiavi = [];
+    tutti.filter(function (x) { return x.gruppo !== 'corrente'; }).forEach(function (x) {
+      var k = (ragg === 'serie' ? x.serie : x.autore) || '';
+      if (!gr[k]) { gr[k] = []; chiavi.push(k); }
+      gr[k].push(x);
+    });
+    chiavi.sort(function (a, b) { return !a ? 1 : !b ? -1 : naturale(a, b); });
+    chiavi.forEach(function (k) {
+      var l = gr[k].sort(function (a, b) { return naturale((a.serie || '') + ' ' + (a.parte || '') + ' ' + a.titolo, (b.serie || '') + ' ' + (b.parte || '') + ' ' + b.titolo); });
+      h += '<h3 class="sez">' + esc(k || (ragg === 'serie' ? T('Senza serie') : T('Senza autore'))) + ' · ' + l.length + '</h3>' + vistaLibri(l);
+    });
+    return h;
+  }
   GRUPPI_L.forEach(function (g) {
     var l = tutti.filter(function (x) { return x.gruppo === g[0] && x !== eroe; });
     if (!l.length) return;
     l.sort(g[0] === 'nuovo' ? function (a, b) { return naturale((a.autore || '') + a.titolo, (b.autore || '') + b.titolo); } : function (a, b) { return (b.ultimo || 0) - (a.ultimo || 0); });
-    h += '<h3 class="sez">' + T(g[1]) + ' · ' + l.length + '</h3>' + (S.imp.libVista === 'elenco' ? l.map(rigaLibro).join('') : '<div class="lib-griglia">' + l.map(cartaLibro).join('') + '</div>');
+    h += '<h3 class="sez">' + T(g[1]) + ' · ' + l.length + '</h3>' + vistaLibri(l);
   });
   return h;
 }
+function vistaLibri(l) { return S.imp.libVista === 'elenco' ? l.map(rigaLibro).join('') : '<div class="lib-griglia">' + l.map(cartaLibro).join('') + '</div>'; }
+function serieTesto(l) { return l.serie ? l.serie + (l.parte ? ' ' + l.parte : '') : ''; }
 function suonaLibro(id) { return playing && S.libroOra === id; }
 function cartaLibro(l) {
   return '<div class="lib-c" data-a="libApri" data-id="' + l.id + '" data-lib="' + l.id + '"><div class="cc">' + copL(l) + '<div class="prog"><i data-lp="' + l.id + '" style="width:' + percLibro(l) + '%"></i></div>' +
-    '<button class="lib-menu" data-a="libMenu" data-id="' + l.id + '">' + I('altro', 18) + '</button></div><b>' + esc(l.titolo) + '</b><span>' + esc(l.autore || '') + '</span></div>';
+    '<button class="lib-menu" data-a="libMenu" data-id="' + l.id + '">' + I('altro', 18) + '</button></div><b>' + esc(l.titolo) + '</b><span>' + esc(S.imp.libRagg === 'autore' && l.serie ? serieTesto(l) : l.autore || serieTesto(l)) + '</span></div>';
 }
 function rigaLibro(l) {
-  return '<div class="riga" data-a="libApri" data-id="' + l.id + '" data-lib="' + l.id + '"><div class="c">' + copL(l) + '</div><div class="t"><b>' + esc(l.titolo) + '</b><span>' + esc([l.autore, testoManca(l) || durataBreve(durLibro(l))].filter(Boolean).join(' · ')) + '</span>' +
+  return '<div class="riga" data-a="libApri" data-id="' + l.id + '" data-lib="' + l.id + '"><div class="c">' + copL(l) + '</div><div class="t"><b>' + esc(l.titolo) + '</b><span>' + esc([l.autore, serieTesto(l), testoManca(l) || durataBreve(durLibro(l))].filter(Boolean).join(' · ')) + '</span>' +
     '<div class="prog"><i data-lp="' + l.id + '" style="width:' + percLibro(l) + '%"></i></div></div><button class="ib" data-a="libMenu" data-id="' + l.id + '">' + I('altro', 20) + '</button></div>';
 }
 function aggiornaCarteLibri() {
@@ -406,7 +425,8 @@ function altroLibri() {
     voceRiga() +
     '<button class="voce" data-a="scuoti">' + I('luna', 22) + '<span class="t">' + T('Scuoti per prolungare il timer') + '</span><span class="int' + (S.imp.scuoti !== false ? ' on' : '') + '"></span></button></div>' +
     '<h3 class="sez">' + T('Aspetto') + '</h3><div class="lista">' +
-    '<div class="voce">' + I('griglia', 22) + '<span class="t">' + T('Libreria') + '</span>' + seg('libVistaV', [['griglia', T('Griglia')], ['elenco', T('Elenco')]], S.imp.libVista || 'griglia') + '</div></div>' +
+    '<div class="voce">' + I('griglia', 22) + '<span class="t">' + T('Libreria') + '</span>' + seg('libVistaV', [['griglia', T('Griglia')], ['elenco', T('Elenco')]], S.imp.libVista || 'griglia') + '</div>' +
+    '<div class="voce">' + I('filtro', 22) + '<span class="t">' + T('Raggruppa') + '</span>' + seg('libRaggV', [['', T('No')], ['autore', T('Autore')], ['serie', T('Serie')]], S.imp.libRagg || '') + '</div></div>' +
     '<h3 class="sez">Audiobookshelf</h3><div class="lista">' +
     '<button class="voce" data-a="presto">' + I('nuvola', 22) + '<span class="t">' + T('Collega un server') + '</span><span class="v">' + T('Presto') + '</span></button></div>';
 }
@@ -519,6 +539,7 @@ var AZL = {
       GRUPPI_L.map(function (g) { return g[0] === l.gruppo ? '' : '<button data-a="libGruppo" data-id="' + l.id + '" data-v="' + g[0] + '">' + I(g[0] === 'finito' ? 'spunta' : g[0] === 'nuovo' ? 'aggiorna' : 'play', 24) + T(g[1]) + '</button>'; }).join('') +
       '<button data-a="libRinomina" data-id="' + l.id + '">' + I('matita', 24) + T('Titolo') + '</button>' +
       '<button data-a="libAutore" data-id="' + l.id + '">' + I('mic', 24) + T('Autore') + '</button>' +
+      '<button data-a="libSerie" data-id="' + l.id + '">' + I('capitoli', 24) + T('Serie') + '</button>' +
       '<button data-a="libNascondi" data-id="' + l.id + '">' + I('archivia', 24) + T('Nascondi') + '</button></div>');
   },
   libGruppo: function (el) {
@@ -537,6 +558,16 @@ var AZL = {
     var l = S.libri[el.dataset.id];
     chiudiFoglio().then(function () { return chiediTesto(T('Autore'), l.autore || '', T('Salva')); }).then(function (t) { if (t != null) { l.autore = t.trim().slice(0, 120); l.autoreMan = true; salvaStato(); render(); } });
   },
+  libSerie: function (el) {
+    var l = S.libri[el.dataset.id];
+    chiudiFoglio().then(function () { return chiediTesto(T('Serie'), l.serie || '', T('Avanti')); }).then(function (t) {
+      if (t == null) return;
+      l.serie = t.trim().slice(0, 120);
+      if (!l.serie) { l.parte = ''; salvaStato(); render(); return; }
+      return chiediTesto(T('Numero nella serie'), l.parte || '', T('Salva')).then(function (n) { l.parte = (n || '').trim().slice(0, 8); salvaStato(); render(); });
+    });
+  },
+  libRaggV: function (el) { S.imp.libRagg = el.dataset.v; salvaStato(); render(); },
   libNascondi: function (el) {
     var l = S.libri[el.dataset.id];
     chiudiFoglio().then(function () {
