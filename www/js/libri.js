@@ -26,6 +26,33 @@ function posAssoluta(l) { var t = 0; for (var i = 0; i < l.pos.i && i < l.file.l
 function mancaLibro(l) { return Math.max(0, durLibro(l) - posAssoluta(l)); }
 function percLibro(l) { var d = durLibro(l); return l.gruppo === 'finito' ? 100 : d ? Math.min(100, posAssoluta(l) / d * 100) : 0; }
 function nomeCap(l, i) { var f = l.file[i]; return f ? f.tit || f.nome : ''; }
+function nomeFile(f) { return f.est || decodeURIComponent(String(f.uri)).split('/').pop(); }
+/* capitoli del libro: quelli scritti dentro i file (m4b, mp3 CHAP) o, se mancano, i file stessi.
+   Ogni capitolo: { i: indice del file, t: inizio nel file, f: fine nel file, n: titolo, a: inizio nel libro } */
+function capitoliLibro(l) {
+  var l2 = [], a = 0;
+  l.file.forEach(function (f, i) {
+    if (f.cap && f.cap.length > 1) f.cap.forEach(function (c, k) {
+      var fine = k + 1 < f.cap.length ? f.cap[k + 1].t : f.dur || c.t;
+      l2.push({ i: i, t: c.t, f: fine, n: c.n || (f.tit || f.nome) + ' · ' + (k + 1), a: a + c.t });
+    });
+    else l2.push({ i: i, t: 0, f: f.dur || 0, n: f.tit || f.nome, a: a });
+    a += f.dur || 0;
+  });
+  return l2;
+}
+function capIndice(l, caps) {
+  caps = caps || capitoliLibro(l);
+  var k = 0;
+  for (var j = 0; j < caps.length; j++) if (caps[j].i < l.pos.i || caps[j].i === l.pos.i && caps[j].t <= (l.pos.t || 0) + .25) k = j;
+  return k;
+}
+/* "Fine capitolo" del timer: posizione nel file in cui fermarsi, null = fine del file */
+function fineCapLibro() {
+  var l = libroOra(); if (!l) return null;
+  var caps = capitoliLibro(l), c = caps[capIndice(l, caps)], f = l.file[c.i] || {};
+  return f.cap && f.cap.length > 1 && c.f < (f.dur || 0) - .5 ? c.f : null;
+}
 function libriVisibili() { return Object.keys(S.libri).map(function (id) { return S.libri[id]; }).filter(function (l) { return !l.nascosto; }); }
 
 /* ---------- come sono organizzate le cartelle (i tre modi di Voice) ---------- */
@@ -81,7 +108,7 @@ function scansionaCartella(c, gia) {
       l.dir = g.dir;
       var vecchi = {}, att = l.file[l.pos.i] && l.file[l.pos.i].uri;
       l.file.forEach(function (f) { vecchi[f.uri] = f; });
-      l.file = g.file.map(function (v) { var o = vecchi[v.uri]; return { uri: v.uri, nome: senzaEst(v.nome), tit: o ? o.tit : '', dur: o ? o.dur : 0, err: o ? o.err : false }; });
+      l.file = g.file.map(function (v) { var o = vecchi[v.uri]; return { uri: v.uri, nome: senzaEst(v.nome), est: v.nome, tit: o ? o.tit : '', dur: o ? o.dur : 0, err: o ? o.err : false, cap: o ? o.cap : null, capL: o ? o.capL : false }; });
       // la posizione resta sullo stesso file anche se l'ordine cambia
       if (att) { var ni = l.file.findIndex(function (f) { return f.uri === att; }); if (ni >= 0) l.pos.i = ni; else l.pos = { i: 0, t: 0 }; }
       var im = immagineDi(g.dir, r.immagini || [], g.file.length === 1);
@@ -102,9 +129,9 @@ function completaDati() {
   libriVisibili().forEach(function (l) {
     if (l.src !== 'tel') return;
     l.file.forEach(function (f, i) {
-      if (f.dur || f.err) return;
+      if (f.err || f.dur && f.capL) return;
       var cop = i === 0 && !l.cop && !l.imgCart ? l.id + '.jpg' : '';
-      voci.push({ uri: f.uri, cop: cop }); dove[f.uri] = { l: l, i: i };
+      voci.push({ uri: f.uri, cop: cop, nome: nomeFile(f) }); dove[f.uri] = { l: l, i: i };
     });
   });
   var senzaCop = libriVisibili().filter(function (l) { return l.src === 'tel' && !l.cop && l.imgCart; });
@@ -118,8 +145,10 @@ function completaDati() {
         Object.keys(r).forEach(function (u) {
           var x = r[u], d = dove[u]; if (!d) return;
           var f = d.l.file[d.i]; if (!f || f.uri !== u) return;
-          if (x.errore) { f.err = true; return; }
-          f.dur = x.dur || 0;
+          f.capL = true;
+          if (x.cap && x.cap.length > 1) f.cap = x.cap; // capitoli dentro il file (m4b, mp3 con CHAP)
+          if (x.errore) { if (!f.dur) f.err = true; return; }
+          f.dur = x.dur || f.dur || 0;
           // titolo del capitolo dai dati del file, se dice qualcosa di diverso dal titolo del libro
           if (x.titolo && x.titolo !== d.l.titolo && x.titolo !== x.album) f.tit = x.titolo;
           if (d.i === 0 && x.autore && !d.l.autore) d.l.autore = x.autore;
@@ -200,6 +229,13 @@ function ppLibro() {
     else { if (r) l.pos.t = Math.max(0, (l.pos.t || 0) - r); ascoltaLibro(l.id); }
   });
 }
+/* salto di capitolo o a un segnalibro: per 10 s il lettore offre "Torna a" (Voice: "Back to …") */
+function salto(i, t) {
+  var l = libroOra(); if (!l) return;
+  VL.torna = { i: l.pos.i, t: l.pos.t, a: posAssoluta(l), quando: Date.now() };
+  vaiCapitolo(i, t);
+  clearTimeout(VL.tTorna); VL.tTorna = setTimeout(function () { if (lettoreAperto() && S.libroOra) renderLettore(); }, 10200);
+}
 function vaiCapitolo(i, t) {
   var l = libroOra(); if (!l || !l.file[i]) return;
   l.pos = { i: i, t: t || 0 }; l.posT = Date.now(); salvaStato();
@@ -209,19 +245,21 @@ function vaiCapitolo(i, t) {
 /* ---------- mini lettore e lettore ---------- */
 function miniLibro(el) {
   var l = libroOra(); if (!l) { el.innerHTML = ''; return; }
-  var nuovo = !el.firstChild, f = l.file[l.pos.i] || {};
-  el.innerHTML = '<div class="mini' + (nuovo ? ' entra' : '') + '" data-a="apriLettore"><div class="c">' + copL(l) + '</div><div class="t"><b>' + esc(l.titolo) + '</b><span>' + esc(nomeCap(l, l.pos.i)) + '</span></div>' +
-    '<button class="pp" data-a="pp" id="mini-pp">' + tastoPP(22) + '</button><i class="p" id="mini-p" style="width:' + (f.dur ? l.pos.t / f.dur * 100 : 0) + '%"></i></div>';
+  var nuovo = !el.firstChild, caps = capitoliLibro(l), c = caps[capIndice(l, caps)] || { t: 0, f: 0, n: '' }, lung = c.f - c.t;
+  el.innerHTML = '<div class="mini' + (nuovo ? ' entra' : '') + '" data-a="apriLettore"><div class="c">' + copL(l) + '</div><div class="t"><b>' + esc(l.titolo) + '</b><span>' + esc(c.n) + '</span></div>' +
+    '<button class="pp" data-a="pp" id="mini-pp">' + tastoPP(22) + '</button><i class="p" id="mini-p" style="width:' + (lung > 0 ? Math.min(100, (l.pos.t - c.t) / lung * 100) : 0) + '%"></i></div>';
 }
 function aggiornaLibro() { renderMini(); if (lettoreAperto()) renderLettore(); if (inLibri() && !V.pila.length && V.scheda === 'libreria') aggiornaCarteLibri(); }
 function tempoLibro() {
   var l = libroOra(); if (!l) return;
-  var f = l.file[l.pos.i] || {}, perc = f.dur ? Math.min(100, l.pos.t / f.dur * 100) : 0;
+  var caps = capitoliLibro(l), k = capIndice(l, caps), c = caps[k] || { t: 0, f: 0 };
+  var lung = Math.max(0, c.f - c.t), dentro = Math.max(0, l.pos.t - c.t), perc = lung ? Math.min(100, dentro / lung * 100) : 0;
   var mp = $('#mini-p'); if (mp) mp.style.width = perc + '%';
+  if (lettoreAperto() && k !== VL.capK) { renderLettore(); return; }
   if (!trascinaBarra && $('#lt-fg')) {
     $('#lt-fg').style.width = $('#lt-pal').style.left = perc + '%';
-    $('#lt-pos').textContent = durata(l.pos.t);
-    $('#lt-rest').textContent = '−' + durata(Math.max(0, (f.dur || 0) - l.pos.t));
+    $('#lt-pos').textContent = durata(dentro);
+    $('#lt-rest').textContent = '−' + durata(Math.max(0, lung - dentro));
     var r = $('#lt-libro-resto'); if (r) r.textContent = testoManca(l);
   }
   if (V.timerFine && $('#lt-timer')) $('#lt-timer').textContent = Math.max(1, Math.ceil((V.timerFine - Date.now()) / 60000)) + '′';
@@ -229,18 +267,20 @@ function tempoLibro() {
 function testoManca(l) { var m = mancaLibro(l); return l.gruppo === 'finito' ? T('Finito') : m >= 60 ? T('Mancano') + ' ' + durataBreve(m / (l.vel || 1)) : ''; }
 function lettoreLibro(el) {
   var l = libroOra(); if (!l) { el.innerHTML = ''; return; }
-  var i = l.pos.i, f = l.file[i] || {}, perc = f.dur ? l.pos.t / f.dur * 100 : 0, n = l.file.length;
-  var tm = V.timerEp ? T('Capitolo') : V.timerFine ? Math.max(1, Math.ceil((V.timerFine - Date.now()) / 60000)) + '′' : '';
+  var caps = capitoliLibro(l), k = VL.capK = capIndice(l, caps), c = caps[k] || { i: 0, t: 0, f: 0, n: '' }, n = caps.length;
+  var lung = Math.max(0, c.f - c.t), dentro = Math.max(0, l.pos.t - c.t), perc = lung ? Math.min(100, dentro / lung * 100) : 0;
+  var tm = V.timerEp || V.timerCap ? T('Capitolo') : V.timerFine ? Math.max(1, Math.ceil((V.timerFine - Date.now()) / 60000)) + '′' : '';
   el.innerHTML = '<button class="lt-giu" data-a="chiudiLettore">' + I('giu', 30, 2.2) + '</button>' +
     '<div class="lt-cop">' + copL(l) + '</div>' +
     '<div class="lt-tit">' + esc(l.titolo) + '</div><div class="lt-pod">' + esc(l.autore || '') + '</div>' +
-    '<button class="lt-cap" data-a="libCapitoli">' + I('capitoli', 16, 2) + '<span>' + (n > 1 ? (i + 1) + '/' + n + ' · ' : '') + esc(nomeCap(l, i)) + '</span></button>' +
+    '<button class="lt-cap" data-a="libCapitoli">' + I('capitoli', 16, 2) + '<span>' + (n > 1 ? (k + 1) + '/' + n + ' · ' : '') + esc(c.n) + '</span></button>' +
+    (VL.torna && Date.now() - VL.torna.quando < 10000 ? '<button class="chip lt-torna" data-a="libTorna">' + I('indietroBase', 16) + T('Torna a') + ' ' + durata(VL.torna.a) + '</button>' : '') +
     '<div class="lt-barra" id="lt-barra"><div class="bg"></div><div class="fg" id="lt-fg" style="width:' + perc + '%"></div><div class="pal" id="lt-pal" style="left:' + perc + '%"></div></div>' +
-    '<div class="lt-tempi"><span id="lt-pos">' + durata(l.pos.t) + '</span><span class="lt-libro-resto" id="lt-libro-resto">' + esc(testoManca(l)) + '</span><span id="lt-rest">−' + durata(Math.max(0, (f.dur || 0) - l.pos.t)) + '</span></div>' +
-    '<div class="lt-ctrl cinque"><button class="s" data-a="libCapPrec"' + (i > 0 || l.pos.t > 3 ? '' : ' disabled') + '>' + I('radioPrec', 30) + '</button>' +
+    '<div class="lt-tempi"><span id="lt-pos">' + durata(dentro) + '</span><span class="lt-libro-resto" id="lt-libro-resto">' + esc(testoManca(l)) + '</span><span id="lt-rest">−' + durata(Math.max(0, lung - dentro)) + '</span></div>' +
+    '<div class="lt-ctrl cinque"><button class="s" data-a="libCapPrec"' + (k > 0 || dentro > 3 ? '' : ' disabled') + '>' + I('radioPrec', 30) + '</button>' +
     '<button class="s" data-a="indietroS">' + Isalto(-1, S.imp.indietro, 40) + '</button><button class="g" data-a="pp" id="lt-pp">' + tastoPP(36) + '</button>' +
     '<button class="s" data-a="avantiS">' + Isalto(1, S.imp.avanti, 40) + '</button>' +
-    '<button class="s" data-a="libCapSucc"' + (i < n - 1 ? '' : ' disabled') + '>' + I('radioSucc', 30) + '</button></div>' +
+    '<button class="s" data-a="libCapSucc"' + (k < n - 1 ? '' : ' disabled') + '>' + I('radioSucc', 30) + '</button></div>' +
     '<div class="lt-extra"><button class="' + ((l.vel || 1) !== 1 ? 'on' : '') + '" data-a="libVel"><b>' + fmtVel(l.vel || 1) + '</b>' + T('Velocità') + '</button>' +
     '<button class="' + (tm ? 'on' : '') + '" data-a="fTimer"><b id="lt-timer">' + (tm || I('luna', 22)) + '</b>' + T('Timer') + '</button>' +
     '<button class="' + (l.silenzi ? 'on' : '') + '" data-a="libSilenzi"><b>' + I('silenzio', 22) + '</b>' + T('Silenzi') + '</button>' +
@@ -252,10 +292,10 @@ function lettoreLibro(el) {
   barra.addEventListener('pointerdown', function (ev) {
     barra.setPointerCapture(ev.pointerId);
     var r = barra.getBoundingClientRect();
-    function a(x) { var q = Math.max(0, Math.min(1, (x - r.left) / r.width)); $('#lt-fg').style.width = $('#lt-pal').style.left = q * 100 + '%'; $('#lt-pos').textContent = durata(q * (f.dur || 0)); return q; }
+    function a(x) { var q = Math.max(0, Math.min(1, (x - r.left) / r.width)); $('#lt-fg').style.width = $('#lt-pal').style.left = q * 100 + '%'; $('#lt-pos').textContent = durata(q * lung); return q; }
     var q = a(ev.clientX);
     function mv(ev2) { q = a(ev2.clientX); }
-    function su() { barra.removeEventListener('pointermove', mv); barra.removeEventListener('pointerup', su); if (f.dur) { l.pos.t = q * f.dur; Lettore.vai(l.pos.t); } trascinaBarra = false; }
+    function su() { barra.removeEventListener('pointermove', mv); barra.removeEventListener('pointerup', su); if (lung) { l.pos.t = c.t + q * lung; if (l.pos.i === c.i) Lettore.vai(l.pos.t); else vaiCapitolo(c.i, l.pos.t); } trascinaBarra = false; }
     trascinaBarra = true;
     barra.addEventListener('pointermove', mv); barra.addEventListener('pointerup', su);
   });
@@ -263,16 +303,13 @@ function lettoreLibro(el) {
 function foglioCapitoli() {
   var l = libroOra(); if (!l) return;
   var segni = (l.segni || []).slice().sort(function (a, b) { return a.i - b.i || a.t - b.t; });
-  var inizio = 0;
   apriFoglio('<h2>' + T('Capitoli') + '</h2><div class="sotto">' + esc(l.titolo) + ' · ' + durataBreve(durLibro(l)) + '</div>' +
     (segni.length ? '<h3 class="sez">' + T('Segnalibri') + '</h3><div class="lista">' + segni.map(function (s) {
       return '<div class="voce" data-a="libSegnoVai" data-i="' + s.i + '" data-t="' + s.t + '">' + I('segnalibro', 20) + '<span class="t">' + esc(s.nome || nomeCap(l, s.i)) + '<small>' + (l.file.length > 1 ? (s.i + 1) + ' · ' : '') + durata(s.t) + '</small></span>' +
         '<button class="ib" data-a="libSegnoVia" data-q="' + s.quando + '">' + I('x', 16) + '</button></div>';
     }).join('') + '</div><h3 class="sez">' + T('Capitoli') + '</h3>' : '') +
-    '<div class="lib-capitoli">' + l.file.map(function (f, i) {
-      var h = '<button class="riga cap' + (i === l.pos.i ? ' ora' : '') + '" data-a="libCapVai" data-i="' + i + '"><div class="t"><b>' + esc(f.tit || f.nome) + '</b><span>' + durata(inizio) + (f.dur ? ' · ' + durataBreve(f.dur) : '') + '</span></div></button>';
-      inizio += f.dur || 0;
-      return h;
+    '<div class="lib-capitoli">' + capitoliLibro(l).map(function (c, k, tutti) {
+      return '<button class="riga cap' + (k === capIndice(l, tutti) ? ' ora' : '') + '" data-a="libCapVai" data-i="' + c.i + '" data-t="' + c.t + '"><div class="t"><b>' + esc(c.n) + '</b><span>' + durata(c.a) + (c.f - c.t > 0 ? ' · ' + durataBreve(c.f - c.t) : '') + '</span></div></button>';
     }).join('') + '</div>', function (fg) { var o = $('.lib-capitoli .ora', fg); if (o) o.scrollIntoView({ block: 'center' }); });
 }
 function foglioVelLibro() {
@@ -306,7 +343,7 @@ function pagLibri() {
   if (!S.cartLibri.length) return h + '<div class="vuoto">' + I('libro', 48, 1.4) + '<span>' + T('Nessun audiolibro') + '</span><button class="btn" data-a="libAggiungi" style="margin-top:14px">' + I('cartella', 18) + ' ' + T('Scegli una cartella') + '</button></div>';
   var tutti = libriVisibili(), q = VL.f === 'cerca' ? VL.q.trim().toLowerCase() : '';
   if (q) tutti = tutti.filter(function (l) {
-    return (l.titolo + ' ' + (l.autore || '')).toLowerCase().indexOf(q) >= 0 || l.file.some(function (f) { return (f.tit || f.nome).toLowerCase().indexOf(q) >= 0; });
+    return (l.titolo + ' ' + (l.autore || '')).toLowerCase().indexOf(q) >= 0 || l.file.some(function (f) { return (f.tit || f.nome).toLowerCase().indexOf(q) >= 0 || (f.cap || []).some(function (c) { return (c.n || '').toLowerCase().indexOf(q) >= 0; }); });
   });
   if (!tutti.length) return h + (VL.scan ? '<div class="vuoto"><div class="carica"></div></div>' : '<div class="vuoto">' + I('libro', 44, 1.4) + '<span>' + (q ? T('Nessun risultato') : T('Nessun audiolibro')) + '</span></div>');
   // "Continua ad ascoltare": l'ultimo libro in ascolto
@@ -496,13 +533,15 @@ var AZL = {
   },
   libMostra: function (el) { var l = S.libri[el.dataset.id]; if (l) { l.nascosto = false; salvaStato(); } chiudiFoglio().then(render); },
   libCapitoli: foglioCapitoli,
-  libCapVai: function (el) { var i = +el.dataset.i; chiudiFoglio().then(function () { vaiCapitolo(i, 0); }); },
+  libCapVai: function (el) { var i = +el.dataset.i, t = +el.dataset.t || 0; chiudiFoglio().then(function () { salto(i, t); }); },
   libCapPrec: function () {
     var l = libroOra(); if (!l) return;
+    var caps = capitoliLibro(l), k = capIndice(l, caps), c = caps[k];
     // come i lettori di audiolibri: dopo 3 s si torna all'inizio del capitolo, prima al precedente
-    if (l.pos.t > 3 || l.pos.i === 0) vaiCapitolo(l.pos.i, 0); else vaiCapitolo(l.pos.i - 1, 0);
+    if (l.pos.t - c.t > 3 || k === 0) salto(c.i, c.t); else salto(caps[k - 1].i, caps[k - 1].t);
   },
-  libCapSucc: function () { var l = libroOra(); if (l && l.pos.i < l.file.length - 1) vaiCapitolo(l.pos.i + 1, 0); },
+  libCapSucc: function () { var l = libroOra(); if (!l) return; var caps = capitoliLibro(l), k = capIndice(l, caps); if (k < caps.length - 1) salto(caps[k + 1].i, caps[k + 1].t); },
+  libTorna: function () { var x = VL.torna; VL.torna = null; if (x) vaiCapitolo(x.i, x.t); },
   libVel: foglioVelLibro,
   libVelV: function (el) { impostaVelLibro(+el.dataset.v); },
   libVelPasso: function (el) { var l = libroOra(); if (l) impostaVelLibro((l.vel || 1) + +el.dataset.v); },
@@ -517,7 +556,7 @@ var AZL = {
       chiediTesto(T('Nome del segnalibro'), '', T('Salva')).then(function (t) { if (t) { s.nome = t.trim().slice(0, 80); salvaStato(); } });
     });
   },
-  libSegnoVai: function (el) { var i = +el.dataset.i, t = +el.dataset.t; chiudiFoglio().then(function () { vaiCapitolo(i, t); }); },
+  libSegnoVai: function (el) { var i = +el.dataset.i, t = +el.dataset.t; chiudiFoglio().then(function () { salto(i, t); }); },
   libSegnoVia: function (el) {
     var l = libroOra(); if (!l) return;
     l.segni = (l.segni || []).filter(function (s) { return String(s.quando) !== el.dataset.q; }); salvaStato(); foglioCapitoli();

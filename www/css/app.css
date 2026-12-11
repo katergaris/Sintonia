@@ -88,6 +88,7 @@ h4.stagione { margin: 18px 0 4px; font-size: 13px; font-weight: 800; letter-spac
 .lt-ctrl.cinque { gap: 4px; margin-left: 0; margin-right: 0; }
 .lt-ctrl.cinque .s { width: 52px; height: 52px; }
 .lt-ctrl.cinque button[disabled] { opacity: .35; }
+.lt-torna { align-self: flex-start; margin: 6px 0 0 24px; height: 32px; }
 .lt-libro-resto { font-size: 12px; font-weight: 700; opacity: .75; }
 .vel-passi { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 10px 0 14px; }
 .vel-passi b { font-size: 26px; font-weight: 800; min-width: 90px; text-align: center; }

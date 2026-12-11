@@ -1697,7 +1697,9 @@ var AZ = {
   timerV: function (el) {
     var v = el.dataset.v;
     V.timerCap = false;
-    if (v === 'ep') { V.timerEp = true; V.timerFine = 0; Lettore.timer(0, true); }
+    var fc = v === 'ep' && S.libroOra && window.fineCapLibro ? fineCapLibro() : null; // capitolo dentro il file del libro
+    if (fc != null) { V.timerEp = false; V.timerFine = 0; V.timerCap = true; Lettore.timer(0, false, fc); }
+    else if (v === 'ep') { V.timerEp = true; V.timerFine = 0; Lettore.timer(0, true); }
     else if (v === 'cap') {
       var e = puntata(S.corrente), i = capOra(e), fine = e.cap[i + 1] ? e.cap[i + 1].t : e.dur;
       V.timerEp = false; V.timerFine = 0;
