@@ -256,6 +256,7 @@ public class PlayerPlugin extends Plugin {
         accessoVecchio = getActivity().registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::accessoVecchioFinito);
         consensoScrittura = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::scritturaConcessa);
         sceltaCartella = getActivity().registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), this::cartellaScelta);
+        sceltaFileLibro = getActivity().registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::fileLibroScelto);
         avvisoInAttesa = avvisoDa(getActivity().getIntent());
         ScaricaWorker.ascolto = o -> notifyListeners("download", o);
         getActivity().runOnUiThread(() -> getActivity().getOnBackPressedDispatcher().addCallback(getActivity(),
@@ -776,6 +777,33 @@ public class PlayerPlugin extends Plugin {
         JSObject o = new JSObject();
         o.put("uri", u.toString());
         o.put("nome", Libri.nomeCartella(u));
+        call.resolve(o);
+    }
+
+    private ActivityResultLauncher<String[]> sceltaFileLibro;
+    private PluginCall chiamataFileLibro;
+
+    /** Un solo file come libro (es. un .m4b), con permesso di lettura persistente. */
+    @PluginMethod
+    public void libriFile(PluginCall call) {
+        chiamataFileLibro = call;
+        try { sceltaFileLibro.launch(new String[]{ "audio/*", "video/mp4", "application/octet-stream" }); }
+        catch (Exception e) { chiamataFileLibro = null; call.reject("non disponibile"); }
+    }
+
+    private void fileLibroScelto(Uri u) {
+        PluginCall call = chiamataFileLibro; chiamataFileLibro = null;
+        if (call == null) return;
+        if (u == null) { call.reject("annullato"); return; }
+        try { getContext().getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+        catch (Exception e) { call.reject("permesso"); return; }
+        String nome = "";
+        try (android.database.Cursor c = getContext().getContentResolver().query(u, new String[]{ android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (c != null && c.moveToFirst()) nome = c.getString(0);
+        } catch (Exception ignorata) { }
+        JSObject o = new JSObject();
+        o.put("uri", u.toString());
+        o.put("nome", nome == null || nome.isEmpty() ? "audio" : nome);
         call.resolve(o);
     }
 

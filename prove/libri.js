@@ -111,6 +111,15 @@ const { chromium } = require('playwright'); const path = require('path');
   // statistiche: sezione Audiolibri
   await pg.evaluate(id => { window._statNative = [{ giorno: giornoDi(Date.now()), id: id + ':0', audio: 900, vero: 600 }]; return raccogliStatistiche(); }, id1);
   v('statistiche: sezione audiolibri', await pg.evaluate(() => S.stat.s.audiolibri && S.stat.s.audiolibri.v === 600));
+  // un file da solo
+  await pg.evaluate(() => { window._fileScelto = { uri: 'content://F/racconto.m4b', nome: 'Racconto A.m4b' }; vaiScheda('altro'); }); await att(400);
+  await clic('[data-a="libAggiungiFile"]'); await att(900);
+  v('file singolo: un libro col nome del file', await pg.evaluate(() => { const l = Object.values(S.libri).find(l => l.cart === 'content://F/racconto.m4b'); return l && l.titolo === 'Racconto A' && l.file.length === 1 && l.file[0].dur > 0 && S.cartLibri.some(c => c.modo === 'file'); }));
+  await pg.evaluate(() => vaiScheda('altro')); await att(400);
+  v('Altro: il file con la sua riga', await pg.evaluate(() => [...document.querySelectorAll('[data-a="libCartella"]')].some(x => /Racconto A\.m4bFile/.test(x.textContent))), await pg.evaluate(() => [...document.querySelectorAll('[data-a="libCartella"]')].map(x => x.textContent)));
+  await pg.evaluate(() => scansionaCartella(S.cartLibri.find(c => c.modo === 'file'))); await att(400);
+  v('riletto senza scansione: resta un libro', await pg.evaluate(() => Object.values(S.libri).filter(l => l.cart === 'content://F/racconto.m4b').length === 1 && !S.cartLibri.find(c => c.modo === 'file').err));
+  await pg.evaluate(() => vaiScheda('libreria')); await att(300);
   // capitoli dentro un m4b
   const id4 = await pg.evaluate(() => { Lettore.stato = () => Promise.resolve({}); Lettore.libroVai = () => Promise.resolve(); const l = Object.values(S.libri).find(l => l.titolo === 'Libro Tre'); ascoltaLibro(l.id, false); AZ.apriLettore(); return l.id; }); await att(600);
   v('m4b: capitoli letti dal file', await pg.evaluate(() => /1\/3 · Prologo/.test(document.querySelector('.lt-cap').textContent)), await pg.evaluate(() => document.querySelector('.lt-cap').textContent));

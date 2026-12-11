@@ -7,6 +7,7 @@
 
 var VL = { q: '', f: '', scan: 0, dati: false };
 var MODI_L = [['uno', 'Un libro'], ['cartelle', 'Ogni cartella è un libro'], ['autori', 'Le cartelle sono autori']];
+function nomeModo(m) { var x = MODI_L.find(function (y) { return y[0] === m; }); return x ? T(x[1]) : T('File'); }
 var GRUPPI_L = [['corrente', 'In ascolto'], ['nuovo', 'Da iniziare'], ['finito', 'Finiti']];
 var RIAVV_L = [[0, 'No'], [2, '2 s'], [5, '5 s'], [10, '10 s'], [20, '20 s']];
 var DISCHI = /^(cd|disc|disco|disk|parte|part|vol(ume)?)[\s._-]*\d+/i;
@@ -96,6 +97,8 @@ function contaLibri(c, voci, modo) { return raggruppa({ uri: c.uri, nome: c.nome
 /* ---------- scansione ---------- */
 function scansionaCartella(c, gia) {
   VL.scan++; render();
+  // un file scelto da solo è un libro: niente da scansionare
+  if (!gia && c.modo === 'file') gia = { voci: [{ uri: c.uri, nome: c.nome, cart: [], dim: 0, mod: 0 }], immagini: [] };
   return (gia ? Promise.resolve(gia) : LibriN.scansiona(c.uri)).then(function (r) {
     c.err = '';
     var visti = {};
@@ -331,7 +334,7 @@ function testaLibri() {
   return '<div class="testa"><button class="sw" data-a="sezioni">' + I('libro', 28, 1.8) + '<h1>' + T('Audiolibri') + '</h1></button><span class="spazio"></span>' +
     (VL.scan || VL.dati ? '<div class="carica piccola-s"></div>' : '') +
     (S.cartLibri.length ? '<button class="tb" data-a="libVista">' + I(el ? 'griglia' : 'filtro', 22) + '</button>' : '') +
-    '<button class="tb" data-a="libAggiungi">' + I('piu', 22, 2.2) + '</button></div>';
+    '<button class="tb" data-a="libAggiungiMenu">' + I('piu', 22, 2.2) + '</button></div>';
 }
 function pagLibri() {
   var h = testaLibri();
@@ -340,7 +343,8 @@ function pagLibri() {
   h += senzaAccesso.map(function (c) {
     return '<div class="avviso-l">' + I('cartella', 22) + '<span>' + esc(c.nome) + '</span><button class="btn" data-a="libConsenti" data-u="' + esc(c.uri) + '">' + T('Consenti l\'accesso') + '</button></div>';
   }).join('');
-  if (!S.cartLibri.length) return h + '<div class="vuoto">' + I('libro', 48, 1.4) + '<span>' + T('Nessun audiolibro') + '</span><button class="btn" data-a="libAggiungi" style="margin-top:14px">' + I('cartella', 18) + ' ' + T('Scegli una cartella') + '</button></div>';
+  if (!S.cartLibri.length) return h + '<div class="vuoto">' + I('libro', 48, 1.4) + '<span>' + T('Nessun audiolibro') + '</span><button class="btn" data-a="libAggiungi" style="margin-top:14px">' + I('cartella', 18) + ' ' + T('Scegli una cartella') + '</button>' +
+    '<button class="btn l" data-a="libAggiungiFile" style="margin-top:8px">' + I('libro', 18) + ' ' + T('Scegli un file') + '</button></div>';
   var tutti = libriVisibili(), q = VL.f === 'cerca' ? VL.q.trim().toLowerCase() : '';
   if (q) tutti = tutti.filter(function (l) {
     return (l.titolo + ' ' + (l.autore || '')).toLowerCase().indexOf(q) >= 0 || l.file.some(function (f) { return (f.tit || f.nome).toLowerCase().indexOf(q) >= 0 || (f.cap || []).some(function (c) { return (c.n || '').toLowerCase().indexOf(q) >= 0; }); });
@@ -388,9 +392,10 @@ function altroLibri() {
   return '<h3 class="sez">' + T('Cartelle degli audiolibri') + '</h3><div class="lista">' +
     S.cartLibri.map(function (c) {
       var n = libriVisibili().filter(function (l) { return l.cart === c.uri; }).length;
-      return '<button class="voce" data-a="libCartella" data-u="' + esc(c.uri) + '">' + I('cartella', 22) + '<span class="t">' + esc(c.nome) + '<small>' + T(MODI_L.find(function (m) { return m[0] === c.modo; })[1]) + ' · ' + n + ' ' + (n === 1 ? T('libro') : T('libri')) + (c.err === 'permesso' ? ' · ' + T('nessun accesso') : '') + '</small></span>' + I('freccia', 16, 2.2) + '</button>';
+      return '<button class="voce" data-a="libCartella" data-u="' + esc(c.uri) + '">' + I(c.modo === 'file' ? 'libro' : 'cartella', 22) + '<span class="t">' + esc(c.nome) + '<small>' + nomeModo(c.modo) + (c.modo === 'file' ? '' : ' · ' + n + ' ' + (n === 1 ? T('libro') : T('libri'))) + (c.err === 'permesso' ? ' · ' + T('nessun accesso') : '') + '</small></span>' + I('freccia', 16, 2.2) + '</button>';
     }).join('') +
     '<button class="voce" data-a="libAggiungi">' + I('piu', 22, 2.2) + '<span class="t">' + T('Aggiungi una cartella') + '</span></button>' +
+    '<button class="voce" data-a="libAggiungiFile">' + I('libro', 22) + '<span class="t">' + T('Aggiungi un file') + '</span></button>' +
     (S.cartLibri.length ? '<button class="voce" data-a="libAggiorna">' + I('aggiorna', 22) + '<span class="t">' + T('Aggiorna la libreria') + '</span><span class="v">' + (VL.scan || VL.dati ? '<div class="carica"></div>' : '') + '</span></button>' : '') +
     (nasc ? '<button class="voce" data-a="libNascosti">' + I('archivia', 22) + '<span class="t">' + T('Libri nascosti') + '</span><span class="v">' + nasc + '</span></button>' : '') +
     (window.rigaStatistiche ? rigaStatistiche() : '') + '</div>' +
@@ -419,8 +424,8 @@ function foglioModo(c, voci, nuova) {
 
 /* ---------- azioni ---------- */
 var AZL = {
-  libAggiungi: function () {
-    LibriN.cartella().then(function (c) {
+  libAggiungi: function (el) {
+    (el && el.dataset && el.dataset.chiudi ? chiudiFoglio() : Promise.resolve()).then(function () { return LibriN.cartella(); }).then(function (c) {
       if (S.cartLibri.some(function (x) { return x.uri === c.uri; })) { toast(T('Cartella già presente')); return; }
       VL.scan++; render();
       return LibriN.scansiona(c.uri).then(function (r) {
@@ -430,6 +435,20 @@ var AZL = {
         foglioModo(VL.attesa.c, r.voci, true);
       });
     }).catch(function (e) { VL.scan = 0; render(); if (!/annullato/.test(e && (e.message || e))) toast(T('Cartella non disponibile')); });
+  },
+  libAggiungiMenu: function () {
+    apriFoglio('<div class="menu-v"><button data-a="libAggiungi" data-chiudi="1">' + I('cartella', 22) + T('Scegli una cartella') + '</button>' +
+      '<button data-a="libAggiungiFile" data-chiudi="1">' + I('libro', 22) + T('Scegli un file') + '</button></div>');
+  },
+  libAggiungiFile: function (el) {
+    (el && el.dataset && el.dataset.chiudi ? chiudiFoglio() : Promise.resolve()).then(function () { return LibriN.file(); }).then(function (f) {
+      if (S.cartLibri.some(function (x) { return x.uri === f.uri; })) { toast(T('File già presente')); return; }
+      var c = { uri: f.uri, nome: f.nome, modo: 'file' };
+      S.cartLibri.push(c); salvaStato();
+      if (!inLibri()) S.imp.sezione = 'libri';
+      vaiScheda('libreria');
+      return scansionaCartella(c);
+    }).catch(function (e) { if (!/annullato/.test(e && (e.message || e))) toast(T('File non disponibile')); });
   },
   libModoV: function (el) {
     var u = el.dataset.u, modo = el.dataset.v;
@@ -449,9 +468,9 @@ var AZL = {
   libCartella: function (el) {
     var c = S.cartLibri.find(function (x) { return x.uri === el.dataset.u; }); if (!c) return;
     apriFoglio('<h2>' + esc(c.nome) + '</h2><div class="menu-v">' +
-      '<button data-a="libCambiaModo" data-u="' + esc(c.uri) + '">' + I('griglia', 22) + T('Come è organizzata') + '<small style="margin-left:6px">' + T(MODI_L.find(function (m) { return m[0] === c.modo; })[1]) + '</small></button>' +
-      '<button data-a="libRiscansiona" data-u="' + esc(c.uri) + '">' + I('aggiorna', 22) + T('Aggiorna') + '</button>' +
-      '<button class="rosso" data-a="libTogliCartella" data-u="' + esc(c.uri) + '">' + I('cestino', 22) + T('Togli la cartella') + '</button></div>');
+      (c.modo === 'file' ? '' : '<button data-a="libCambiaModo" data-u="' + esc(c.uri) + '">' + I('griglia', 22) + T('Come è organizzata') + '<small style="margin-left:6px">' + nomeModo(c.modo) + '</small></button>' +
+      '<button data-a="libRiscansiona" data-u="' + esc(c.uri) + '">' + I('aggiorna', 22) + T('Aggiorna') + '</button>') +
+      '<button class="rosso" data-a="libTogliCartella" data-u="' + esc(c.uri) + '">' + I('cestino', 22) + (c.modo === 'file' ? T('Togli dalla libreria') : T('Togli la cartella')) + '</button></div>');
   },
   libCambiaModo: function (el) {
     var c = S.cartLibri.find(function (x) { return x.uri === el.dataset.u; }); if (!c) return;

@@ -181,6 +181,7 @@ var Lettore = (function () {
 var LibriN = (function () {
   if (Plug) return {
     cartella: function () { return Plug.libriCartella(); },
+    file: function () { return Plug.libriFile(); },
     permessi: function () { return Plug.libriPermessi().then(function (r) { return r && r.uri || []; }, function () { return null; }); },
     togli: function (uri) { return Plug.libriTogliCartella({ uri: uri }).catch(function () {}); },
     scansiona: function (uri) { return Plug.libriScansiona({ uri: uri }); },
@@ -191,6 +192,7 @@ var LibriN = (function () {
   var F = function () { return window._libriFinti || {}; };
   return {
     cartella: function () { return window._cartellaScelta ? Promise.resolve(window._cartellaScelta) : Promise.reject(new Error('annullato')); },
+    file: function () { return window._fileScelto ? Promise.resolve(window._fileScelto) : Promise.reject(new Error('annullato')); },
     permessi: function () { return Promise.resolve(Object.keys(F())); },
     togli: function (uri) { window._cartellaTolta = uri; return Promise.resolve(); },
     scansiona: function (uri) { var c = F()[uri]; return c ? Promise.resolve({ voci: c.voci, immagini: c.immagini || [] }) : Promise.reject(new Error('permesso')); },

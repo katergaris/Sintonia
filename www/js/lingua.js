@@ -17,6 +17,12 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Aggiungi un file|Add a single file|Añadir un archivo|Ajouter un fichier|Einzelne Datei hinzufügen
+Scegli un file|Choose a file|Elige un archivo|Choisir un fichier|Datei wählen
+File già presente|File already added|El archivo ya está|Fichier déjà ajouté|Datei bereits vorhanden
+File non disponibile|File not available|Archivo no disponible|Fichier indisponible|Datei nicht verfügbar
+File|File|Archivo|Fichier|Datei
+Togli dalla libreria|Remove from library|Quitar de la biblioteca|Retirer de la bibliothèque|Aus der Bibliothek entfernen
 Torna a|Back to|Volver a|Retour à|Zurück zu
 Aggiorna la libreria|Refresh the library|Actualizar la biblioteca|Actualiser la bibliothèque|Bibliothek aktualisieren
 Aggiungi una cartella|Add a folder|Añadir una carpeta|Ajouter un dossier|Ordner hinzufügen
