@@ -36,6 +36,8 @@ jobs:
           npx capacitor-assets generate --android --iconBackgroundColor '#e2531f' --iconBackgroundColorDark '#e2531f' --splashBackgroundColor '#f4efe6' --splashBackgroundColorDark '#1f1c18'
           npx cap sync android
           cd android && (./gradlew --no-daemon -q assembleDebug || (sleep 120 && ./gradlew --no-daemon -q assembleDebug))
+      - name: Server Audiobookshelf
+        run: bash prove/android/abs-server.sh || true
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
