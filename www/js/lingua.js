@@ -17,6 +17,23 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Telefono|Phone|Teléfono|Téléphone|Telefon
+Accedi di nuovo|Sign in again|Inicia sesión de nuevo|Se reconnecter|Erneut anmelden
+accesso scaduto|session expired|sesión caducada|session expirée|Sitzung abgelaufen
+Librerie|Libraries|Bibliotecas|Bibliothèques|Bibliotheken
+Scollega|Disconnect|Desconectar|Déconnecter|Trennen
+Scollegare il server?|Disconnect the server?|¿Desconectar el servidor?|Déconnecter le serveur ?|Server trennen?
+Indirizzo del server|Server address|Dirección del servidor|Adresse du serveur|Serveradresse
+Utente|Username|Usuario|Utilisateur|Benutzer
+Password|Password|Contraseña|Mot de passe|Passwort
+Collega|Connect|Conectar|Connecter|Verbinden
+Collegato|Connected|Conectado|Connecté|Verbunden
+Utente o password sbagliati|Wrong username or password|Usuario o contraseña incorrectos|Identifiant ou mot de passe incorrect|Benutzername oder Passwort falsch
+Server non raggiungibile|Server not reachable|Servidor no disponible|Serveur injoignable|Server nicht erreichbar
+Scaricato|Downloaded|Descargado|Téléchargé|Geladen
+Download iniziato|Download started|Descarga iniciada|Téléchargement lancé|Download gestartet
+Togli il download|Remove download|Quitar la descarga|Supprimer le téléchargement|Download entfernen
+Parte|Part|Parte|Partie|Teil
 Preferito|Favorite|Favorito|Favori|Favorit
 Nota|Note|Nota|Note|Notiz
 Citazione|Quote|Cita|Citation|Zitat

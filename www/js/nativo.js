@@ -44,6 +44,7 @@ var Lettore = (function () {
       // audiolibri: un libro è un elenco di file (capitoli), id "<idLibro>:<indice>"
       caricaLibro: function (o) { return Plug.caricaLibro(o); },
       libroVai: function (i, pos) { return Plug.libroVai({ indice: i, pos: pos || 0 }); },
+      absToken: function (url, token) { return Plug.absToken({ url: url || '', token: token || '' }).catch(function () {}); },
       musicaModo: function (casuale, ripeti) { return Plug.musicaModo({ casuale: !!casuale, ripeti: ripeti || 'no' }); },
       musicaVai: function (i) { return Plug.musicaVai({ indice: i }); },
       musicaPasso: function (verso) { return Plug.musicaPasso({ verso: verso }); },
@@ -132,6 +133,7 @@ var Lettore = (function () {
       return Promise.resolve();
     },
     libroVai: function (i, pos) { if (mus && mus.l[i]) musSuona(i, pos || 0, !a.paused); return Promise.resolve(); },
+    absToken: function (url, token) { window._absToken = { url: url, token: token }; return Promise.resolve(); },
     caricaMusica: function (o) {
       mus = { l: o.elenco.slice(), i: o.indice || 0, casuale: !!o.casuale, ripeti: o.ripeti || 'no' };
       window._musCaricata = o;

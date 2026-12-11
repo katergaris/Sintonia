@@ -201,6 +201,8 @@ public class ScaricaWorker extends Worker {
                 con.setConnectTimeout(15000);
                 con.setReadTimeout(30000);
                 con.setRequestProperty("User-Agent", "Sintonia/1.0 (Android)");
+                if (PlaybackService.perAbs(getApplicationContext(), android.net.Uri.parse(u)) && !PlaybackService.absToken(getApplicationContext()).isEmpty())
+                    con.setRequestProperty("Authorization", "Bearer " + PlaybackService.absToken(getApplicationContext()));
                 if (gia > 0) con.setRequestProperty("Range", "bytes=" + gia + "-");
                 int code = con.getResponseCode();
                 if (code >= 300 && code < 400 && salti < 8) {
