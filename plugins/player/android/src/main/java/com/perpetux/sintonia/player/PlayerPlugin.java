@@ -97,7 +97,8 @@ public class PlayerPlugin extends Plugin {
     private ListenableFuture<MediaController> futuro;
     private final List<Consumer<MediaController>> inAttesa = new ArrayList<>();
     private Runnable battito;
-    private Runnable timer, finoA, fineScossa;
+    private Runnable timer, finoA, fineScossa, sfuma;
+    private static final long SFUMATURA = 10_000L; // il volume scende negli ultimi 10 s del timer (Voice)
     private int timerMinuti;          // durata scelta: scuotendo il telefono si riparte da qui
     private long timerScattato, ultimaScossa;
     private boolean scuoti;
@@ -256,6 +257,8 @@ public class PlayerPlugin extends Plugin {
         accessoVecchio = getActivity().registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::accessoVecchioFinito);
         consensoScrittura = getActivity().registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::scritturaConcessa);
         sceltaCartella = getActivity().registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), this::cartellaScelta);
+        sceltaFileLibro = getActivity().registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::fileLibroScelto);
+        sceltaImmagine = getActivity().registerForActivityResult(new ActivityResultContracts.GetContent(), this::immagineScelta);
         avvisoInAttesa = avvisoDa(getActivity().getIntent());
         ScaricaWorker.ascolto = o -> notifyListeners("download", o);
         getActivity().runOnUiThread(() -> getActivity().getOnBackPressedDispatcher().addCallback(getActivity(),
@@ -779,6 +782,59 @@ public class PlayerPlugin extends Plugin {
         call.resolve(o);
     }
 
+    private ActivityResultLauncher<String[]> sceltaFileLibro;
+    private PluginCall chiamataFileLibro;
+
+    /** Un solo file come libro (es. un .m4b), con permesso di lettura persistente. */
+    @PluginMethod
+    public void libriFile(PluginCall call) {
+        chiamataFileLibro = call;
+        try { sceltaFileLibro.launch(new String[]{ "audio/*", "video/mp4", "application/octet-stream" }); }
+        catch (Exception e) { chiamataFileLibro = null; call.reject("non disponibile"); }
+    }
+
+    private void fileLibroScelto(Uri u) {
+        PluginCall call = chiamataFileLibro; chiamataFileLibro = null;
+        if (call == null) return;
+        if (u == null) { call.reject("annullato"); return; }
+        try { getContext().getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+        catch (Exception e) { call.reject("permesso"); return; }
+        String nome = "";
+        try (android.database.Cursor c = getContext().getContentResolver().query(u, new String[]{ android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (c != null && c.moveToFirst()) nome = c.getString(0);
+        } catch (Exception ignorata) { }
+        JSObject o = new JSObject();
+        o.put("uri", u.toString());
+        o.put("nome", nome == null || nome.isEmpty() ? "audio" : nome);
+        call.resolve(o);
+    }
+
+    private ActivityResultLauncher<String> sceltaImmagine;
+    private PluginCall chiamataImmagine;
+
+    /** Copertina scelta dal telefono, copiata subito nei file dell'app (files/libri/<nome>). */
+    @PluginMethod
+    public void libriImmagine(PluginCall call) {
+        chiamataImmagine = call;
+        try { sceltaImmagine.launch("image/*"); } catch (Exception e) { chiamataImmagine = null; call.reject("non disponibile"); }
+    }
+
+    private void immagineScelta(Uri u) {
+        PluginCall call = chiamataImmagine; chiamataImmagine = null;
+        if (call == null) return;
+        if (u == null) { call.reject("annullato"); return; }
+        String nome = call.getString("nome", "copertina.jpg");
+        poolCopertine.submit(() -> {
+            File dest = new File(new File(getContext().getFilesDir(), "libri"), nome);
+            if (dest.exists()) dest.delete();
+            String p = Libri.copertina(getContext(), u, dest);
+            if (p.isEmpty()) { call.reject("immagine"); return; }
+            JSObject o = new JSObject();
+            o.put("cop", p);
+            call.resolve(o);
+        });
+    }
+
     /** Cartelle con il permesso ancora valido (dopo un ripristino da backup il permesso si perde). */
     @PluginMethod
     public void libriPermessi(PluginCall call) {
@@ -1212,7 +1268,15 @@ public class PlayerPlugin extends Plugin {
         });
     }
 
+    /** Volume di nuovo pieno (con la normalizzazione della musica, se c'è). */
+    private void volumePieno() {
+        if (sfuma != null) main.removeCallbacks(sfuma);
+        sfuma = null;
+        if (PlaybackService.player != null) { PlaybackService.player.setVolume(1f); PlaybackService.applicaRg(); }
+    }
+
     private void fermaTimer() {
+        volumePieno();
         if (timer != null) main.removeCallbacks(timer);
         if (finoA != null) main.removeCallbacks(finoA);
         if (fineScossa != null) main.removeCallbacks(fineScossa);
@@ -1224,8 +1288,23 @@ public class PlayerPlugin extends Plugin {
         if (timer != null) main.removeCallbacks(timer);
         if (fineScossa != null) main.removeCallbacks(fineScossa);
         timerScattato = 0;
+        volumePieno();
+        long totale = minuti * 60_000L, inizio = System.currentTimeMillis() + totale - SFUMATURA;
+        sfuma = new Runnable() {
+            @Override public void run() {
+                if (PlaybackService.player == null) return;
+                float resto = Math.max(0f, Math.min(1f, (inizio + SFUMATURA - System.currentTimeMillis()) / (float) SFUMATURA));
+                PlaybackService.player.setVolume(Math.max(0.03f, resto * resto));
+                if (resto > 0f) main.postDelayed(this, 250);
+            }
+        };
+        if (totale > SFUMATURA) main.postDelayed(sfuma, totale - SFUMATURA);
         timer = () -> {
             if (ctl != null) ctl.pause();
+            if (sfuma != null) main.removeCallbacks(sfuma);
+            sfuma = null;
+            // volume pieno poco dopo la pausa: la ripresa non deve partire muta
+            main.postDelayed(() -> { if (sfuma == null && PlaybackService.player != null) { PlaybackService.player.setVolume(1f); PlaybackService.applicaRg(); } }, 400);
             timer = null; timerScattato = System.currentTimeMillis();
             notifyListeners("timer", new JSObject());
             fineScossa = () -> { fineScossa = null; timerScattato = 0; aggiornaScossa(); };

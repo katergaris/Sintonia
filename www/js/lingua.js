@@ -17,6 +17,31 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Preferito|Favorite|Favorito|Favori|Favorit
+Nota|Note|Nota|Note|Notiz
+Citazione|Quote|Cita|Citation|Zitat
+Da rivedere|Revisit|Para revisar|À revoir|Nochmal hören
+Segnalibro|Bookmark|Marcador|Signet|Lesezeichen
+Copertina|Cover|Portada|Couverture|Cover
+Dal telefono|From the phone|Del teléfono|Depuis le téléphone|Vom Telefon
+Immagine non valida|Invalid image|Imagen no válida|Image non valide|Ungültiges Bild
+Unisci con…|Join with…|Unir con…|Fusionner avec…|Zusammenführen mit…
+Riunisci|Join again|Volver a unir|Regrouper|Wieder zusammenführen
+Separa|Separate|Separar|Séparer|Trennen
+Dividi|Split|Dividir|Diviser|Aufteilen
+Libri uniti|Books joined|Libros unidos|Livres fusionnés|Bücher zusammengeführt
+Ferma prima l'ascolto di questo libro|Stop listening to this book first|Primero deja de escuchar este libro|Arrêtez d'abord l'écoute de ce livre|Stoppe zuerst die Wiedergabe dieses Buchs
+Serie|Series|Serie|Série|Reihe
+Raggruppa|Group by|Agrupar|Regrouper|Gruppieren
+Senza serie|No series|Sin serie|Sans série|Ohne Reihe
+Senza autore|No author|Sin autor|Sans auteur|Ohne Autor
+Numero nella serie|Number in the series|Número en la serie|Numéro dans la série|Nummer in der Reihe
+Aggiungi un file|Add a single file|Añadir un archivo|Ajouter un fichier|Einzelne Datei hinzufügen
+Scegli un file|Choose a file|Elige un archivo|Choisir un fichier|Datei wählen
+File già presente|File already added|El archivo ya está|Fichier déjà ajouté|Datei bereits vorhanden
+File non disponibile|File not available|Archivo no disponible|Fichier indisponible|Datei nicht verfügbar
+File|File|Archivo|Fichier|Datei
+Togli dalla libreria|Remove from library|Quitar de la biblioteca|Retirer de la bibliothèque|Aus der Bibliothek entfernen
 Torna a|Back to|Volver a|Retour à|Zurück zu
 Aggiorna la libreria|Refresh the library|Actualizar la biblioteca|Actualiser la bibliothèque|Bibliothek aktualisieren
 Aggiungi una cartella|Add a folder|Añadir una carpeta|Ajouter un dossier|Ordner hinzufügen

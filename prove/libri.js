@@ -70,7 +70,14 @@ const { chromium } = require('playwright'); const path = require('path');
   v('silenzi per libro', await pg.evaluate(id => S.libri[id].silenzi === true && !S.imp.silenzi, id1));
   await clic('[data-a="libSegna"]'); await att(200);
   v('segnalibro', await pg.evaluate(id => S.libri[id].segni.length === 1 && S.libri[id].segni[0].i === 1, id1));
+  // modifica del segnalibro: nota, tipo, spostamento
+  await pg.evaluate(id => foglioSegno(S.libri[id].segni[0].quando), id1); await att(450);
+  await pg.evaluate(() => { document.querySelector('#campo-segno').value = 'Frase da ricordare'; }); await clic('[data-a="libSegnoTipo"][data-v="citazione"]'); await clic('[data-a="libSegnoSposta"][data-v="-15"]'); await att(100);
+  const tPrima = await pg.evaluate(id => S.libri[id].segni[0].t, id1);
+  await clic('[data-a="libSegnoSalva"]'); await att(450);
+  v('segnalibro: nota, tipo Citazione', await pg.evaluate(id => { const g = S.libri[id].segni[0]; return g.nome === 'Frase da ricordare' && g.tipo === 'citazione'; }, id1), await pg.evaluate(id => S.libri[id].segni[0], id1));
   await clic('.lt-extra [data-a="libCapitoli"]'); await att(500); await foto('6-capitoli');
+  v('foglio Capitoli: filtro per tipo', await pg.evaluate(() => [...document.querySelectorAll('[data-a="libSegniF"]')].map(x => x.textContent).join() === 'Tutti,Citazione'));
   v('foglio Capitoli con segnalibri e capitolo in corso', await pg.evaluate(() => document.querySelectorAll('[data-a="libSegnoVai"]').length === 1 && document.querySelectorAll('.lib-capitoli .riga').length === 3 && !!document.querySelector('.lib-capitoli .ora')));
   await pg.evaluate(() => chiudiFoglio()); await att(400);
   // riavvolgi alla ripresa (2 s predefinito)
@@ -98,6 +105,38 @@ const { chromium } = require('playwright'); const path = require('path');
   v('Altro: cartella con modo e numero di libri, nascosti, riavvolgi', await pg.evaluate(() => /Le cartelle sono autori · 4 libri/.test(vista.textContent) && !!document.querySelector('[data-a="libNascosti"]') && /2 s/.test(document.querySelector('[data-a="libRiavScelta"]').textContent)));
   await clic('[data-a="libNascosti"]'); await att(450); await clic('[data-a="libMostra"]'); await att(400);
   v('mostrato di nuovo', await pg.evaluate(id => !S.libri[id].nascosto, id3));
+  // serie dal menu del libro e raggruppamento
+  const id2 = await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'Libro Due').id);
+  await pg.evaluate(id => { vaiScheda('libreria'); AZ.libMenu({ dataset: { id } }); }, id2); await att(450);
+  await clic('[data-a="libSerie"]'); await att(500);
+  await pg.evaluate(() => { document.querySelector('#campo-t').value = 'Saga A'; AZ.testoOk(); }); await att(600);
+  await pg.evaluate(() => { document.querySelector('#campo-t').value = '2'; AZ.testoOk(); }); await att(500);
+  v('serie e numero salvati', await pg.evaluate(id => S.libri[id].serie === 'Saga A' && S.libri[id].parte === '2', id2));
+  await pg.evaluate(() => { S.imp.libRagg = 'autore'; render(); }); await att(300); await foto('11-autori');
+  const sez = await pg.evaluate(() => [...document.querySelectorAll('#vista h3.sez')].map(x => x.textContent));
+  v('raggruppati per autore, "Senza autore" in fondo', sez.join('|') === 'Autore A · 2|Autore B · 1|Autore C · 1|Senza autore · 1', sez);
+  await pg.evaluate(() => { S.imp.libRagg = 'serie'; render(); }); await att(300);
+  const sez2 = await pg.evaluate(() => [...document.querySelectorAll('#vista h3.sez')].map(x => x.textContent));
+  v('raggruppati per serie', sez2.join('|') === 'Saga A · 1|Senza serie · 4', sez2);
+  await pg.evaluate(() => { S.imp.libRagg = ''; render(); }); await att(300);
+  // unisci e dividi (restano dopo una nuova scansione)
+  const t3 = await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'Libro Tre').id);
+  await pg.evaluate(id => AZ.libMenu({ dataset: { id } }), t3); await att(450);
+  await clic('[data-a="libUnisci"]'); await att(450);
+  await pg.evaluate(() => { const b = [...document.querySelectorAll('[data-a="libUnisciV"]')].find(x => /Libro Quattro/.test(x.textContent)); b.click(); }); await att(900);
+  const unito = await pg.evaluate(() => { const l = Object.values(S.libri).find(l => l.titolo === 'Libro Quattro'); return l && l.file.length; });
+  v('unisci: Libro Tre dentro Libro Quattro (2 file)', unito === 2 && await pg.evaluate(() => !Object.values(S.libri).some(l => l.titolo === 'Libro Tre')), unito);
+  await pg.evaluate(() => scansionaCartella(S.cartLibri[0])); await att(500);
+  v('unione rimasta dopo una nuova scansione', await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'Libro Quattro').file.length === 2));
+  const q4 = await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'Libro Quattro').id);
+  await pg.evaluate(id => AZ.libMenu({ dataset: { id } }), q4); await att(450); await clic('[data-a="libSepara"]'); await att(800);
+  v('separa: di nuovo due libri', await pg.evaluate(() => Object.values(S.libri).some(l => l.titolo === 'Libro Tre') && Object.values(S.libri).find(l => l.titolo === 'Libro Quattro').file.length === 1));
+  await pg.evaluate(id => AZ.libMenu({ dataset: { id } }), id2); await att(450); await clic('[data-a="libDividi"]'); await att(800);
+  v('dividi: Libro Due diventa CD 1 e CD 2', await pg.evaluate(() => { const t = Object.values(S.libri).map(l => l.titolo); return t.includes('CD 1') && t.includes('CD 2') && !t.includes('Libro Due'); }), await pg.evaluate(() => Object.values(S.libri).map(l => l.titolo)));
+  const cd1 = await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'CD 1').id);
+  await pg.evaluate(id => AZ.libMenu({ dataset: { id } }), cd1); await att(450); await clic('[data-a="libRiunisci"]'); await att(800);
+  v('riunisci: di nuovo Libro Due con 2 file', await pg.evaluate(() => { const l = Object.values(S.libri).find(l => l.titolo === 'Libro Due'); return l && l.file.length === 2 && !Object.values(S.libri).some(l => /^CD /.test(l.titolo)); }));
+  await pg.evaluate(() => vaiScheda('altro')); await att(400);
   // cambio di modo: un libro solo
   await pg.evaluate(() => document.querySelector('[data-a="libCartella"]').click()); await att(450);
   await clic('[data-a="libCambiaModo"]'); await att(800);
@@ -111,6 +150,33 @@ const { chromium } = require('playwright'); const path = require('path');
   // statistiche: sezione Audiolibri
   await pg.evaluate(id => { window._statNative = [{ giorno: giornoDi(Date.now()), id: id + ':0', audio: 900, vero: 600 }]; return raccogliStatistiche(); }, id1);
   v('statistiche: sezione audiolibri', await pg.evaluate(() => S.stat.s.audiolibri && S.stat.s.audiolibri.v === 600));
+  // un file da solo
+  await pg.evaluate(() => { window._fileScelto = { uri: 'content://F/racconto.m4b', nome: 'Racconto A.m4b' }; vaiScheda('altro'); }); await att(400);
+  await clic('[data-a="libAggiungiFile"]'); await att(900);
+  v('file singolo: un libro col nome del file', await pg.evaluate(() => { const l = Object.values(S.libri).find(l => l.cart === 'content://F/racconto.m4b'); return l && l.titolo === 'Racconto A' && l.file.length === 1 && l.file[0].dur > 0 && S.cartLibri.some(c => c.modo === 'file'); }));
+  await pg.evaluate(() => vaiScheda('altro')); await att(400);
+  v('Altro: il file con la sua riga', await pg.evaluate(() => [...document.querySelectorAll('[data-a="libCartella"]')].some(x => /Racconto A\.m4bFile/.test(x.textContent))), await pg.evaluate(() => [...document.querySelectorAll('[data-a="libCartella"]')].map(x => x.textContent)));
+  await pg.evaluate(() => scansionaCartella(S.cartLibri.find(c => c.modo === 'file'))); await att(400);
+  v('riletto senza scansione: resta un libro', await pg.evaluate(() => Object.values(S.libri).filter(l => l.cart === 'content://F/racconto.m4b').length === 1 && !S.cartLibri.find(c => c.modo === 'file').err));
+  await pg.evaluate(() => vaiScheda('libreria')); await att(300);
+  // copertina da internet (risposte finte del catalogo Apple) e dal telefono
+  await pg.route(/itunes\.apple\.com\/search/, r => {
+    const media = /media=(\w+)/.exec(r.request().url())[1];
+    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ results: [{ artworkUrl100: 'https://example.com/' + media + '/a/100x100bb.jpg' }, { artworkUrl100: 'https://example.com/comune/100x100bb.jpg' }] }) });
+  });
+  await pg.route(/example\.com\/.*\.jpg/, r => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }));
+  const idc = await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'Libro Quattro').id);
+  await pg.evaluate(id => AZ.libMenu({ dataset: { id } }), idc); await att(450);
+  await clic('[data-a="libCopertina"]'); await att(900); await foto('12-copertina');
+  const ris = await pg.evaluate(() => [...document.querySelectorAll('#cop-ris img')].map(x => x.getAttribute('src')));
+  v('copertine da internet a 600 px, senza doppioni', ris.length === 3 && ris.every(u => /600x600bb\.jpg$/.test(u)), ris);
+  await clic('[data-a="libCopV"][data-i="1"]'); await att(500);
+  v('scelta: copertina del libro', await pg.evaluate(id => S.libri[id].cop === 'https://example.com/comune/600x600bb.jpg' && S.libri[id].copMan, idc), await pg.evaluate(id => S.libri[id].cop, idc));
+  await pg.evaluate(id => { window._immagineScelta = '/files/libri/' + id + '-m.jpg'; foglioCopertina(id); }, idc); await att(600);
+  await clic('[data-a="libCopTel"]'); await att(500);
+  v('dal telefono', await pg.evaluate(id => /-m\.jpg$/.test(S.libri[id].cop), idc));
+  await pg.evaluate(id => foglioCopertina(id), idc); await att(500); await clic('[data-a="libCopOriginale"]'); await att(500);
+  v('originale: torna quella della cartella o del file', await pg.evaluate(id => !S.libri[id].copMan, idc));
   // capitoli dentro un m4b
   const id4 = await pg.evaluate(() => { Lettore.stato = () => Promise.resolve({}); Lettore.libroVai = () => Promise.resolve(); const l = Object.values(S.libri).find(l => l.titolo === 'Libro Tre'); ascoltaLibro(l.id, false); AZ.apriLettore(); return l.id; }); await att(600);
   v('m4b: capitoli letti dal file', await pg.evaluate(() => /1\/3 · Prologo/.test(document.querySelector('.lt-cap').textContent)), await pg.evaluate(() => document.querySelector('.lt-cap').textContent));
