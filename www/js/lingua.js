@@ -17,6 +17,13 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Poi, in automatico|Up next, automatically|Después, automáticamente|Ensuite, automatiquement|Danach, automatisch
+Di solito la ascolti dopo questa|You usually play it after this one|Sueles escucharlo después de este|Vous l'écoutez souvent après celui-ci|Hörst du meist danach
+Di solito a quest'ora|Usually at this time|Sueles escucharlo a esta hora|Souvent à cette heure|Meist um diese Uhrzeit
+Tra le più ascoltate|One of your most played|De los más escuchados|Parmi les plus écoutés|Oft gehört
+Prossima dello stesso podcast|Next from the same podcast|Siguiente del mismo pódcast|Suivant du même podcast|Nächste Folge desselben Podcasts
+La più recente|Most recent|El más reciente|Le plus récent|Die neueste
+Ora|Now|Ahora|Maintenant|Jetzt
 Telefono|Phone|Teléfono|Téléphone|Telefon
 Accedi di nuovo|Sign in again|Inicia sesión de nuevo|Se reconnecter|Erneut anmelden
 accesso scaduto|session expired|sesión caducada|session expirée|Sitzung abgelaufen
