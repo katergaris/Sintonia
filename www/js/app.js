@@ -979,9 +979,13 @@ Lettore.on('stato', function (d) {
 });
 // "finita" conta solo per quello che è in ascolto (un evento in ritardo di un altro elemento non segna niente)
 Lettore.on('fine', function (d) {
-  var id = d && d.id ? String(d.id) : '';
-  if (id && !S.radioOra && !S.musicaOra && !S.libroOra && id.charAt(0) === 'e' && id !== S.corrente) return;
-  if (id && S.libroOra && id.split(':')[0] !== S.libroOra) return;
+  var id = d && d.id ? String(d.id) : '', t = id.charAt(0);
+  if (id) {
+    if (t === 'r') return;                                                      // una radio non finisce
+    if (t === 'b' && id.split(':')[0] !== S.libroOra) return;                   // libro non (più) in ascolto
+    if (t === 'm' && !S.musicaOra) return;                                      // musica lasciata
+    if (t === 'e' && (altroOra() || id !== S.corrente)) return;                 // puntata diversa da quella in ascolto
+  }
   finita();
 });
 Lettore.on('errore', function (d) {
