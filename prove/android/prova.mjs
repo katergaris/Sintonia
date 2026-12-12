@@ -325,7 +325,8 @@ await prova('Widget, Android Auto e voce', async () => {
   await js(() => { Lettore.pausa(); delete S.libri.bA; S.libroOra = null; salvaStato(); renderMini(); });
 });
 await prova('Rete che cade', async () => {
-  await cmd('lento=20000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Sei'); window._n = S.ep[p.id][0].id; ascolta(_n); }); v('parte in streaming', await fino(() => Lettore.stato().then(s => s.id === _n && s.playing && s.pos > 1), 30000)); // l'audio vero, non solo la richiesta di partire console.log('rete: partita', JSON.stringify(await js(() => Lettore.stato())), await js(() => S.corrente === _n));
+  await cmd('lento=20000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Sei'); window._n = S.ep[p.id][0].id; ascolta(_n); }); for (let k = 0; k < 4; k++) { await aspetta(4000); console.log('rete: partenza ' + k, JSON.stringify(await js(() => Lettore.stato())), JSON.stringify(await js(() => [S.corrente === _n, playing, inCarica, S.libroOra, S.radioOra, !!S.musicaOra]))); }
+  v('parte in streaming', await fino(() => Lettore.stato().then(s => s.id === _n && s.playing && s.pos > 1), 30000)); // l'audio vero, non solo la richiesta di partire console.log('rete: partita', JSON.stringify(await js(() => Lettore.stato())), await js(() => S.corrente === _n));
   await cmd('audioGiu=1'); await js(() => Lettore.vai(400)); await aspetta(1500); console.log('rete: dopo il salto', JSON.stringify(await js(() => Lettore.stato())), await js(() => puntata(_n).pos));
   await aspetta(13500); foto('rete-giu'); const giu = await js(() => [playing, inCarica, puntata(_n).pos]); console.log('rete: giù', JSON.stringify(await js(() => Lettore.stato())));
   await cmd('audioGiu=0&lento=0'); await aspetta(1500);
