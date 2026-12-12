@@ -200,6 +200,8 @@ EP|EP|EP|EP|EP
 Formato|Format|Formato|Format|Format
 Frequenza di campionamento|Sample rate|Frecuencia de muestreo|Fréquence d'échantillonnage|Abtastrate
 Genere|Genre|Género|Genre|Genre
+Narratore|Narrator|Narrador|Narrateur|Sprecher
+Tag|Tags|Etiquetas|Étiquettes|Tags
 Live|Live|En directo|Live|Live
 Mixtape|Mixtape|Mixtape|Mixtape|Mixtape
 Non disponibile|Not available|No disponible|Non disponible|Nicht verfügbar

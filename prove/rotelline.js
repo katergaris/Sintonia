@@ -26,7 +26,7 @@ const { chromium } = require('playwright'); const path = require('path');
   await pg.evaluate(() => document.querySelector('[data-a="syncInt"]').click()); await att(200); await foto('1-accensione');
   v('accensione: rotellina al posto dell\'interruttore', await pg.evaluate(() => !!document.querySelector('[data-a="syncInt"] .int-attesa .carica') && !document.querySelector('[data-a="syncInt"] .int')));
   await pg.evaluate(() => window._tok({ email: 'a@example.com' })); await att(200);
-  v('primo giro in corso: rotellina ancora visibile', await pg.evaluate(() => !!document.querySelector('[data-a="syncInt"] .carica') && getComputedStyle(document.querySelector('[data-a="syncInt"] .carica').parentNode).display !== 'none'));
+  v('primo giro in corso: una sola rotellina visibile', await pg.evaluate(() => [...document.querySelectorAll('[data-a="syncInt"] .carica')].filter(c => getComputedStyle(c.parentNode).display !== 'none').length === 1));
   await pg.evaluate(() => window._leggi(null)); await att(600);
   v('fine: interruttore acceso, nessuna rotellina', await pg.evaluate(() => !!document.querySelector('[data-a="syncInt"] .int.on') && getComputedStyle(document.querySelector('.sync-segno')).display === 'none'));
   // giro automatico (es. ogni 10 minuti): solo il segno accanto a "Google Drive"

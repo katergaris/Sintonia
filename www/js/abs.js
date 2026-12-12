@@ -87,7 +87,7 @@ var Abs = {
       }));
     }).then(function (tutte) {
       var visti = {};
-      tutte.forEach(function (x) { x.el.forEach(function (it) { visti[absLibroDa(it, x.lib).id] = 1; }); });
+      tutte.forEach(function (x) { x.el.filter(absHaAudio).forEach(function (it) { visti[absLibroDa(it, x.lib).id] = 1; }); });
       // libri tolti dal server (o da librerie escluse): si tolgono, tranne quello in ascolto
       Object.keys(S.libri).forEach(function (id) { var l = S.libri[id]; if (l.src === 'abs' && !visti[id] && id !== S.libroOra) delete S.libri[id]; });
       return Abs.chiamata('GET', '/api/me');
@@ -121,6 +121,13 @@ var Abs = {
   }
 };
 
+/* solo libri con audio: gli ebook (nessuna traccia, solo il file epub/pdf) restano fuori */
+function absHaAudio(it) {
+  var m = it.media || {};
+  if (m.numAudioFiles > 0 || m.numTracks > 0 || m.duration > 0 || (m.audioFiles && m.audioFiles.length) || (m.tracks && m.tracks.length)) return true;
+  // server che non dice nulla dell'audio: si tiene, a meno che non sia chiaramente un ebook
+  return !(m.ebookFormat || m.ebookFile || m.numAudioFiles === 0 || m.numTracks === 0 || (m.audioFiles && !m.audioFiles.length));
+}
 /* elemento di Audiobookshelf → libro (si conservano posizione, segnalibri, scelte locali) */
 function absLibroDa(it, lib) {
   var s = absSrv(), id = 'b' + hash(s.url + '|' + it.id), l = S.libri[id];
@@ -131,6 +138,12 @@ function absLibroDa(it, lib) {
   if (!l.autoreMan) l.autore = md.authorName || l.autore || '';
   var sr = String(md.seriesName || ''), mm = /^(.*?)\s*#\s*([\d.]+)\s*$/.exec(sr.split(',')[0]);
   if (!l.serieMan) { l.serie = mm ? mm[1] : sr.split(',')[0].trim(); l.parte = mm ? mm[2] : ''; }
+  // tutte le serie del libro (per i filtri): "Saga #3, Altra saga #1"
+  l.serieTutte = sr.split(',').map(function (x) { var k = /^(.*?)\s*#\s*([\d.]+)\s*$/.exec(x.trim()); return k ? { n: k[1], p: k[2] } : { n: x.trim(), p: '' }; }).filter(function (x) { return x.n; });
+  l.narr = md.narratorName || '';
+  l.generi = (md.genres || []).slice(0, 20);
+  l.tag = (m.tags || []).slice(0, 20);
+  l.lingua = md.language || '';
   l.durAbs = m.duration || l.durAbs || 0;
   if (!l.copMan) { l.cop = s.url + '/api/items/' + it.id + '/cover?width=600&format=jpeg'; }
   return l;

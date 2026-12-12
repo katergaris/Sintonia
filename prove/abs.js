@@ -36,7 +36,8 @@ const { chromium } = require('playwright'); const path = require('path');
     if ((h.authorization || '') !== 'Bearer ' + stato.acc || stato.scaduto) return j(r, { error: 'Unauthorized' }, 401);
     if (u.pathname === '/api/libraries') return j(r, { libraries: [{ id: 'L1', name: 'Libri A', mediaType: 'book' }, { id: 'P1', name: 'Podcast', mediaType: 'podcast' }] });
     if (u.pathname === '/api/libraries/L1/items') return j(r, { results: [
-      { id: 'I1', media: { duration: 3000, metadata: { title: 'Libro Remoto', authorName: 'Autore R', seriesName: 'Saga R #3' } } },
+      { id: 'I1', media: { duration: 3000, numAudioFiles: 2, tags: ['Preferiti'], metadata: { title: 'Libro Remoto', authorName: 'Autore R', narratorName: 'Voce N', genres: ['Fantasy'], seriesName: 'Saga R #3, Ciclo Q #1' } } },
+      { id: 'I3', media: { duration: 0, numAudioFiles: 0, ebookFormat: 'epub', metadata: { title: 'Solo Ebook', authorName: 'Autore R' } } },
       { id: 'I2', media: { duration: 1800, metadata: { title: 'Secondo Remoto', authorName: 'Autore R' } } }
     ], total: 2 });
     if (u.pathname === '/api/me') return j(r, { id: 'U', mediaProgress: Object.values(stato.prog), bookmarks: stato.segni });
@@ -66,6 +67,20 @@ const { chromium } = require('playwright'); const path = require('path');
   v('dati del server: autore, serie "Saga R" n. 3, copertina senza token', r1 && r1.a === 'Autore R' && r1.s === 'Saga R' && r1.p === '3' && /\/api\/items\/I1\/cover\?width=600/.test(r1.cop) && !/token/.test(r1.cop), r1);
   v('avanzamento dal server: In ascolto, mancano 1700 s', r1.g === 'corrente' && Math.abs(r1.m - 1700) < 1, r1);
   v('libreria: "Continua ad ascoltare" col libro remoto', await pg.evaluate(() => /Libro Remoto/.test(document.querySelector('.lib-eroe').textContent) && !!document.querySelector('.lib-c .lib-fonte, .lib-eroe')));
+  v('ebook senza audio esclusi', await pg.evaluate(() => !Object.values(S.libri).some(l => l.titolo === 'Solo Ebook')));
+  v('filtri: Autore, Serie, Narratore, Genere, Tag', await pg.evaluate(() => [...document.querySelectorAll('[data-a="libFiltro"]')].map(b => b.dataset.k).join() === 'autore,serie,narr,genere,tag'));
+  await pg.evaluate(() => document.querySelector('[data-a="libFiltro"][data-k="serie"]').click()); await pg.waitForTimeout(400);
+  v('foglio Serie: Ciclo Q e Saga R', await pg.evaluate(() => [...document.querySelectorAll('#foglio [data-a="libFiltroV"] .t')].map(x => x.textContent).join() === 'Ciclo Q,Saga R'));
+  await pg.evaluate(() => document.querySelector('#foglio [data-a="libFiltroV"][data-i="0"]').click()); await pg.waitForTimeout(500);
+  v('filtro Ciclo Q: solo Libro Remoto', await pg.evaluate(() => VL.fil && VL.fil.v === 'Ciclo Q' && /Ciclo Q · 1/.test(vista.textContent) && !/Secondo Remoto/.test(vista.textContent)));
+  await pg.evaluate(() => document.querySelector('[data-a="libFiltro"][data-k="serie"]').click()); await pg.waitForTimeout(300);
+  v('secondo tocco: filtro tolto', await pg.evaluate(() => !VL.fil && /Secondo Remoto/.test(vista.textContent)));
+  await pg.evaluate(() => vaiCercaSez()); await pg.waitForTimeout(300);
+  await pg.fill('#campo-libri', 'voce n'); await pg.waitForTimeout(500);
+  v('ricerca per narratore, campo non ridisegnato', await pg.evaluate(() => /Libro Remoto/.test($('#ris-libri').textContent) && !/Secondo Remoto/.test($('#ris-libri').textContent) && document.activeElement && document.activeElement.id === 'campo-libri'));
+  await pg.fill('#campo-libri', 'fantasy'); await pg.waitForTimeout(500);
+  v('ricerca per genere', await pg.evaluate(() => /Libro Remoto/.test($('#ris-libri').textContent)));
+  await pg.evaluate(() => { VL.f = ''; VL.q = ''; render(); }); await pg.waitForTimeout(200);
   // ---- ascolto: sessione con tracce e capitoli; posizione 1300 → traccia 1 a 1300 s, capitolo "Due"
   const id1 = await pg.evaluate(() => Object.values(S.libri).find(l => l.titolo === 'Libro Remoto').id);
   stato.scaduto = true; // il token d'accesso è scaduto: la prima chiamata deve rinnovarlo

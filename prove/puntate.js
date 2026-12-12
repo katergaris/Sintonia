@@ -78,6 +78,16 @@ const path = require('path');
   v('trascinato poco: il pannello resta aperto', await pg.evaluate(() => foglioAperto));
   await giu(220);
   v('trascinato giù: il pannello si chiude', await pg.evaluate(() => !foglioAperto));
+  // puntata nel lettore, in pausa, segnata come ascoltata: si ferma e il lettore si svuota
+  const eidP = await pg.evaluate(() => { const e = S.ep[V.pila[0].id].find(x => !x.ascoltata); ascolta(e.id); return e.id; });
+  await pg.waitForTimeout(800);
+  await pg.evaluate(() => Lettore.pausa()); await pg.waitForTimeout(400);
+  await pg.evaluate(id => AZ.ascoltata({ dataset: { id } }), eidP); await pg.waitForTimeout(900);
+  v('in pausa e segnata come ascoltata: ascoltata, lettore fermo e vuoto', await pg.evaluate(id => puntata(id).ascoltata && !S.corrente && !playing, eidP), await pg.evaluate(id => [puntata(id).ascoltata, S.corrente, playing], eidP));
+  const eidQ = await pg.evaluate(() => { const e = S.ep[V.pila[0].id].find(x => !x.ascoltata); ascolta(e.id); return e.id; });
+  await pg.waitForTimeout(800);
+  await pg.evaluate(id => { V.selEp = { ids: { [id]: 1 } }; AZ.selEpAscoltate(); }, eidQ); await pg.waitForTimeout(900);
+  v('in ascolto e segnata dalla selezione: ascoltata e lettore fermo', await pg.evaluate(id => puntata(id).ascoltata && !S.corrente && !playing, eidQ));
   console.log('ERRORI:', err.join('; ') || 'nessuno');
   await b.close();
   process.exit(ok && !err.length ? 0 : 1);

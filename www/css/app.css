@@ -329,7 +329,7 @@ h3.sez button { color: var(--arancio); font-weight: 700; letter-spacing: .04em; 
 #toast { position: fixed; left: 50%; bottom: calc(150px + var(--bot)); transform: translate(-50%, 20px); background: var(--nero); color: var(--sunero); padding: 12px 18px; border-radius: 14px; font-weight: 600; font-size: 14px; opacity: 0; pointer-events: none; transition: all .2s; z-index: 80; max-width: 86vw; text-align: center; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 .sync-segno { display: none; flex: none; margin-right: 10px; }
-.sync-segno.on { display: block; }
+.sync-segno.on { display: flex; align-items: center; }
 .sync-segno .carica, .int-attesa .carica { width: 18px; height: 18px; border-width: 2.5px; }
 .int-attesa { width: 46px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; }
 .ib.play .carica, .play-t .carica, .carica.piccola { width: 18px; height: 18px; border-width: 2.5px; border-color: #ffffff55; border-top-color: currentColor; }
@@ -738,3 +738,5 @@ h3.sez.mus-disco { display: flex; align-items: center; gap: 6px; margin-top: 14p
 .mus-alb.oriz { grid-auto-flow: column; grid-auto-columns: 40%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 4px; scroll-padding: 0 16px; scroll-snap-type: x proximity; }
 .mus-alb.oriz::-webkit-scrollbar { display: none; }
 .mus-alb.oriz .alb { scroll-snap-align: start; }
+.menu-v button .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-v button .v { flex: none; color: var(--ink2); font-weight: 500; font-size: 13.5px; }

@@ -942,6 +942,14 @@ function ascolta(eid, pos, auto) { // auto = scelta dalla riproduzione intellige
   prepara(e, true, pos);
   render();
 }
+/* segnata come ascoltata a mano: se è quella nel lettore (in pausa o no) si ferma e il lettore si svuota, come in Pocket Casts */
+function segnaFatta(e) {
+  if (e.id === S.corrente) {
+    if (!altroOra()) { Lettore.ferma(); playing = false; inCarica = false; }
+    S.corrente = null;
+  }
+  segnaAscoltata(e, true);
+}
 function finita() {
   if (S.radioOra) return;
   if (S.musicaOra) { musicaFinita(); return; }
@@ -1297,7 +1305,7 @@ var AZ = {
     render();
   },
   selEpAscoltate: function () {
-    var l = puntateSel(); l.forEach(function (e) { if (e.id !== S.corrente) segnaAscoltata(e, true); });
+    var l = puntateSel(); l.forEach(segnaFatta);
     toast(l.length + (l.length === 1 ? ' ' + T('puntata segnata come ascoltata') : ' ' + T('puntate segnate come ascoltate'))); fineSelEp();
   },
   selEpDaAscoltare: function () { var l = puntateSel(); l.forEach(function (e) { segnaAscoltata(e, false); }); chiudiFoglio().then(function () { toast(l.length + ' da ascoltare'); fineSelEp(); }); },
@@ -1334,7 +1342,7 @@ var AZ = {
       var pid = m.k.slice(2), p = S.podcast[pid];
       conferma(T('Segnare come ascoltate tutte le puntate di') + ' ' + p.titolo + '?', T('Segna')).then(function (si) {
         if (!si) return;
-        (S.ep[pid] || []).forEach(function (e) { if (e.id !== S.corrente) { e.ascoltata = true; e.nuova = false; e.pos = 0; } });
+        (S.ep[pid] || []).forEach(function (e) { if (e.id === S.corrente) segnaFatta(e); else { e.ascoltata = true; e.nuova = false; e.pos = 0; } });
         S.coda = S.coda.filter(function (x) { return !idx[x] || !idx[x].ascoltata; }); salvaPodcast(pid); salvaStato(); render();
       });
     });
@@ -1382,7 +1390,7 @@ var AZ = {
     var pids = pidsSel();
     conferma(T('Segnare come ascoltate tutte le puntate di') + ' ' + pids.length + ' ' + T('podcast?'), T('Segna')).then(function (si) {
       if (!si) return;
-      pids.forEach(function (p) { (S.ep[p] || []).forEach(function (e) { if (e.id !== S.corrente) { e.ascoltata = true; e.nuova = false; e.pos = 0; } }); salvaPodcast(p); });
+      pids.forEach(function (p) { (S.ep[p] || []).forEach(function (e) { if (e.id === S.corrente) segnaFatta(e); else { e.ascoltata = true; e.nuova = false; e.pos = 0; } }); salvaPodcast(p); });
       S.coda = S.coda.filter(function (x) { return !idx[x] || !idx[x].ascoltata; }); salvaStato(); fineSel();
     });
   },
@@ -1659,7 +1667,7 @@ var AZ = {
   },
   codaDopo: function (el) { inCoda(el.dataset.id, 'dopo'); chiudiFoglio(); toast(T('Dopo questa puntata')); render(); },
   codaFondo: function (el) { inCoda(el.dataset.id, 'fondo'); chiudiFoglio(); toast(T('In fondo alla coda')); render(); },
-  ascoltata: function (el) { var e = puntata(el.dataset.id); segnaAscoltata(e, !e.ascoltata); chiudiFoglio(); render(); },
+  ascoltata: function (el) { var e = puntata(el.dataset.id); if (e.ascoltata) segnaAscoltata(e, false); else segnaFatta(e); chiudiFoglio(); render(); },
   archivia: function (el) {
     var e = puntata(el.dataset.id), su = !e.archiviata;
     var rimetti = su ? archiviaLista([e]) : archivia(e, false); chiudiFoglio(); render();

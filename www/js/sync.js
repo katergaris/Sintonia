@@ -12,7 +12,8 @@ var syncInCorso = null, syncErrore = '', syncAccensione = false;
 /* rotellina accanto a "Google Drive" mentre sincronizza, anche nei giri automatici: si aggiorna solo il segno, senza ridisegnare */
 function syncSegno() {
   var el = document.querySelector('.sync-segno');
-  if (el) el.classList.toggle('on', !!(syncInCorso || syncAccensione));
+  // durante l'accensione la rotellina sta già al posto dell'interruttore: una sola
+  if (el) el.classList.toggle('on', !!syncInCorso && !syncAccensione);
 }
 
 /* ---------- Drive (REST) ---------- */
