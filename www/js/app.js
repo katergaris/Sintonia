@@ -986,6 +986,9 @@ Lettore.on('fine', function (d) {
     if (t === 'm' && !S.musicaOra) return;                                      // musica lasciata
     if (t === 'e' && (altroOra() || id !== S.corrente)) return;                 // puntata diversa da quella in ascolto
   }
+  // una puntata è finita solo vicino alla fine: un "finito" spurio appena caricata (stato rimasto da prima) non conta
+  var e = !altroOra() && S.corrente && puntata(S.corrente);
+  if (e && e.dur > 120 && (e.pos || 0) < e.dur - 60) return;
   finita();
 });
 Lettore.on('errore', function (d) {

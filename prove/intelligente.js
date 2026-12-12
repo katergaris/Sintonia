@@ -23,7 +23,7 @@ const { chromium } = require('playwright'); const path = require('path');
   v('predefinito: A fine coda = Intelligente', await pg.evaluate(() => S.imp.fineCoda === 'intelligente'));
   // ---- senza abitudini: la prossima dello stesso podcast
   const e0 = await pg.evaluate(p => { const e = S.ep[p][1]; ascolta(e.id); return e.id; }, P[0]); await att(200);
-  await pg.evaluate(() => Lettore._emetti('fine', {})); await att(300);
+  await pg.evaluate(() => (S.corrente && puntata(S.corrente) && (puntata(S.corrente).pos = puntata(S.corrente).dur || 0), Lettore._emetti('fine', {}))); await att(300);
   const dopo0 = await pg.evaluate(() => ({ id: S.corrente, pid: puntata(S.corrente).pid }));
   v('all\'inizio: prossima dello stesso podcast', dopo0.pid === P[0] && dopo0.id !== e0, dopo0);
   v('la scelta automatica non conta come abitudine', await pg.evaluate(() => S.abitudini.a.length === 1));
@@ -35,14 +35,14 @@ const { chromium } = require('playwright'); const path = require('path');
     for (let i = 0; i < 3; i++) a.push({ p: P[1], h: lontana, f, da: P[3], q });
   }, P);
   await pg.evaluate(p => { ascolta(S.ep[p][3].id); }, P[0]); await att(100);
-  await pg.evaluate(() => Lettore._emetti('fine', {})); await att(300);
+  await pg.evaluate(() => (S.corrente && puntata(S.corrente) && (puntata(S.corrente).pos = puntata(S.corrente).dur || 0), Lettore._emetti('fine', {}))); await att(300);
   v('dopo il podcast A di solito B: parte B', await pg.evaluate(p => puntata(S.corrente).pid === p, P[2]), await pg.evaluate(() => puntata(S.corrente).pid));
   // interrotta subito: la scelta era sbagliata
   const pidNo = await pg.evaluate(() => puntata(S.corrente).pid);
   await pg.evaluate(p => ascolta(S.ep[p][5].id), P[1]); await att(100);
   v('scelta automatica interrotta subito: segnata come sbagliata', await pg.evaluate(p => S.abitudini.no[p] === 1, pidNo));
   // da un podcast senza "dopo": conta l'ora
-  await pg.evaluate(() => Lettore._emetti('fine', {})); await att(300);
+  await pg.evaluate(() => (S.corrente && puntata(S.corrente) && (puntata(S.corrente).pos = puntata(S.corrente).dur || 0), Lettore._emetti('fine', {}))); await att(300);
   v('senza un "dopo" abituale: il podcast di quest\'ora', await pg.evaluate(p => puntata(S.corrente).pid === p, P[3]), await pg.evaluate(() => puntata(S.corrente).pid));
   // ---- coda vuota: riga "Poi, in automatico" con il motivo
   await pg.evaluate(() => { S.coda = []; vaiScheda('coda'); }); await att(400); await foto('1-coda');
@@ -51,10 +51,10 @@ const { chromium } = require('playwright'); const path = require('path');
   v('+ la mette in coda', await pg.evaluate(() => S.coda.length === 1));
   // con la coda piena vince la coda
   const inCoda = await pg.evaluate(() => S.coda[0]);
-  await pg.evaluate(() => Lettore._emetti('fine', {})); await att(300);
+  await pg.evaluate(() => (S.corrente && puntata(S.corrente) && (puntata(S.corrente).pos = puntata(S.corrente).dur || 0), Lettore._emetti('fine', {}))); await att(300);
   v('con la coda piena parte la coda', await pg.evaluate(id => S.corrente === id, inCoda));
   // ---- Fermati: niente
-  await pg.evaluate(() => { S.imp.fineCoda = 'ferma'; S.coda = []; }); await pg.evaluate(() => Lettore._emetti('fine', {})); await att(300);
+  await pg.evaluate(() => { S.imp.fineCoda = 'ferma'; S.coda = []; }); await pg.evaluate(() => (S.corrente && puntata(S.corrente) && (puntata(S.corrente).pos = puntata(S.corrente).dur || 0), Lettore._emetti('fine', {}))); await att(300);
   v('"Fermati": si ferma', await pg.evaluate(() => !playing));
   // ---- Altro: tre scelte
   await pg.evaluate(() => { S.imp.fineCoda = 'intelligente'; vaiScheda('altro'); document.querySelector('[data-a="fineCoda"]').scrollIntoView({ block: 'center' }); }); await att(400); await foto('2-altro');

@@ -14,7 +14,9 @@ const { chromium } = require('playwright'); const path = require('path');
     await pg.evaluate(x => Lettore._emetti('fine', { id: x }), x); await pg.waitForTimeout(150);
     v('"finito" di ' + x + ': la puntata in ascolto resta', await pg.evaluate(id => S.corrente === id && !puntata(id).ascoltata, id));
   }
-  await pg.evaluate(id => Lettore._emetti('fine', { id }), id); await pg.waitForTimeout(300);
+  await pg.evaluate(id => { const e = puntata(id); e.dur = 1200; e.pos = 0; Lettore._emetti('fine', { id }); }, id); await pg.waitForTimeout(200);
+  v('"finito" spurio a 0:00 di 20 minuti: ignorato', await pg.evaluate(id => S.corrente === id && !puntata(id).ascoltata, id));
+  await pg.evaluate(id => { const e = puntata(id); e.pos = 1190; Lettore._emetti('fine', { id }); }, id); await pg.waitForTimeout(300);
   v('"finito" della puntata in ascolto: segnata come ascoltata', await pg.evaluate(id => puntata(id).ascoltata, id));
   v('nessun errore di pagina', !err.length, err);
   console.log(ok ? 'TUTTO OK' : 'QUALCOSA NON VA');
