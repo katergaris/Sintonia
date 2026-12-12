@@ -977,7 +977,13 @@ Lettore.on('stato', function (d) {
   if (Date.now() - ultimoSalvataggio > 15000 || cambiato && !playing) { ultimoSalvataggio = Date.now(); salvaPuntata(e); }
   if (cambiato) aggiornaPlay(); else aggiornaTempo();
 });
-Lettore.on('fine', function () { finita(); });
+// "finita" conta solo per quello che è in ascolto (un evento in ritardo di un altro elemento non segna niente)
+Lettore.on('fine', function (d) {
+  var id = d && d.id ? String(d.id) : '';
+  if (id && !S.radioOra && !S.musicaOra && !S.libroOra && id.charAt(0) === 'e' && id !== S.corrente) return;
+  if (id && S.libroOra && id.split(':')[0] !== S.libroOra) return;
+  finita();
+});
 Lettore.on('errore', function (d) {
   if (S.radioOra) { if (d.riprova) { inCarica = true; aggiornaRadio(); } else radioErrore(); return; }
   if (S.musicaOra) { playing = false; inCarica = false; aggiornaPlay(); toast(T('Brano non riproducibile')); console.warn(d); return; }

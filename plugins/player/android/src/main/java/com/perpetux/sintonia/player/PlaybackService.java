@@ -624,9 +624,13 @@ public class PlaybackService extends MediaLibraryService {
             return Futures.immediateFuture(m != null ? LibraryResult.ofItem(m, null) : LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE));
         }
 
-        /** L'app manda elementi completi (con l'indirizzo); l'auto solo l'id: qui si completano. */
+        /** L'app stessa: i suoi elementi sono già completi e non si toccano (solo l'auto e le altre app mandano il solo id). */
+        private boolean app(MediaSession.ControllerInfo c) { return getPackageName().equals(c.getPackageName()); }
+
+        /** L'auto manda il solo id: qui si completa. */
         @NonNull @Override
         public ListenableFuture<List<MediaItem>> onAddMediaItems(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo c, @NonNull List<MediaItem> voci) {
+            if (app(c)) return MediaLibrarySession.Callback.super.onAddMediaItems(s, c, voci);
             List<MediaItem> l = new ArrayList<>();
             for (MediaItem m : voci) {
                 if (m.localConfiguration != null) { l.add(m); continue; }
@@ -639,7 +643,7 @@ public class PlaybackService extends MediaLibraryService {
         @NonNull @Override
         public ListenableFuture<MediaSession.MediaItemsWithStartPosition> onSetMediaItems(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo c,
                 @NonNull List<MediaItem> voci, int indice, long pos) {
-            if (voci.size() == 1 && voci.get(0).localConfiguration == null) {
+            if (!app(c) && voci.size() == 1 && voci.get(0).localConfiguration == null) {
                 String id = voci.get(0).mediaId;
                 if (id.startsWith("libro:")) { // un libro: tutti i suoi file, dal punto in cui si era
                     Object[] f = AutoLibreria.fileLibro(PlaybackService.this, id.substring(6));
