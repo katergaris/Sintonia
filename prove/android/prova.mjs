@@ -290,6 +290,40 @@ await prova('Audiobookshelf vero', async () => {
   v('scollegato', await js(() => !S.absSrv && !Object.values(S.libri).some(l => l.src === 'abs')));
   await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); });
 });
+await prova('Widget, Android Auto e voce', async () => {
+  await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); const p = Object.values(S.podcast).find(p => p.titolo === 'Uno'); window._w = S.ep[p.id][2].id; ascolta(_w); });
+  v('parte una puntata', await fino(() => playing, 15000));
+  await aspetta(2500);
+  const wp = sh('run-as ' + PK + ' cat shared_prefs/sintonia-widget.xml');
+  v('widget: titolo e stato scritti dal servizio', /Uno: puntata/.test(wp) && /name="suona" value="true"/.test(wp), wp.slice(0, 400));
+  const aw = sh('dumpsys appwidget');
+  v('widget 4×1 e 4×2 registrati', /WidgetLettore\b/.test(aw) && /WidgetLettoreGrande/.test(aw), aw.length);
+  // voce più chiara e volume uniforme: effetto DynamicsProcessing sulla sessione audio
+  await js(() => { S.imp.chiara = true; S.imp.uniforme = true; return elaborazioneAudio(); }); await aspetta(1500);
+  const fx = sh('dumpsys media.audio_flinger');
+  v('voce più chiara: effetto Dynamics Processing attivo', /[Dd]ynamics ?[Pp]rocessing/.test(fx), fx.length);
+  await js(() => { S.imp.chiara = false; S.imp.uniforme = false; return elaborazioneAudio(); });
+  // Android Auto: libreria sfogliata come fa l'auto
+  await js(() => { S.libri.bA = { id: 'bA', src: 'tel', cart: 'x', titolo: 'Libro Auto', autore: 'Autore A', file: [{ uri: 'http://127.0.0.1:8765/audio/lungo.mp3?a=1', nome: 'Primo', dur: 600 }, { uri: 'http://127.0.0.1:8765/audio/lungo.mp3?a=2', nome: 'Secondo', dur: 600 }], pos: { i: 1, t: 12 }, gruppo: 'corrente', ultimo: Date.now(), segni: [] }; scriviAutoOra(); });
+  await aspetta(1500);
+  const r = await js(() => Plug.autoSfoglia({ id: 'radice' }).then(x => x.voci.map(v => v.id)));
+  console.log('auto: radice', JSON.stringify(r));
+  v('auto: Coda, Novità, Podcast, Audiolibri', ['coda', 'novita', 'podcast', 'libri'].every(k => r.includes(k)), r);
+  const pods = await js(() => Plug.autoSfoglia({ id: 'podcast' }).then(x => x.voci));
+  v('auto: elenco dei podcast sfogliabili', pods.length >= 3 && pods.every(x => x.sfogliabile), pods.slice(0, 3));
+  const uno = pods.find(x => x.t === 'Uno');
+  const eps = await js(id => Plug.autoSfoglia({ id }).then(x => x.voci), uno ? uno.id : '');
+  v('auto: puntate suonabili', eps.length > 3 && eps.every(x => x.suonabile), eps.slice(0, 2));
+  // scelta in auto: si manda il solo id
+  await js(id => Plug.autoSuona({ id }), eps[4].id);
+  v('auto: parte la puntata scelta', await fino(id => Lettore.stato().then(s => s.id === id && s.playing), 15000, eps[4].id), await js(() => Lettore.stato()));
+  await js(() => Plug.autoSuona({ id: 'libro:bA' }));
+  v('auto: un libro parte dal suo capitolo (2) e dal punto (12 s)', await fino(() => Lettore.stato().then(s => s.id === 'bA:1' && s.playing && s.pos >= 11), 15000), await js(() => Lettore.stato()));
+  // tornando nell'app si adotta quello che suona
+  const ad = await js(() => Lettore.stato().then(st => adottaNativo(st) && S.libroOra === 'bA'));
+  v('ritorno nell\'app: adotta il libro partito in auto', ad);
+  await js(() => { Lettore.pausa(); delete S.libri.bA; S.libroOra = null; salvaStato(); renderMini(); });
+});
 await prova('Rete che cade', async () => {
   await cmd('lento=20000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Sei'); window._n = S.ep[p.id][0].id; ascolta(_n); }); v('parte in streaming', await fino(() => playing && puntata(_n).pos > 1, 20000)); await cmd('audioGiu=1'); await js(() => Lettore.vai(400)); await aspetta(15000); foto('rete-giu'); const giu = await js(() => [playing, inCarica, puntata(_n).pos]); await cmd('audioGiu=0&lento=0'); await aspetta(1500);
   await js(() => AZ.pp()); v('torna la rete: il tasto play riparte dallo stesso punto', await fino(() => playing && puntata(_n).pos > 395 && puntata(_n).pos < 440, 15000), [giu, await js(() => [playing, inCarica, puntata(_n).pos])]);
