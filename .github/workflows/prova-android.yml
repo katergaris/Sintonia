@@ -35,6 +35,8 @@ jobs:
           npx cap add android
           npx capacitor-assets generate --android --iconBackgroundColor '#e2531f' --iconBackgroundColorDark '#e2531f' --splashBackgroundColor '#f4efe6' --splashBackgroundColorDark '#1f1c18'
           npx cap sync android
+          # come le versioni vere: codice ridotto e offuscato con R8 (anche nella build di prova)
+          printf '\nandroid { buildTypes { debug { minifyEnabled true; proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro" } } }\n' >> android/app/build.gradle
           cd android && (./gradlew --no-daemon -q assembleDebug || (sleep 120 && ./gradlew --no-daemon -q assembleDebug))
       - name: Server Audiobookshelf
         run: bash prove/android/abs-server.sh || true
