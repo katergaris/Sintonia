@@ -18,6 +18,7 @@ android {
     namespace = "com.perpetux.sintonia.player"
     compileSdk = project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36
     defaultConfig {
+        consumerProguardFiles 'proguard-sintonia.pro' // regole di R8 per l'app (offuscamento chiesto da Google Play)
         minSdkVersion project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 24
         targetSdkVersion project.hasProperty('targetSdkVersion') ? rootProject.ext.targetSdkVersion : 36
     }

@@ -51,6 +51,9 @@ jobs:
             grep -q monochrome "$f" || sed -i 's#</adaptive-icon>#    <monochrome android:drawable="@drawable/ic_sintonia_monocromo"/>\n</adaptive-icon>#' "$f"
           done
           cat android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          # R8: codice ridotto e offuscato (Google Play chiede almeno il 25%); regole in plugins/player/android/proguard-sintonia.pro
+          sed -i 's/minifyEnabled false/minifyEnabled true/' android/app/build.gradle
+          grep -n "minifyEnabled" android/app/build.gradle
           npx cap sync android
 
       - name: Compila
@@ -88,6 +91,9 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           mv sintonia.apk "sintonia-${VERSION}-${GITHUB_RUN_NUMBER}.apk"
           if [ -f sintonia.aab ]; then mv sintonia.aab "sintonia-${VERSION}-${GITHUB_RUN_NUMBER}.aab"; fi
+          # mappatura di R8: per leggere in Play Console i rapporti degli arresti
+          M=android/app/build/outputs/mapping/release/mapping.txt
+          if [ -f "$M" ]; then cp "$M" "sintonia-${VERSION}-${GITHUB_RUN_NUMBER}-mapping.txt"; fi
 
       - name: Pre-release "ultima"
         if: github.ref == 'refs/heads/main'
@@ -106,3 +112,4 @@ jobs:
           files: |
             sintonia-*.apk
             sintonia-*.aab
+            sintonia-*-mapping.txt
