@@ -2085,7 +2085,7 @@ document.addEventListener('visibilitychange', function () {
     posizioniNative();
     riprendiDownload(); pulizia(); aggiornaRete().then(scaricaInAttesa);
     if (inMusica() && M.permesso === false) caricaLib(true); // permesso dato dalle impostazioni
-    Lettore.stato().then(function (st) { if (S.musicaOra) { if (st && st.pronto) { musicaStato(st); aggiornaPlay(); } return; } if (S.libroOra) { if (st && st.pronto) { libroStato(st); aggiornaPlay(); } return; } if (S.radioOra) { if (st && st.pronto) { radioStato(st); aggiornaPlay(); } return; } if (st && st.pronto && st.id === S.corrente) { playing = !!st.playing; var e = puntata(S.corrente); if (e && st.pos) e.pos = st.pos; aggiornaPlay(); } });
+    Lettore.stato().then(function (st) { if (window.adottaNativo && adottaNativo(st)) return; if (S.musicaOra) { if (st && st.pronto) { musicaStato(st); aggiornaPlay(); } return; } if (S.libroOra) { if (st && st.pronto) { libroStato(st); aggiornaPlay(); } return; } if (S.radioOra) { if (st && st.pronto) { radioStato(st); aggiornaPlay(); } return; } if (st && st.pronto && st.id === S.corrente) { playing = !!st.playing; var e = puntata(S.corrente); if (e && st.pos) e.pos = st.pos; aggiornaPlay(); } });
     if (Date.now() - (S.imp.ultimoAgg || 0) > 3 * 36e5 && Object.keys(S.podcast).length) aggiornaTuttiUI(true);
   } else {
     var e = S.corrente && puntata(S.corrente); if (e) { if (!altroOra()) Lettore.stato().then(function (st) { if (st && st.id === e.id && st.pos > 0) { e.pos = st.pos; e.posT = Date.now(); } salvaPodcastSubito(e.pid); }); salvaPodcastSubito(e.pid); }
@@ -2167,6 +2167,7 @@ caricaTutto().then(controllaFile).then(posizioniNative).then(function () {
   if (erroreNativo) toast(T('Lettore nativo non disponibile') + ': ' + erroreNativo);
   aggiornaSpazio();
   Lettore.salti(S.imp.indietro, S.imp.avanti);
+  Lettore.stato().then(function (st) { if (window.adottaNativo) adottaNativo(st); }, function () {}); // partito dall'auto con l'app chiusa
   if (S.musicaOra) Lettore.stato().then(function (st) { if (st && st.pronto) musicaStato(st); aggiornaPlay(); });
   else if (S.libroOra && window.avvioLibro) avvioLibro();
   else if (S.radioOra) Lettore.stato().then(function (st) { if (st && st.pronto) radioStato(st); aggiornaPlay(); });

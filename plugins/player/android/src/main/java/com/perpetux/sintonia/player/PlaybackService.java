@@ -40,6 +40,11 @@ import androidx.media3.extractor.metadata.id3.TextInformationFrame;
 import androidx.media3.session.DefaultMediaNotificationProvider;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
+import androidx.media3.session.MediaLibraryService;
+import androidx.media3.session.LibraryResult;
+import com.google.common.collect.ImmutableList;
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.ListenableFuture;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -54,7 +59,7 @@ import java.util.List;
  * come si usa nelle app per podcast.
  */
 @OptIn(markerClass = UnstableApi.class)
-public class PlaybackService extends MediaSessionService {
+public class PlaybackService extends MediaLibraryService {
 
     static ExoPlayer player;
     static MediaSession session;
@@ -113,6 +118,27 @@ public class PlaybackService extends MediaSessionService {
         } catch (RuntimeException e) {
             dinamica = null; // telefono senza questo effetto
         }
+    }
+
+    // ---------- widget del mini lettore ----------
+    private final Player.Listener ascoltaWidget = new Player.Listener() {
+        @Override public void onEvents(@NonNull Player p, @NonNull Player.Events ev) {
+            if (ev.containsAny(Player.EVENT_MEDIA_METADATA_CHANGED, Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAYBACK_STATE_CHANGED)) aggiornaWidget();
+        }
+    };
+
+    private void aggiornaWidget() {
+        if (player == null) return;
+        try {
+            MediaMetadata md = player.getMediaMetadata();
+            String tit = md.title != null ? md.title.toString() : "", sotto = md.artist != null ? md.artist.toString() : md.albumTitle != null ? md.albumTitle.toString() : "";
+            if (eRadio(player.getCurrentMediaItem()) && !brano.isEmpty()) sotto = brano;
+            String img = md.artworkUri != null ? md.artworkUri.toString() : "";
+            if (img.startsWith("file:")) img = md.artworkUri.getPath();
+            int st = player.getPlaybackState();
+            WidgetLettore.aggiorna(this, tit, sotto, img, player.getPlayWhenReady() && st != Player.STATE_IDLE && st != Player.STATE_ENDED);
+        } catch (Exception ignorata) { }
     }
 
     private final Player.Listener ascoltaVoce = new Player.Listener() {
@@ -523,6 +549,7 @@ public class PlaybackService extends MediaSessionService {
         player.addListener(ascoltaVoce);
         player.addListener(ascoltaPos);
         player.addListener(ascoltaMusica);
+        player.addListener(ascoltaWidget);
         ascoltaCuffie();
         final ExoPlayer p = player;
         Player conSalti = new ForwardingPlayer(p) {
@@ -547,7 +574,8 @@ public class PlaybackService extends MediaSessionService {
         };
 
         Intent apri = getPackageManager().getLaunchIntentForPackage(getPackageName());
-        MediaSession.Builder b = new MediaSession.Builder(this, conSalti);
+        // libreria sfogliabile (Android Auto): AutoLibreria legge files/auto.json scritto dall'app
+        MediaLibrarySession.Builder b = new MediaLibrarySession.Builder(this, conSalti, new LibreriaAuto());
         if (apri != null) {
             b.setSessionActivity(PendingIntent.getActivity(this, 0, apri,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
@@ -556,8 +584,66 @@ public class PlaybackService extends MediaSessionService {
     }
 
     @Override
-    public MediaSession onGetSession(@NonNull MediaSession.ControllerInfo controllerInfo) {
-        return session;
+    public MediaLibrarySession onGetSession(@NonNull MediaSession.ControllerInfo controllerInfo) {
+        return (MediaLibrarySession) session;
+    }
+
+    /** Android Auto: albero della libreria e scelte fatte in auto (che arrivano solo con l'id). */
+    private final class LibreriaAuto implements MediaLibrarySession.Callback {
+        @NonNull @Override
+        public ListenableFuture<LibraryResult<MediaItem>> onGetLibraryRoot(@NonNull MediaLibrarySession s, @NonNull MediaSession.ControllerInfo b, LibraryParams params) {
+            return Futures.immediateFuture(LibraryResult.ofItem(AutoLibreria.radice(), params));
+        }
+
+        @NonNull @Override
+        public ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> onGetChildren(@NonNull MediaLibrarySession s, @NonNull MediaSession.ControllerInfo b,
+                @NonNull String parentId, int page, int pageSize, LibraryParams params) {
+            List<MediaItem> l = AutoLibreria.figli(PlaybackService.this, parentId);
+            int da = Math.max(0, page) * Math.max(1, pageSize), a = Math.min(l.size(), da + Math.max(1, pageSize));
+            return Futures.immediateFuture(LibraryResult.ofItemList(da < l.size() ? ImmutableList.copyOf(l.subList(da, a)) : ImmutableList.of(), params));
+        }
+
+        @NonNull @Override
+        public ListenableFuture<LibraryResult<MediaItem>> onGetItem(@NonNull MediaLibrarySession s, @NonNull MediaSession.ControllerInfo b, @NonNull String id) {
+            MediaItem m = AutoLibreria.voce(PlaybackService.this, id);
+            return Futures.immediateFuture(m != null ? LibraryResult.ofItem(m, null) : LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE));
+        }
+
+        /** L'app manda elementi completi (con l'indirizzo); l'auto solo l'id: qui si completano. */
+        @NonNull @Override
+        public ListenableFuture<List<MediaItem>> onAddMediaItems(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo c, @NonNull List<MediaItem> voci) {
+            List<MediaItem> l = new ArrayList<>();
+            for (MediaItem m : voci) {
+                if (m.localConfiguration != null) { l.add(m); continue; }
+                MediaItem x = AutoLibreria.voce(PlaybackService.this, m.mediaId);
+                if (x != null && x.localConfiguration != null) l.add(x);
+            }
+            return Futures.immediateFuture(l);
+        }
+
+        @NonNull @Override
+        public ListenableFuture<MediaSession.MediaItemsWithStartPosition> onSetMediaItems(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo c,
+                @NonNull List<MediaItem> voci, int indice, long pos) {
+            if (voci.size() == 1 && voci.get(0).localConfiguration == null) {
+                String id = voci.get(0).mediaId;
+                if (id.startsWith("libro:")) { // un libro: tutti i suoi file, dal punto in cui si era
+                    Object[] f = AutoLibreria.fileLibro(PlaybackService.this, id.substring(6));
+                    if (f != null) {
+                        attributi(false);
+                        @SuppressWarnings("unchecked") List<MediaItem> file = (List<MediaItem>) f[0];
+                        return Futures.immediateFuture(new MediaSession.MediaItemsWithStartPosition(file, (int) f[1], (long) f[2]));
+                    }
+                }
+                MediaItem x = AutoLibreria.voce(PlaybackService.this, id);
+                if (x != null && x.localConfiguration != null) {
+                    if (eRadio(x)) { radio = AutoLibreria.radioPreferite(PlaybackService.this); attributi(true); }
+                    else attributi(false);
+                    long da = id.startsWith("e") ? AutoLibreria.posizione(PlaybackService.this, id) : C.TIME_UNSET;
+                    return Futures.immediateFuture(new MediaSession.MediaItemsWithStartPosition(ImmutableList.of(x), 0, da));
+                }
+            }
+            return MediaLibrarySession.Callback.super.onSetMediaItems(s, c, voci, indice, pos);
+        }
     }
 
     @Override

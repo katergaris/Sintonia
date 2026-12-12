@@ -4,6 +4,8 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+- Home screen widgets (4×1 and 4×2): cover, title, skip back, play/pause, skip forward
+- Android Auto: browse Queue, New, Downloaded, Podcasts, favourite radios and audiobooks, and play from the car
 - Clearer voice (speech equaliser and gentle compression, also per podcast) and Even volume (compressor and limiter) for podcasts and audiobooks
 - Search in all your episodes (titles, show notes and saved transcripts) before new podcasts; a transcript result starts playing at that point
 - Transcripts from the feed (Podcasting 2.0: JSON, WebVTT, SRT, HTML): Transcript tab in the player that follows the audio, tap a line to jump, search in the text; saved on the phone

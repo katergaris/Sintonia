@@ -220,6 +220,7 @@ function ascoltaLibro(id, play) {
 function avvioLibro() {
   var l = libroOra(); if (!l) { S.libroOra = null; return; }
   Lettore.stato().then(function (st) {
+    if (S.libroOra !== l.id) return; // nel frattempo l'app ha adottato altro (scelto in auto)
     if (st && st.pronto && st.id && String(st.id).split(':')[0] === l.id) { libroStato(st); aggiornaPlay(); }
     else ascoltaLibro(l.id, false);
   }, function () { ascoltaLibro(l.id, false); });

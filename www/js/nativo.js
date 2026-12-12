@@ -318,6 +318,7 @@ var Sistema = (function () {
       barre: function (scuro) { return Plug.barre({ scuro: scuro }).catch(function () {}); },
       testi: function (o) { return Plug.testi(o).catch(function () {}); },
       scorciatoie: function (voci) { return Plug.scorciatoie({ voci: voci }).catch(function () {}); },
+      autoLibreria: function (json) { return Plug.autoLibreria({ json: json }).catch(function () {}); },
       sfondo: function () { return Plug.sfondo().catch(function () { return { xiaomi: false, batteriaLibera: true }; }); },
       apriSfondo: function (tipo) { return Plug.apriSfondo({ tipo: tipo }).catch(function () {}); }
     };
@@ -329,6 +330,7 @@ var Sistema = (function () {
     impostaAvvisi: function (o) { window._ultimiAvvisi = o; return Promise.resolve(); }, controllaOra: function () { return Promise.resolve(); },
     temaSistema: function () { return Promise.resolve({}); }, barre: function (s) { window._barre = s; return Promise.resolve(); }, testi: function (o) { window._testi = o; return Promise.resolve(); },
     scorciatoie: function (voci) { window._scorciatoie = voci; return Promise.resolve(); },
+    autoLibreria: function (json) { window._auto = JSON.parse(json); return Promise.resolve(); },
     sfondo: function () { return Promise.resolve(window._sfondo || { xiaomi: false, batteriaLibera: true }); },
     apriSfondo: function (tipo) { window._sfondoAperto = tipo; return Promise.resolve(); }
   };
