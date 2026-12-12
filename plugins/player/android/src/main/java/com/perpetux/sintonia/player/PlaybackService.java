@@ -630,7 +630,9 @@ public class PlaybackService extends MediaLibraryService {
         /** L'auto manda il solo id: qui si completa. */
         @NonNull @Override
         public ListenableFuture<List<MediaItem>> onAddMediaItems(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo c, @NonNull List<MediaItem> voci) {
-            if (app(c)) return MediaLibrarySession.Callback.super.onAddMediaItems(s, c, voci);
+            boolean daCompletare = false;
+            for (MediaItem m : voci) if (m.localConfiguration == null) daCompletare = true;
+            if (!daCompletare) return MediaLibrarySession.Callback.super.onAddMediaItems(s, c, voci); // elementi dell'app: già completi
             List<MediaItem> l = new ArrayList<>();
             for (MediaItem m : voci) {
                 if (m.localConfiguration != null) { l.add(m); continue; }
@@ -643,7 +645,7 @@ public class PlaybackService extends MediaLibraryService {
         @NonNull @Override
         public ListenableFuture<MediaSession.MediaItemsWithStartPosition> onSetMediaItems(@NonNull MediaSession s, @NonNull MediaSession.ControllerInfo c,
                 @NonNull List<MediaItem> voci, int indice, long pos) {
-            if (!app(c) && voci.size() == 1 && voci.get(0).localConfiguration == null) {
+            if (voci.size() == 1 && voci.get(0).localConfiguration == null) {
                 String id = voci.get(0).mediaId;
                 if (id.startsWith("libro:")) { // un libro: tutti i suoi file, dal punto in cui si era
                     Object[] f = AutoLibreria.fileLibro(PlaybackService.this, id.substring(6));

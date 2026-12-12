@@ -4,6 +4,8 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+
+## 1.2.3 (2026-12-12)
 - Skip silence is gentler: only pauses longer than 350 ms are shortened and more of each pause is kept, so word endings are no longer clipped
 - Home screen widgets (4×1 and 4×2): cover, title, skip back, play/pause, skip forward
 - Android Auto: browse Queue, New, Downloaded, Podcasts, favourite radios and audiobooks, and play from the car
