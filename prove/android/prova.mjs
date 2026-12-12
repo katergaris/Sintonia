@@ -290,6 +290,13 @@ await prova('Audiobookshelf vero', async () => {
   v('scollegato', await js(() => !S.absSrv && !Object.values(S.libri).some(l => l.src === 'abs')));
   await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); });
 });
+await prova('Solo voce', async () => {
+  await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); const p = Object.values(S.podcast).find(p => p.titolo === 'Uno'); ascolta(S.ep[p.id][2].id); });
+  v('parte una puntata', await fino(() => playing, 15000)); await aspetta(2500);
+  await js(() => { S.imp.chiara = true; S.imp.uniforme = true; return elaborazioneAudio(); }); await aspetta(1500);
+  await js(() => { S.imp.chiara = false; S.imp.uniforme = false; return elaborazioneAudio(); }); await aspetta(1000);
+  await js(() => Lettore.pausa());
+});
 await prova('Widget, Android Auto e voce', async () => {
   await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); const p = Object.values(S.podcast).find(p => p.titolo === 'Uno'); window._w = S.ep[p.id][2].id; ascolta(_w); });
   v('parte una puntata', await fino(() => playing, 15000));
