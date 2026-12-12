@@ -549,7 +549,7 @@ public class PlaybackService extends MediaLibraryService {
         player.addListener(ascoltaVoce);
         player.addListener(ascoltaPos);
         player.addListener(ascoltaMusica);
-        // player.addListener(ascoltaWidget); // PROVA: widget spento
+        player.addListener(ascoltaWidget);
         ascoltaCuffie();
         final ExoPlayer p = player;
         Player conSalti = new ForwardingPlayer(p) {

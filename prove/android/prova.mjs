@@ -331,8 +331,12 @@ await prova('Widget, Android Auto e voce', async () => {
   await js(() => { Lettore.pausa(); delete S.libri.bA; S.libroOra = null; salvaStato(); renderMini(); });
 });
 await prova('Rete che cade', async () => {
-  await cmd('lento=20000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Sei'); window._n = S.ep[p.id][0].id; ascolta(_n); }); v('parte in streaming', await fino(() => playing && puntata(_n).pos > 1, 20000)); await cmd('audioGiu=1'); await js(() => Lettore.vai(400)); await aspetta(15000); foto('rete-giu'); const giu = await js(() => [playing, inCarica, puntata(_n).pos]); await cmd('audioGiu=0&lento=0'); await aspetta(1500);
-  await js(() => AZ.pp()); v('torna la rete: il tasto play riparte dallo stesso punto', await fino(() => playing && puntata(_n).pos > 395 && puntata(_n).pos < 440, 15000), [giu, await js(() => [playing, inCarica, puntata(_n).pos])]);
+  await cmd('lento=20000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Sei'); window._n = S.ep[p.id][0].id; ascolta(_n); }); v('parte in streaming', await fino(() => playing && puntata(_n).pos > 1, 20000)); console.log('rete: partita', JSON.stringify(await js(() => Lettore.stato())), await js(() => S.corrente === _n));
+  await cmd('audioGiu=1'); await js(() => Lettore.vai(400)); await aspetta(1500); console.log('rete: dopo il salto', JSON.stringify(await js(() => Lettore.stato())), await js(() => puntata(_n).pos));
+  await aspetta(13500); foto('rete-giu'); const giu = await js(() => [playing, inCarica, puntata(_n).pos]); console.log('rete: giù', JSON.stringify(await js(() => Lettore.stato())));
+  await cmd('audioGiu=0&lento=0'); await aspetta(1500);
+  await js(() => { window._log = []; const c = Lettore.carica, p = Lettore.play; Lettore.carica = o => { _log.push('carica ' + o.id + ' ' + o.pos); return c(o); }; Lettore.play = () => { _log.push('play'); return p(); }; });
+  await js(() => AZ.pp()); await aspetta(3000); console.log('rete: dopo play', JSON.stringify(await js(() => Lettore.stato())), JSON.stringify(await js(() => window._log))); v('torna la rete: il tasto play riparte dallo stesso punto', await fino(() => playing && puntata(_n).pos > 395 && puntata(_n).pos < 440, 15000), [giu, await js(() => [playing, inCarica, puntata(_n).pos])]);
   await js(() => Lettore.pausa()); await aspetta(800); await cmd('audioGiu=1'); await js(() => Lettore.vai(100)); await aspetta(14000); await cmd('audioGiu=0'); sh('input keyevent 126'); v('anche col tasto delle cuffie', await fino(() => playing, 15000), await js(() => [playing, puntata(_n).pos])); await js(() => Lettore.pausa());
 });
 await prova('Testo grande', async () => {
