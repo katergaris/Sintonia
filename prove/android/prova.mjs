@@ -290,12 +290,6 @@ await prova('Audiobookshelf vero', async () => {
   v('scollegato', await js(() => !S.absSrv && !Object.values(S.libri).some(l => l.src === 'abs')));
   await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); });
 });
-await prova('Solo voce', async () => {
-  await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); const p = Object.values(S.podcast).find(p => p.titolo === 'Uno'); ascolta(S.ep[p.id][2].id); });
-  v('parte una puntata', await fino(() => playing, 15000)); await aspetta(2500);
-  await aspetta(2500);
-  await js(() => Lettore.pausa());
-});
 await prova('Widget, Android Auto e voce', async () => {
   await js(() => { S.imp.sezione = 'podcast'; vaiScheda('libreria'); const p = Object.values(S.podcast).find(p => p.titolo === 'Uno'); window._w = S.ep[p.id][2].id; ascolta(_w); });
   v('parte una puntata', await fino(() => playing, 15000));
@@ -331,7 +325,7 @@ await prova('Widget, Android Auto e voce', async () => {
   await js(() => { Lettore.pausa(); delete S.libri.bA; S.libroOra = null; salvaStato(); renderMini(); });
 });
 await prova('Rete che cade', async () => {
-  await cmd('lento=20000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Sei'); window._n = S.ep[p.id][0].id; ascolta(_n); }); v('parte in streaming', await fino(() => playing && puntata(_n).pos > 1, 20000)); console.log('rete: partita', JSON.stringify(await js(() => Lettore.stato())), await js(() => S.corrente === _n));
+  await cmd('lento=20000'); await js(() => { const p = Object.values(S.podcast).find(p => p.titolo === 'Sei'); window._n = S.ep[p.id][0].id; ascolta(_n); }); v('parte in streaming', await fino(() => Lettore.stato().then(s => s.id === _n && s.playing && s.pos > 1), 30000)); // l'audio vero, non solo la richiesta di partire console.log('rete: partita', JSON.stringify(await js(() => Lettore.stato())), await js(() => S.corrente === _n));
   await cmd('audioGiu=1'); await js(() => Lettore.vai(400)); await aspetta(1500); console.log('rete: dopo il salto', JSON.stringify(await js(() => Lettore.stato())), await js(() => puntata(_n).pos));
   await aspetta(13500); foto('rete-giu'); const giu = await js(() => [playing, inCarica, puntata(_n).pos]); console.log('rete: giù', JSON.stringify(await js(() => Lettore.stato())));
   await cmd('audioGiu=0&lento=0'); await aspetta(1500);
