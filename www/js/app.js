@@ -867,6 +867,7 @@ function renderLettore() {
     '<button data-a="segnalibro"><b>' + I('segnalibro', 22) + '</b>' + T('Segna') + '</button>' +
     '<button data-a="vaiCoda"><b>' + I('coda', 22) + '</b>' + T('Coda') + '</button></div>');
   if (scC && $('#lt-corpo')) $('#lt-corpo').scrollTop = scC;
+  if (V.lt === 'testo' && window.collegaTesto) collegaTesto();
   el.classList.toggle('ferma', !playing);
   colora(el, $('#lettore .lt-cop img'), p);
   var barra = $('#lt-barra');
@@ -896,6 +897,7 @@ function aggiornaTempo() {
     if (e.cap && capOra(e) !== V.capOra && lettoreAperto()) { renderLettore(); return; }
     $('#lt-rest').textContent = '−' + durata(Math.max(0, (e.dur || 0) - e.pos));
   }
+  if (window.tempoTesto) tempoTesto(e);
   if (V.timerFine && $('#lt-timer')) $('#lt-timer').textContent = Math.max(1, Math.ceil((V.timerFine - Date.now()) / 60000)) + '′';
 }
 

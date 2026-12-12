@@ -100,6 +100,14 @@ h4.stagione { margin: 18px 0 4px; font-size: 13px; font-weight: 800; letter-spac
 .lib-fonte { position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%; background: #000a; color: #fff; display: grid; place-items: center; }
 .abs-dl { display: block; font-size: 11.5px; font-weight: 700; color: var(--arancio); margin-top: 2px; }
 .poi-perche { font-size: 12.5px; font-weight: 600; color: var(--ink2); margin: -6px 0 2px; }
+.tr-cerca { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; background: inherit; padding-bottom: 8px; z-index: 1; }
+.tr-cerca .campo { flex: 1; margin: 0; }
+.tr-cerca span { font-weight: 700; font-size: 13px; color: var(--ink2); }
+.tr-testo p { margin: 0 0 2px; padding: 8px 10px; border-radius: 10px; font-size: 16px; line-height: 1.5; color: var(--ink2); }
+.tr-testo p.ora { background: var(--carta2); color: var(--ink); }
+.tr-testo p.fermo { color: var(--ink); }
+.tr-testo small { display: block; font-size: 11.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--arancio); margin-bottom: 2px; }
+.tr-testo mark { background: color-mix(in srgb, var(--arancio) 30%, transparent); color: inherit; border-radius: 3px; }
 .lt-torna { align-self: flex-start; margin: 6px 0 0 24px; height: 32px; }
 .lt-libro-resto { font-size: 12px; font-weight: 700; opacity: .75; }
 .vel-passi { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 10px 0 14px; }

@@ -17,6 +17,9 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Testo|Transcript|Transcripción|Transcription|Transkript
+Testo non disponibile|Transcript not available|Transcripción no disponible|Transcription indisponible|Transkript nicht verfügbar
+Cerca nel testo|Search the transcript|Buscar en la transcripción|Rechercher dans la transcription|Im Transkript suchen
 Poi, in automatico|Up next, automatically|Después, automáticamente|Ensuite, automatiquement|Danach, automatisch
 Di solito la ascolti dopo questa|You usually play it after this one|Sueles escucharlo después de este|Vous l'écoutez souvent après celui-ci|Hörst du meist danach
 Di solito a quest'ora|Usually at this time|Sueles escucharlo a esta hora|Souvent à cette heure|Meist um diese Uhrzeit

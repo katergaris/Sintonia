@@ -51,6 +51,7 @@ function segnalibriDi(eid) { return S.segnalibri.filter(function (s) { return s.
 function schedeLettore(e) {
   var l = [['ascolto', T('Ascolto')], ['note', T('Note')]];
   if (e.cap && e.cap.length) l.push(['capitoli', T('Capitoli')]);
+  if (window.haTrascrizione && haTrascrizione(e)) l.push(['testo', T('Testo')]);
   l.push(['segnalibri', T('Segnalibri')]);
   if (!l.some(function (x) { return x[0] === V.lt; })) V.lt = 'ascolto';
   return '<div class="lt-schede">' + l.map(function (x) { return '<button class="' + (V.lt === x[0] ? 'on' : '') + '" data-a="ltScheda" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
@@ -62,6 +63,7 @@ function rigaSegnalibro(s, conPuntata) {
     '<button class="ib" data-a="segnNome" data-i="' + i + '">' + I('matita', 19) + '</button><button class="ib" data-a="segnVia" data-i="' + i + '">' + I('cestino', 19) + '</button></div>';
 }
 function corpoLettore(e) {
+  if (V.lt === 'testo' && window.corpoTesto) return corpoTesto(e);
   if (V.lt === 'note') {
     var p = S.podcast[e.pid] || {};
     return (e.stagione ? '<div class="note-st">' + esc(nomeStagione(e)) + (e.numero ? ' · ' + T('Puntata') + ' ' + e.numero : '') + '</div>' : '') +
