@@ -902,6 +902,72 @@ public class PlayerPlugin extends Plugin {
         });
     }
 
+    /** Per le prove: si sfoglia la libreria come fa Android Auto (MediaBrowser sulla stessa sessione). */
+    @PluginMethod
+    public void autoSfoglia(PluginCall call) {
+        String id = call.getString("id", "radice");
+        androidx.media3.session.MediaBrowser.Builder bb = new androidx.media3.session.MediaBrowser.Builder(getContext(),
+                new SessionToken(getContext(), new android.content.ComponentName(getContext(), PlaybackService.class)));
+        ListenableFuture<androidx.media3.session.MediaBrowser> f = bb.buildAsync();
+        f.addListener(() -> {
+            try {
+                androidx.media3.session.MediaBrowser b = f.get();
+                ListenableFuture<androidx.media3.session.LibraryResult<com.google.common.collect.ImmutableList<MediaItem>>> r = b.getChildren(id, 0, 200, null);
+                r.addListener(() -> {
+                    try {
+                        JSArray l = new JSArray();
+                        for (MediaItem m : r.get().value) {
+                            JSObject o = new JSObject();
+                            o.put("id", m.mediaId); o.put("t", String.valueOf(m.mediaMetadata.title));
+                            o.put("sfogliabile", Boolean.TRUE.equals(m.mediaMetadata.isBrowsable)); o.put("suonabile", Boolean.TRUE.equals(m.mediaMetadata.isPlayable));
+                            l.put(o);
+                        }
+                        JSObject o = new JSObject(); o.put("voci", l); call.resolve(o);
+                    } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+                    b.release();
+                }, ContextCompat.getMainExecutor(getContext()));
+            } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        }, ContextCompat.getMainExecutor(getContext()));
+    }
+
+    /** Per le prove: si fa partire un elemento con il solo id, come quando lo si sceglie in auto. */
+    @PluginMethod
+    public void autoSuona(PluginCall call) {
+        String id = call.getString("id", "");
+        ListenableFuture<androidx.media3.session.MediaBrowser> f = new androidx.media3.session.MediaBrowser.Builder(getContext(),
+                new SessionToken(getContext(), new android.content.ComponentName(getContext(), PlaybackService.class))).buildAsync();
+        f.addListener(() -> {
+            try {
+                androidx.media3.session.MediaBrowser b = f.get();
+                b.setMediaItem(new MediaItem.Builder().setMediaId(id).build());
+                b.prepare(); b.play();
+                main.postDelayed(b::release, 3000);
+                call.resolve();
+            } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        }, ContextCompat.getMainExecutor(getContext()));
+    }
+
+    /** Libreria per Android Auto (files/auto.json); l'app la riscrive quando cambia. */
+    @PluginMethod
+    public void autoLibreria(PluginCall call) {
+        try {
+            ControlloWorker.scriviFile(new File(getContext().getFilesDir(), "auto.json"), call.getString("json", "{}"));
+            main.post(() -> { // la sessione si usa dal thread principale
+                if (PlaybackService.session instanceof androidx.media3.session.MediaLibraryService.MediaLibrarySession)
+                    for (String k : new String[]{ "radice", "coda", "novita", "scaricate", "podcast", "radio", "libri" })
+                        ((androidx.media3.session.MediaLibraryService.MediaLibrarySession) PlaybackService.session).notifyChildrenChanged(k, 0, null);
+            });
+            call.resolve();
+        } catch (Exception e) { call.reject(e.getMessage()); }
+    }
+
+    /** Voce più chiara e volume uniforme (podcast e audiolibri); entrambi falsi = suono originale. */
+    @PluginMethod
+    public void elaborazione(PluginCall call) {
+        boolean ch = call.getBoolean("chiara", false), un = call.getBoolean("uniforme", false);
+        conCtl(c -> { PlaybackService.elaborazione(ch, un); call.resolve(); });
+    }
+
     /** Audiobookshelf: server (host:porta) e token d'accesso del momento, per lo streaming e i download. Vuoti = scollegato. */
     @PluginMethod
     public void absToken(PluginCall call) {
@@ -1078,6 +1144,7 @@ public class PlayerPlugin extends Plugin {
             PlaybackService.attributi(true);
             if (PlaybackService.player != null) PlaybackService.player.setSkipSilenceEnabled(false);
             PlaybackService.voceForte(false);
+            PlaybackService.elaborazione(false, false); // la musica suona com'è
             c.setMediaItems(voci, indice, (long) (pos * 1000));
             c.setShuffleModeEnabled(casuale);
             c.setRepeatMode(ripeti);

@@ -17,6 +17,16 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Voce più chiara|Clearer voice|Voz más clara|Voix plus claire|Klarere Stimme
+Volume uniforme|Even volume|Volumen uniforme|Volume uniforme|Gleichmäßige Lautstärke
+solo questo podcast|this podcast only|solo este pódcast|ce podcast uniquement|nur dieser Podcast
+come per tutti|same as all|igual que todos|comme pour tous|wie bei allen
+Nelle tue puntate|In your episodes|En tus episodios|Dans vos épisodes|In deinen Folgen
+Nuovi podcast|New podcasts|Pódcasts nuevos|Nouveaux podcasts|Neue Podcasts
+Mostra tutte|Show all|Mostrar todos|Tout afficher|Alle anzeigen
+Testo|Transcript|Transcripción|Transcription|Transkript
+Testo non disponibile|Transcript not available|Transcripción no disponible|Transcription indisponible|Transkript nicht verfügbar
+Cerca nel testo|Search the transcript|Buscar en la transcripción|Rechercher dans la transcription|Im Transkript suchen
 Poi, in automatico|Up next, automatically|Después, automáticamente|Ensuite, automatiquement|Danach, automatisch
 Di solito la ascolti dopo questa|You usually play it after this one|Sueles escucharlo después de este|Vous l'écoutez souvent après celui-ci|Hörst du meist danach
 Di solito a quest'ora|Usually at this time|Sueles escucharlo a esta hora|Souvent à cette heure|Meist um diese Uhrzeit

@@ -30,6 +30,7 @@ var Lettore = (function () {
       velocita: function (v) { return Plug.velocita({ vel: v }); },
       silenzi: function (on) { return Plug.silenzi({ on: on }); },
       voce: function (on) { return Plug.voce({ on: on }); },
+      elaborazione: function (ch, un) { return Plug.elaborazione({ chiara: !!ch, uniforme: !!un }).catch(function () {}); },
       capitoli: function (id) { return Plug.leggiCapitoli({ id: id }); },
       salti: function (i, a) { return Plug.salti({ indietro: i, avanti: a }); },
       timer: function (min, fine, finoA) { return Plug.timer({ minuti: min || 0, fine: !!fine, finoA: finoA != null ? finoA : -1, scuoti: S.imp.scuoti !== false }); },
@@ -113,6 +114,7 @@ var Lettore = (function () {
     velocita: function (v) { a.playbackRate = v; return Promise.resolve(); },
     silenzi: function () { return Promise.resolve(); },
     voce: function (on) { window._voce = on; return Promise.resolve(); },
+    elaborazione: function (ch, un) { window._elab = { chiara: !!ch, uniforme: !!un }; return Promise.resolve(); },
     capitoli: function () { return Promise.resolve({ capitoli: window._capFile || [] }); },
     salti: function () { return Promise.resolve(); },
     timer: function (min, fine, finoA) {
@@ -316,6 +318,7 @@ var Sistema = (function () {
       barre: function (scuro) { return Plug.barre({ scuro: scuro }).catch(function () {}); },
       testi: function (o) { return Plug.testi(o).catch(function () {}); },
       scorciatoie: function (voci) { return Plug.scorciatoie({ voci: voci }).catch(function () {}); },
+      autoLibreria: function (json) { return Plug.autoLibreria({ json: json }).catch(function () {}); },
       sfondo: function () { return Plug.sfondo().catch(function () { return { xiaomi: false, batteriaLibera: true }; }); },
       apriSfondo: function (tipo) { return Plug.apriSfondo({ tipo: tipo }).catch(function () {}); }
     };
@@ -327,6 +330,7 @@ var Sistema = (function () {
     impostaAvvisi: function (o) { window._ultimiAvvisi = o; return Promise.resolve(); }, controllaOra: function () { return Promise.resolve(); },
     temaSistema: function () { return Promise.resolve({}); }, barre: function (s) { window._barre = s; return Promise.resolve(); }, testi: function (o) { window._testi = o; return Promise.resolve(); },
     scorciatoie: function (voci) { window._scorciatoie = voci; return Promise.resolve(); },
+    autoLibreria: function (json) { window._auto = JSON.parse(json); return Promise.resolve(); },
     sfondo: function () { return Promise.resolve(window._sfondo || { xiaomi: false, batteriaLibera: true }); },
     apriSfondo: function (tipo) { window._sfondoAperto = tipo; return Promise.resolve(); }
   };

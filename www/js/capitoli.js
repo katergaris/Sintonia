@@ -51,6 +51,7 @@ function segnalibriDi(eid) { return S.segnalibri.filter(function (s) { return s.
 function schedeLettore(e) {
   var l = [['ascolto', T('Ascolto')], ['note', T('Note')]];
   if (e.cap && e.cap.length) l.push(['capitoli', T('Capitoli')]);
+  if (window.haTrascrizione && haTrascrizione(e)) l.push(['testo', T('Testo')]);
   l.push(['segnalibri', T('Segnalibri')]);
   if (!l.some(function (x) { return x[0] === V.lt; })) V.lt = 'ascolto';
   return '<div class="lt-schede">' + l.map(function (x) { return '<button class="' + (V.lt === x[0] ? 'on' : '') + '" data-a="ltScheda" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
@@ -62,6 +63,7 @@ function rigaSegnalibro(s, conPuntata) {
     '<button class="ib" data-a="segnNome" data-i="' + i + '">' + I('matita', 19) + '</button><button class="ib" data-a="segnVia" data-i="' + i + '">' + I('cestino', 19) + '</button></div>';
 }
 function corpoLettore(e) {
+  if (V.lt === 'testo' && window.corpoTesto) return corpoTesto(e);
   if (V.lt === 'note') {
     var p = S.podcast[e.pid] || {};
     return (e.stagione ? '<div class="note-st">' + esc(nomeStagione(e)) + (e.numero ? ' · ' + T('Puntata') + ' ' + e.numero : '') + '</div>' : '') +
@@ -83,7 +85,17 @@ function pagSegnalibri() {
   var l = S.segnalibri.filter(function (s) { return puntata(s.eid); }).sort(function (a, b) { return b.quando - a.quando; });
   return testa(T('Segnalibri'), '', true) + (l.length ? l.map(function (s) { return rigaSegnalibro(s, true); }).join('') : '<div class="vuoto">' + I('segnalibro', 48, 1.4) + '<span>' + T('Nessun segnalibro') + '</span></div>');
 }
-function voceForte() { return Lettore.voce(!!S.imp.voce && !S.radioOra && !S.musicaOra); }
+function voceForte() { elaborazioneAudio(); return Lettore.voce(!!S.imp.voce && !S.radioOra && !S.musicaOra); }
+/* voce più chiara (generale o per podcast) e volume uniforme: solo per il parlato (podcast e audiolibri) */
+function chiaraPer(e) { var i = e && S.podcast[e.pid] && S.podcast[e.pid].imp; return i && i.chiara != null ? !!i.chiara : !!S.imp.chiara; }
+function elaborazioneAudio() {
+  var parlato = !S.radioOra && !S.musicaOra, e = S.corrente && puntata(S.corrente);
+  return Lettore.elaborazione(parlato && (S.libroOra ? !!S.imp.chiara : chiaraPer(e)), parlato && !!S.imp.uniforme);
+}
+function righeElaborazione() {
+  return '<button class="voce" data-a="chiara">' + I('silenzio', 22) + '<span class="t">' + T('Voce più chiara') + '</span><span class="int' + (S.imp.chiara ? ' on' : '') + '"></span></button>' +
+    '<button class="voce" data-a="uniforme">' + I('volume', 22) + '<span class="t">' + T('Volume uniforme') + '</span><span class="int' + (S.imp.uniforme ? ' on' : '') + '"></span></button>';
+}
 function dopoSegnalibri() { render(); if (lettoreAperto()) renderLettore(); }
 
 var AZC = {
@@ -111,5 +123,14 @@ var AZC = {
     toastAzione(T('Segnalibro eliminato'), T('Annulla'), function () { S.segnalibri.splice(i, 0, s); salvaStato(); dopoSegnalibri(); });
   },
   segnalibri: function () { apri({ tipo: 'segnalibri' }); },
-  voce: function () { S.imp.voce = !S.imp.voce; salvaStato(); voceForte(); render(); if (foglioAperto && $('#foglio [data-a="velV"]')) foglioVel(); }
+  voce: function () { S.imp.voce = !S.imp.voce; salvaStato(); voceForte(); render(); if (foglioAperto && $('#foglio [data-a="velV"]')) foglioVel(); },
+  chiara: function () { S.imp.chiara = !S.imp.chiara; salvaStato(); elaborazioneAudio(); render(); if (foglioAperto && $('#foglio [data-a="velV"]')) foglioVel(); },
+  uniforme: function () { S.imp.uniforme = !S.imp.uniforme; salvaStato(); elaborazioneAudio(); render(); if (foglioAperto && $('#foglio [data-a="velV"]')) foglioVel(); },
+  /* voce più chiara solo per questo podcast: segue la generale, poi sì, poi no */
+  chiaraPod: function () {
+    var e = puntata(S.corrente); if (!e) return;
+    var p = S.podcast[e.pid]; p.imp = p.imp || {};
+    p.imp.chiara = p.imp.chiara == null ? !S.imp.chiara : null;
+    salvaPodcast(p.id); elaborazioneAudio(); foglioVel();
+  }
 };

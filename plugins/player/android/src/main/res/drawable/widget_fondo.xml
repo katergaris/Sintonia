@@ -1,0 +1,5 @@
+<!-- fondo del widget: carta dello stile Radio, angoli arrotondati -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFF4EFE6"/>
+    <corners android:radius="22dp"/>
+</shape>
