@@ -500,11 +500,13 @@ function pagCerca() {
 function risCerca() {
   var q = V.cerca.q.trim();
   if (/^https?:\/\//i.test(q)) return '<button class="btn" style="width:100%;margin-top:6px" data-a="aggiungiUrl">' + I('link', 20) + ' ' + T('Aggiungi questo feed') + '</button>';
-  if (V.cerca.car) return '<div class="vuoto"><div class="carica"></div></div>';
   if (!q) return htmlTop();
-  if (!V.cerca.ris) return '';
-  if (!V.cerca.ris.length) return '<div class="vuoto">' + I('cerca', 40, 1.4) + '<span>' + T('Nessun risultato') + '</span></div>';
-  return V.cerca.ris.map(function (r, i) { return rigaRis(r, i, ''); }).join('');
+  // prima le proprie puntate (titoli, note, trascrizioni), poi i podcast nuovi del catalogo
+  var loc = window.htmlLocale && V.cerca.locQ === q ? htmlLocale(q) : '';
+  if (V.cerca.car) return loc + '<div class="vuoto"><div class="carica"></div></div>';
+  if (!V.cerca.ris) return loc;
+  if (!V.cerca.ris.length) return loc || '<div class="vuoto">' + I('cerca', 40, 1.4) + '<span>' + T('Nessun risultato') + '</span></div>';
+  return loc + V.cerca.ris.map(function (r, i) { return rigaRis(r, i, ''); }).join('');
 }
 function rigaRis(r, i, src, n) {
   var gia = S.podcast['p' + hash(r.url)];
@@ -531,6 +533,7 @@ function faiRicerca() {
   if (!q || /^https?:\/\//i.test(q)) { $('#ris') && ($('#ris').innerHTML = risCerca()); return; }
   V.cerca.car = true; $('#ris') && ($('#ris').innerHTML = risCerca());
   var mia = q;
+  if (window.cercaLocale) cercaLocale(q).then(function (l) { if (V.cerca.q.trim() !== mia) return; V.cerca.loc = l; V.cerca.locQ = mia; V.cerca.locTutte = false; if ($('#ris')) $('#ris').innerHTML = risCerca(); });
   cercaPodcast(q).then(function (r) { if (V.cerca.q.trim() !== mia) return; V.cerca.ris = r; }, function () { V.cerca.ris = []; toast(T('Ricerca non riuscita')); })
     .then(function () { V.cerca.car = false; if ($('#ris')) $('#ris').innerHTML = risCerca(); });
 }

@@ -17,6 +17,9 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Nelle tue puntate|In your episodes|En tus episodios|Dans vos épisodes|In deinen Folgen
+Nuovi podcast|New podcasts|Pódcasts nuevos|Nouveaux podcasts|Neue Podcasts
+Mostra tutte|Show all|Mostrar todos|Tout afficher|Alle anzeigen
 Testo|Transcript|Transcripción|Transcription|Transkript
 Testo non disponibile|Transcript not available|Transcripción no disponible|Transcription indisponible|Transkript nicht verfügbar
 Cerca nel testo|Search the transcript|Buscar en la transcripción|Rechercher dans la transcription|Im Transkript suchen
