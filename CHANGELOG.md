@@ -4,6 +4,7 @@ Versioned releases are published on [GitHub Releases](https://github.com/perpetu
 Every change on `main` also produces a test build ("latest build").
 
 ## Next version (in progress)
+- Smaller, optimised app code (R8), as required by Google Play
 
 ## 1.2.3 (2026-12-12)
 - Skip silence is gentler: only pauses longer than 350 ms are shortened and more of each pause is kept, so word endings are no longer clipped
