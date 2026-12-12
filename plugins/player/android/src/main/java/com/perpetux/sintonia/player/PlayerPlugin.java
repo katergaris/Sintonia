@@ -908,6 +908,7 @@ public class PlayerPlugin extends Plugin {
         String id = call.getString("id", "radice");
         androidx.media3.session.MediaBrowser.Builder bb = new androidx.media3.session.MediaBrowser.Builder(getContext(),
                 new SessionToken(getContext(), new android.content.ComponentName(getContext(), PlaybackService.class)));
+        bb.setApplicationLooper(Looper.getMainLooper()); // poi si usa dal thread principale
         ListenableFuture<androidx.media3.session.MediaBrowser> f = bb.buildAsync();
         f.addListener(() -> {
             try {
@@ -935,7 +936,7 @@ public class PlayerPlugin extends Plugin {
     public void autoSuona(PluginCall call) {
         String id = call.getString("id", "");
         ListenableFuture<androidx.media3.session.MediaBrowser> f = new androidx.media3.session.MediaBrowser.Builder(getContext(),
-                new SessionToken(getContext(), new android.content.ComponentName(getContext(), PlaybackService.class))).buildAsync();
+                new SessionToken(getContext(), new android.content.ComponentName(getContext(), PlaybackService.class))).setApplicationLooper(Looper.getMainLooper()).buildAsync();
         f.addListener(() -> {
             try {
                 androidx.media3.session.MediaBrowser b = f.get();
