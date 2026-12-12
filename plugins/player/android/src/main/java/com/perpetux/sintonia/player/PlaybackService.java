@@ -531,7 +531,22 @@ public class PlaybackService extends MediaLibraryService {
             String t = absToken(ctx);
             return t.isEmpty() ? spec : spec.withAdditionalHeaders(java.util.Collections.singletonMap("Authorization", "Bearer " + t));
         });
-        player = new ExoPlayer.Builder(this)
+        // "Togli i silenzi" più prudente dei valori di Media3, che a volte tagliano le consonanti finali:
+        // silenzio minimo 350 ms (era 100), il 40% del silenzio resta (era il 20%), soglia del silenzio più bassa
+        androidx.media3.exoplayer.DefaultRenderersFactory rendering = new androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+            @Override
+            protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(@NonNull Context c, boolean floatOut, boolean parametri) {
+                return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c)
+                        .setEnableFloatOutput(floatOut)
+                        .setEnableAudioTrackPlaybackParams(parametri)
+                        .setAudioProcessorChain(new androidx.media3.exoplayer.audio.DefaultAudioSink.DefaultAudioProcessorChain(
+                                new androidx.media3.common.audio.AudioProcessor[0],
+                                new androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor(350_000L, 0.4f, 2_000_000L, 20, (short) 512),
+                                new androidx.media3.common.audio.SonicAudioProcessor()))
+                        .build();
+            }
+        };
+        player = new ExoPlayer.Builder(this, rendering)
                 // molti mp3 dei podcast (megaphone, con pubblicità inserita) non hanno l'intestazione Xing/Info:
                 // senza il salto a bitrate costante Media3 li considera non posizionabili e riparte sempre da 0
                 .setMediaSourceFactory(new SceltaSorgente(dati))
