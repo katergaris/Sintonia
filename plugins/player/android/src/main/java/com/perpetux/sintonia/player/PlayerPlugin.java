@@ -902,6 +902,13 @@ public class PlayerPlugin extends Plugin {
         });
     }
 
+    /** Voce più chiara e volume uniforme (podcast e audiolibri); entrambi falsi = suono originale. */
+    @PluginMethod
+    public void elaborazione(PluginCall call) {
+        boolean ch = call.getBoolean("chiara", false), un = call.getBoolean("uniforme", false);
+        conCtl(c -> { PlaybackService.elaborazione(ch, un); call.resolve(); });
+    }
+
     /** Audiobookshelf: server (host:porta) e token d'accesso del momento, per lo streaming e i download. Vuoti = scollegato. */
     @PluginMethod
     public void absToken(PluginCall call) {
@@ -1078,6 +1085,7 @@ public class PlayerPlugin extends Plugin {
             PlaybackService.attributi(true);
             if (PlaybackService.player != null) PlaybackService.player.setSkipSilenceEnabled(false);
             PlaybackService.voceForte(false);
+            PlaybackService.elaborazione(false, false); // la musica suona com'è
             c.setMediaItems(voci, indice, (long) (pos * 1000));
             c.setShuffleModeEnabled(casuale);
             c.setRepeatMode(ripeti);

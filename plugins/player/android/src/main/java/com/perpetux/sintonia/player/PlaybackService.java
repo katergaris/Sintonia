@@ -79,8 +79,44 @@ public class PlaybackService extends MediaSessionService {
         }
     }
 
+    // ---------- voce più chiara e volume uniforme (DynamicsProcessing, Android 9+) ----------
+    // chiara: taglio dei bassi rumorosi, presenza della voce (2-5 kHz), compressione leggera
+    // uniforme: compressore con recupero del volume + limitatore, per podcast registrati a volumi diversi
+    static boolean chiara, uniforme;
+    private static android.media.audiofx.DynamicsProcessing dinamica;
+
+    static void elaborazione(boolean ch, boolean un) { chiara = ch; uniforme = un; applicaDinamica(); }
+
+    private static void applicaDinamica() {
+        try {
+            if (dinamica != null) { dinamica.release(); dinamica = null; }
+            int s = player != null ? player.getAudioSessionId() : 0;
+            if ((!chiara && !uniforme) || s == 0 || android.os.Build.VERSION.SDK_INT < 28) return;
+            android.media.audiofx.DynamicsProcessing.Config c = new android.media.audiofx.DynamicsProcessing.Config.Builder(
+                    android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
+                    chiara, 4, true, 1, false, 0, true).build();
+            if (chiara) {
+                android.media.audiofx.DynamicsProcessing.Eq eq = new android.media.audiofx.DynamicsProcessing.Eq(true, true, 4);
+                float[][] bande = { { 120, -8f }, { 1500, 0f }, { 5000, 4f }, { 20000, 1f } };
+                for (int i = 0; i < 4; i++) { eq.getBand(i).setCutoffFrequency(bande[i][0]); eq.getBand(i).setGain(bande[i][1]); eq.getBand(i).setEnabled(true); }
+                c.setPreEqAllChannelsTo(eq);
+            }
+            android.media.audiofx.DynamicsProcessing.Mbc mbc = new android.media.audiofx.DynamicsProcessing.Mbc(true, true, 1);
+            android.media.audiofx.DynamicsProcessing.MbcBand b = mbc.getBand(0);
+            b.setEnabled(true); b.setCutoffFrequency(20000); b.setAttackTime(10); b.setReleaseTime(200);
+            b.setRatio(uniforme ? 4f : 2f); b.setThreshold(uniforme ? -28f : -20f); b.setKneeWidth(6);
+            b.setNoiseGateThreshold(-90); b.setExpanderRatio(1); b.setPreGain(0); b.setPostGain(uniforme ? 9f : 3f);
+            c.setMbcAllChannelsTo(mbc);
+            c.setLimiterAllChannelsTo(new android.media.audiofx.DynamicsProcessing.Limiter(true, true, 0, 1, 60, 10, -2, 0));
+            dinamica = new android.media.audiofx.DynamicsProcessing(0, s, c);
+            dinamica.setEnabled(true);
+        } catch (RuntimeException e) {
+            dinamica = null; // telefono senza questo effetto
+        }
+    }
+
     private final Player.Listener ascoltaVoce = new Player.Listener() {
-        @Override public void onAudioSessionIdChanged(int id) { applicaVoce(); }
+        @Override public void onAudioSessionIdChanged(int id) { applicaVoce(); applicaDinamica(); }
     };
 
     /** Capitoli ID3 (CHAP) del file in riproduzione. */

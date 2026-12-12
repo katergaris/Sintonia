@@ -537,7 +537,7 @@ function altroLibri() {
     '<button class="voce" data-a="libRiavScelta">' + I('indietroBase', 22) + '<span class="t">' + T('Riavvolgi alla ripresa') + '</span><span class="v">' + T(RIAVV_L.find(function (x) { return x[0] === riav; })[1]) + '</span>' + I('giu', 16, 2.2) + '</button>' +
     '<div class="voce">' + Isalto(-1, S.imp.indietro, 22) + '<span class="t">' + T('Indietro') + '</span>' + seg('saltoInd', [[10, '10'], [15, '15'], [30, '30']], S.imp.indietro) + '</div>' +
     '<div class="voce">' + Isalto(1, S.imp.avanti, 22) + '<span class="t">' + T('Avanti') + '</span>' + seg('saltoAv', [[15, '15'], [30, '30'], [45, '45'], [60, '60']], S.imp.avanti) + '</div>' +
-    voceRiga() +
+    voceRiga() + righeElaborazione() +
     '<button class="voce" data-a="scuoti">' + I('luna', 22) + '<span class="t">' + T('Scuoti per prolungare il timer') + '</span><span class="int' + (S.imp.scuoti !== false ? ' on' : '') + '"></span></button></div>' +
     '<h3 class="sez">' + T('Aspetto') + '</h3><div class="lista">' +
     '<div class="voce">' + I('griglia', 22) + '<span class="t">' + T('Libreria') + '</span>' + seg('libVistaV', [['griglia', T('Griglia')], ['elenco', T('Elenco')]], S.imp.libVista || 'griglia') + '</div>' +

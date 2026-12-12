@@ -17,6 +17,10 @@ function decim(s) { return LINGUA === 'en' ? s : s.replace('.', ','); }
 
 /* italiano|inglese|spagnolo|francese|tedesco */
 var TESTI = `
+Voce più chiara|Clearer voice|Voz más clara|Voix plus claire|Klarere Stimme
+Volume uniforme|Even volume|Volumen uniforme|Volume uniforme|Gleichmäßige Lautstärke
+solo questo podcast|this podcast only|solo este pódcast|ce podcast uniquement|nur dieser Podcast
+come per tutti|same as all|igual que todos|comme pour tous|wie bei allen
 Nelle tue puntate|In your episodes|En tus episodios|Dans vos épisodes|In deinen Folgen
 Nuovi podcast|New podcasts|Pódcasts nuevos|Nouveaux podcasts|Neue Podcasts
 Mostra tutte|Show all|Mostrar todos|Tout afficher|Alle anzeigen

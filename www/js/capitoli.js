@@ -85,7 +85,17 @@ function pagSegnalibri() {
   var l = S.segnalibri.filter(function (s) { return puntata(s.eid); }).sort(function (a, b) { return b.quando - a.quando; });
   return testa(T('Segnalibri'), '', true) + (l.length ? l.map(function (s) { return rigaSegnalibro(s, true); }).join('') : '<div class="vuoto">' + I('segnalibro', 48, 1.4) + '<span>' + T('Nessun segnalibro') + '</span></div>');
 }
-function voceForte() { return Lettore.voce(!!S.imp.voce && !S.radioOra && !S.musicaOra); }
+function voceForte() { elaborazioneAudio(); return Lettore.voce(!!S.imp.voce && !S.radioOra && !S.musicaOra); }
+/* voce più chiara (generale o per podcast) e volume uniforme: solo per il parlato (podcast e audiolibri) */
+function chiaraPer(e) { var i = e && S.podcast[e.pid] && S.podcast[e.pid].imp; return i && i.chiara != null ? !!i.chiara : !!S.imp.chiara; }
+function elaborazioneAudio() {
+  var parlato = !S.radioOra && !S.musicaOra, e = S.corrente && puntata(S.corrente);
+  return Lettore.elaborazione(parlato && (S.libroOra ? !!S.imp.chiara : chiaraPer(e)), parlato && !!S.imp.uniforme);
+}
+function righeElaborazione() {
+  return '<button class="voce" data-a="chiara">' + I('silenzio', 22) + '<span class="t">' + T('Voce più chiara') + '</span><span class="int' + (S.imp.chiara ? ' on' : '') + '"></span></button>' +
+    '<button class="voce" data-a="uniforme">' + I('volume', 22) + '<span class="t">' + T('Volume uniforme') + '</span><span class="int' + (S.imp.uniforme ? ' on' : '') + '"></span></button>';
+}
 function dopoSegnalibri() { render(); if (lettoreAperto()) renderLettore(); }
 
 var AZC = {
@@ -113,5 +123,14 @@ var AZC = {
     toastAzione(T('Segnalibro eliminato'), T('Annulla'), function () { S.segnalibri.splice(i, 0, s); salvaStato(); dopoSegnalibri(); });
   },
   segnalibri: function () { apri({ tipo: 'segnalibri' }); },
-  voce: function () { S.imp.voce = !S.imp.voce; salvaStato(); voceForte(); render(); if (foglioAperto && $('#foglio [data-a="velV"]')) foglioVel(); }
+  voce: function () { S.imp.voce = !S.imp.voce; salvaStato(); voceForte(); render(); if (foglioAperto && $('#foglio [data-a="velV"]')) foglioVel(); },
+  chiara: function () { S.imp.chiara = !S.imp.chiara; salvaStato(); elaborazioneAudio(); render(); if (foglioAperto && $('#foglio [data-a="velV"]')) foglioVel(); },
+  uniforme: function () { S.imp.uniforme = !S.imp.uniforme; salvaStato(); elaborazioneAudio(); render(); if (foglioAperto && $('#foglio [data-a="velV"]')) foglioVel(); },
+  /* voce più chiara solo per questo podcast: segue la generale, poi sì, poi no */
+  chiaraPod: function () {
+    var e = puntata(S.corrente); if (!e) return;
+    var p = S.podcast[e.pid]; p.imp = p.imp || {};
+    p.imp.chiara = p.imp.chiara == null ? !S.imp.chiara : null;
+    salvaPodcast(p.id); elaborazioneAudio(); foglioVel();
+  }
 };

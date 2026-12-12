@@ -30,6 +30,7 @@ var Lettore = (function () {
       velocita: function (v) { return Plug.velocita({ vel: v }); },
       silenzi: function (on) { return Plug.silenzi({ on: on }); },
       voce: function (on) { return Plug.voce({ on: on }); },
+      elaborazione: function (ch, un) { return Plug.elaborazione({ chiara: !!ch, uniforme: !!un }).catch(function () {}); },
       capitoli: function (id) { return Plug.leggiCapitoli({ id: id }); },
       salti: function (i, a) { return Plug.salti({ indietro: i, avanti: a }); },
       timer: function (min, fine, finoA) { return Plug.timer({ minuti: min || 0, fine: !!fine, finoA: finoA != null ? finoA : -1, scuoti: S.imp.scuoti !== false }); },
@@ -113,6 +114,7 @@ var Lettore = (function () {
     velocita: function (v) { a.playbackRate = v; return Promise.resolve(); },
     silenzi: function () { return Promise.resolve(); },
     voce: function (on) { window._voce = on; return Promise.resolve(); },
+    elaborazione: function (ch, un) { window._elab = { chiara: !!ch, uniforme: !!un }; return Promise.resolve(); },
     capitoli: function () { return Promise.resolve({ capitoli: window._capFile || [] }); },
     salti: function () { return Promise.resolve(); },
     timer: function (min, fine, finoA) {

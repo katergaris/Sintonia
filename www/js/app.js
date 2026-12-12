@@ -702,7 +702,7 @@ function altroPodcast() {
     '<div class="voce">' + Isalto(-1, S.imp.indietro, 22) + '<span class="t">' + T('Indietro') + '</span>' + seg('saltoInd', [[10, '10'], [15, '15'], [30, '30']], S.imp.indietro) + '</div>' +
     '<div class="voce">' + Isalto(1, S.imp.avanti, 22) + '<span class="t">' + T('Avanti') + '</span>' + seg('saltoAv', [[15, '15'], [30, '30'], [45, '45'], [60, '60']], S.imp.avanti) + '</div>' +
     '<button class="voce" data-a="silenzi">' + I('silenzio', 22) + '<span class="t">' + T('Togli i silenzi') + '</span><span class="int' + (S.imp.silenzi ? ' on' : '') + '"></span></button>' +
-    voceRiga() +
+    voceRiga() + righeElaborazione() +
     '<button class="voce" data-a="scuoti">' + I('luna', 22) + '<span class="t">' + T('Scuoti per prolungare il timer') + '</span><span class="int' + (S.imp.scuoti !== false ? ' on' : '') + '"></span></button>' +
     '<div class="voce">' + I('coda', 22) + '<span class="t">' + T('A fine coda') + '</span>' + seg('fineCoda', [['ferma', T('Fermati')], ['podcast', T('Podcast')], ['intelligente', T('Intelligente')]], S.imp.fineCoda) + '</div></div>' +
     '<h3 class="sez">' + T('Download') + '</h3><div class="lista">' + righeDownload() +
@@ -1198,7 +1198,8 @@ function foglioVel() {
   var v = velAttuale(e), pp = impPod(e.pid).vel > 0;
   apriFoglio('<h2>' + T('Velocità') + '</h2><div class="griglia-scelte">' + [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2, 2.5, 3].map(function (x) {
     return '<button class="' + (Math.abs(x - v) < .01 ? 'on' : '') + '" data-a="velV" data-v="' + x + '">' + fmtVel(x) + '</button>';
-  }).join('') + '</div><div class="lista"><button class="voce" data-a="velSoloPod">' + I('mic', 22) + '<span class="t">' + T('Solo per questo podcast') + '</span><span class="int' + (pp ? ' on' : '') + '"></span></button>' + voceRiga() + '</div>');
+  }).join('') + '</div><div class="lista"><button class="voce" data-a="velSoloPod">' + I('mic', 22) + '<span class="t">' + T('Solo per questo podcast') + '</span><span class="int' + (pp ? ' on' : '') + '"></span></button>' + voceRiga() +
+    '<button class="voce" data-a="chiaraPod">' + I('silenzio', 22) + '<span class="t">' + T('Voce più chiara') + '<small>' + (S.podcast[e.pid].imp && S.podcast[e.pid].imp.chiara != null ? T('solo questo podcast') : T('come per tutti')) + '</small></span><span class="int' + (chiaraPer(e) ? ' on' : '') + '"></span></button></div>');
 }
 function foglioTimer() {
   var att = V.timerEp ? 'ep' : V.timerCap ? 'cap' : V.timerFine ? 'min' : '';
