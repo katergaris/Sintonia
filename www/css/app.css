@@ -740,3 +740,5 @@ h3.sez.mus-disco { display: flex; align-items: center; gap: 6px; margin-top: 14p
 .mus-alb.oriz .alb { scroll-snap-align: start; }
 .menu-v button .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-v button .v { flex: none; color: var(--ink2); font-weight: 500; font-size: 13.5px; }
+.lib-fonti { margin-bottom: 12px; }
+.lib-fonti .seg button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }

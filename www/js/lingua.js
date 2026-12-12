@@ -201,7 +201,7 @@ Formato|Format|Formato|Format|Format
 Frequenza di campionamento|Sample rate|Frecuencia de muestreo|Fréquence d'échantillonnage|Abtastrate
 Genere|Genre|Género|Genre|Genre
 Narratore|Narrator|Narrador|Narrateur|Sprecher
-Tag|Tags|Etiquetas|Étiquettes|Tags
+Etichette|Tags|Etiquetas|Étiquettes|Schlagwörter
 Live|Live|En directo|Live|Live
 Mixtape|Mixtape|Mixtape|Mixtape|Mixtape
 Non disponibile|Not available|No disponible|Non disponible|Nicht verfügbar
@@ -251,6 +251,12 @@ Disco|Disc|Disco|Disque|CD
 Ordina|Sort|Ordenar|Trier|Sortieren
 Crescente|Ascending|Ascendente|Croissant|Aufsteigend
 Decrescente|Descending|Descendente|Décroissant|Absteigend
+Ascoltati di recente|Recently played|Escuchados recientemente|Écoutés récemment|Zuletzt gehört
+Tempo rimasto|Time left|Tiempo restante|Temps restant|Restzeit
+Anno di pubblicazione|Publication year|Año de publicación|Année de publication|Erscheinungsjahr
+Fissa tra i preferiti|Pin to favorites|Fijar en favoritos|Épingler aux favoris|An Favoriten anheften
+Togli dai preferiti|Remove from favorites|Quitar de favoritos|Retirer des favoris|Aus Favoriten entfernen
+Sul telefono|On this phone|En el teléfono|Sur le téléphone|Auf dem Telefon
 Durata|Duration|Duración|Durée|Dauer
 Numero di brani|Song count|Número de canciones|Nombre de titres|Anzahl der Titel
 Data di aggiunta|Date added|Fecha de adición|Date d'ajout|Hinzugefügt am

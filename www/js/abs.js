@@ -144,6 +144,8 @@ function absLibroDa(it, lib) {
   l.generi = (md.genres || []).slice(0, 20);
   l.tag = (m.tags || []).slice(0, 20);
   l.lingua = md.language || '';
+  l.anno = md.publishedYear || '';
+  if (it.addedAt) l.aggiunto = it.addedAt;
   l.durAbs = m.duration || l.durAbs || 0;
   if (!l.copMan) { l.cop = s.url + '/api/items/' + it.id + '/cover?width=600&format=jpeg'; }
   return l;
@@ -308,8 +310,7 @@ var AZA = {
     var l = S.libri[el.dataset.id]; if (!l) return;
     chiudiFoglio().then(function () { return l.file.length ? null : absPrepara(l); }).then(function () { absScarica(l); }, function () { toast(T('Server non raggiungibile')); });
   },
-  absTogliDl: function (el) { var l = S.libri[el.dataset.id]; chiudiFoglio().then(function () { if (l) absTogliDownload(l); }); },
-  libFonte: function (el) { VL.src = el.dataset.v; render(); }
+  absTogliDl: function (el) { var l = S.libri[el.dataset.id]; chiudiFoglio().then(function () { if (l) absTogliDownload(l); }); }
 };
 Object.assign(AZ, AZA);
 
